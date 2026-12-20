@@ -40,3 +40,27 @@ scores:
     exclude_tunnel: true
     zero_m: 50
     full_m: 300
+
+satellite:
+  stac_url: https://planetarycomputer.microsoft.com/api/stac/v1
+  n_summers: 2
+  months: [6, 8]
+  max_cloud: 10
+  ndvi:
+    collection: sentinel-2-l2a
+    resolution_m: 10
+  lst:
+    collection: landsat-c2-l2
+    platforms: [landsat-8, landsat-9]
+    asset: lwir11
+    resolution_m: 30
+  scores:
+    ndvi:
+      zero: 0.05
+      full: 0.4
+    lst:
+      full_c: 30
+      zero_c: 45
+    green_weights:
+      park: 0.6
+      ndvi: 0.4
