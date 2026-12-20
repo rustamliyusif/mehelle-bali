@@ -23,7 +23,6 @@ COMPONENTS = {
     "heat": ("heat_score", "İstilik"),
 }
 MAX_SAME_LABEL = 3
-KIND_PRIORITY = {"place": 4, "street": 3, "poi": 2, "address": 1}
 
 
 class Store:
@@ -36,10 +35,18 @@ class Store:
         self.residential = self.df["is_residential"].to_numpy(dtype=bool)
         self.lat = self.df["lat"].to_numpy()
         self.lon = self.df["lon"].to_numpy()
+        sc = cfg["search"]
+        self.search_cfg = sc
+        pr = sc["priority"]
         si = pd.read_parquet(data_dir / "search_index.parquet")
-        si["prio"] = si["kind"].map(KIND_PRIORITY).fillna(0)
-        si.loc[si["subtype"].eq("transport"), "prio"] = 3
-        si.loc[si["subtype"].eq("rayon"), "prio"] = 5
+        si["prio"] = si["kind"].map(pr).fillna(0)
+        si.loc[si["subtype"].eq("transport"), "prio"] = pr["transport"]
+        si.loc[si["subtype"].eq("rayon"), "prio"] = pr["rayon"]
+        si.loc[si["kind"].eq("place") & si["subtype"].isin(sc["place_types_low"]), "prio"] = pr["street"]
+        c = sc["center"]
+        dy = (si["lat"] - c["lat"]) * 111.32
+        dx = (si["lon"] - c["lon"]) * 111.32 * np.cos(np.radians(c["lat"]))
+        si["center_km"] = np.hypot(dx, dy).round(2)
         si["length_m"] = si["length_m"].fillna(0)
         self.search_df = si.reset_index(drop=True)
         self.search_norms = self.search_df["norm"].tolist()
@@ -77,6 +84,11 @@ class Store:
         qn = normalize(q)
         if not qn:
             return []
+        place_hint = False
+        for suffix in self.search_cfg["place_suffixes"]:
+            if qn.endswith(" " + suffix) and len(qn) > len(suffix) + 2:
+                qn, place_hint = qn[: -len(suffix) - 1].strip(), True
+                break
         hits = process.extract(qn, self.search_norms, scorer=fuzz.WRatio, limit=300, score_cutoff=60)
         rows = []
         for norm, score, i in hits:
@@ -85,11 +97,19 @@ class Store:
                 bonus = 15
             elif norm.startswith(qn) or any(t.startswith(qn) for t in norm.split()):
                 bonus = 8
-            rows.append((score + bonus, i))
-        cand = self.search_df.iloc[[i for _, i in rows]].copy()
-        cand["match_score"] = [min(100.0, s) for s, _ in rows]
-        cand["rank"] = [s for s, _ in rows]
-        cand = cand.sort_values(["rank", "prio", "length_m"], ascending=[False, False, False])
+            rows.append((score, bonus, i))
+        if not rows:
+            return []
+        sc = self.search_cfg
+        cand = self.search_df.iloc[[i for _, _, i in rows]].copy()
+        cand["match_score"] = [min(100.0, s + b) for s, b, _ in rows]
+        penalty = np.minimum(cand["center_km"] * sc["km_penalty"], sc["max_km_penalty"])
+        cand["rank"] = np.array([s + b for s, b, _ in rows]) + cand["prio"] * sc["prio_weight"] - penalty
+        if place_hint:
+            cand.loc[cand["kind"].eq("place") & cand["subtype"].ne("rayon"), "rank"] += sc["place_hint_bonus"]
+        cand = cand.sort_values(["rank", "length_m"], ascending=[False, False])
+        metro_labels = set(cand.loc[cand["kind"].eq("metro"), "label"].map(normalize))
+        cand = cand[~(cand["subtype"].eq("transport") & cand["label"].map(normalize).isin(metro_labels))]
         cand["dedup"] = cand["label"].astype(str) + "|" + cand["kind"] + "|" + cand["lat"].round(3).astype(str) + "|" + cand["lon"].round(3).astype(str)
         cand = cand.drop_duplicates("dedup")
         cand = cand[cand.groupby(["label", "kind"]).cumcount() < MAX_SAME_LABEL].head(limit)

@@ -33,4 +33,5 @@ export function textOn(score: number | null | undefined): string {
   return score !== null && score !== undefined && score >= 55 ? "#111827" : "#ffffff";
 }
 
-export const VIRIDIS_CSS = `linear-gradient(to right, ${VIRIDIS.map(([s, c]) => `${c} ${s}%`).join(", ")})`;
+const LEGEND_STOPS = Array.from({ length: 21 }, (_, i) => i * 5);
+export const VIRIDIS_CSS = `linear-gradient(to right, ${LEGEND_STOPS.map((s) => `${scoreColor(s)} ${s}%`).join(", ")})`;

@@ -1,6 +1,6 @@
 # 05 — Peyk qatları: NDVI və LST
 
-- Hesablama tarixi (UTC): 2026-12-19T14:48:24+00:00
+- Hesablama tarixi (UTC): 2026-12-19T17:00:25+00:00
 - Mənbə: Microsoft Planetary Computer STAC API (`https://planetarycomputer.microsoft.com/api/stac/v1`), `pystac-client` + `planetary-computer` (anonim SAS token), yükləmə `odc-stac`
 - Dövr: son 2 yay, 2025-06-01 – 2025-08-31, 2026-06-01 – 2026-08-31; səhnə buludluluğu ≤10%
 - Ara rasterlər: `data/interim/ndvi_median.tif`, `data/interim/lst_median.tif` (EPSG:32639)
@@ -26,16 +26,16 @@
 | Göstərici | Hexagonlar | Orta | p10 | p25 | Median | p75 | p90 |
 |---|---|---:|---:|---:|---:|---:|---:|
 | NDVI | hamısı | 0.168 | 0.069 | 0.107 | 0.167 | 0.224 | 0.284 |
-| NDVI | yaşayış | 0.212 | 0.126 | 0.169 | 0.209 | 0.253 | 0.301 |
+| NDVI | yaşayış | 0.217 | 0.136 | 0.174 | 0.213 | 0.256 | 0.302 |
 | LST, °C | hamısı | 42.2 | 36.5 | 41.3 | 42.9 | 44.6 | 46.4 |
-| LST, °C | yaşayış | 42.7 | 40.6 | 41.6 | 42.7 | 43.8 | 45.2 |
-| NDVI balı | yaşayış | 46.4 | 21.7 | 34.0 | 45.4 | 58.0 | 71.7 |
-| Yaşıllıq balı (park + NDVI) | yaşayış | 38.5 | 12.1 | 17.6 | 30.4 | 60.5 | 77.1 |
-| İstilik balı | yaşayış | 51.6 | 13.8 | 35.1 | 52.7 | 69.5 | 84.8 |
+| LST, °C | yaşayış | 42.6 | 40.6 | 41.6 | 42.6 | 43.7 | 45.1 |
+| NDVI balı | yaşayış | 47.6 | 24.6 | 35.4 | 46.6 | 58.9 | 72.0 |
+| Yaşıllıq balı (park + NDVI) | yaşayış | 39.6 | 13.0 | 18.3 | 31.4 | 61.8 | 77.6 |
+| İstilik balı | yaşayış | 52.3 | 15.8 | 36.6 | 53.8 | 69.7 | 83.9 |
 
 NDVI-si olmayan hexagon: 0, LST-si olmayan: 6141. Bir hexagona orta hesabla 1117 NDVI pikseli və 76 LST pikseli düşür.
 
-**LST boşluğu.** 6,141 hexagonda (onlardan 875-i yaşayış hexagonudur) LST yoxdur. Bunlar kəsiyin qərb hissəsindədir (uzunluq 49.47–49.78): Masazır, Xırdalan və Binəqədinin qərbi. Səbəb mənbədədir: həm 166, həm 167 path-ında `ST_B10` və emissivlik (`ST_EMIS`) bandları bu ərazidə nodata-dır, eyni səhnənin optik bandları isə tamdır. Landsat ST məhsulu emissivliyi ASTER GED-dən götürür, ona görə ən ehtimal olunan səbəb ASTER GED-də bu ərazinin boş olmasıdır. Bu hexagonlarda `heat_score` `null` saxlanılır. Yekun balda istilik komponenti bu hexagonlar üçün çəkilərdən çıxarılmalıdır.
+**LST boşluğu.** 6,141 hexagonda (onlardan 759-i yaşayış hexagonudur) LST yoxdur. Bunlar kəsiyin qərb hissəsindədir (uzunluq 49.47–49.78): Masazır, Xırdalan və Binəqədinin qərbi. Səbəb mənbədədir: həm 166, həm 167 path-ında `ST_B10` və emissivlik (`ST_EMIS`) bandları bu ərazidə nodata-dır, eyni səhnənin optik bandları isə tamdır. Landsat ST məhsulu emissivliyi ASTER GED-dən götürür, ona görə ən ehtimal olunan səbəb ASTER GED-də bu ərazinin boş olmasıdır. Bu hexagonlarda `heat_score` `null` saxlanılır. Yekun balda istilik komponenti bu hexagonlar üçün çəkilərdən çıxarılmalıdır.
 
 ## 3. Rayonlar üzrə NDVI və LST
 
@@ -43,13 +43,13 @@ Rayonlar 02-h3-grid-də olduğu kimidir: OSM-də poliqonu tam olan 5 rayon, üst
 
 | Ərazi | Hexagon | Yaşayış hexagonu | NDVI orta (hamısı) | NDVI orta (yaşayış) | LST orta °C (hamısı) | LST orta °C (yaşayış) | LST p90 °C (yaşayış) | Yaşıllıq balı median | İstilik balı median |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 910 | 614 | 0.188 | 0.194 | 41.9 | 43.0 | 44.9 | 21 | 46 |
-| Nizami rayonu | 178 | 144 | 0.191 | 0.202 | 42.6 | 42.4 | 44.5 | 68 | 61 |
-| Nərimanov rayonu | 192 | 140 | 0.184 | 0.188 | 41.8 | 42.2 | 44.6 | 65 | 63 |
-| Nəsimi rayonu | 96 | 92 | 0.203 | 0.208 | 41.3 | 41.6 | 44.0 | 74 | 71 |
-| Yasamal rayonu | 141 | 128 | 0.202 | 0.198 | 41.8 | 41.9 | 44.0 | 68 | 63 |
-| *Abşeron rayonu (bütün)* | 4,018 | 1,203 | 0.153 | 0.200 | 40.5 | 42.3 | 45.2 | 20 | 55 |
-| *Bakı (bütün)* | 14,103 | 6,435 | 0.172 | 0.215 | 42.5 | 42.7 | 45.2 | 34 | 52 |
+| Binəqədi rayonu | 910 | 562 | 0.188 | 0.197 | 41.9 | 42.9 | 44.8 | 21 | 48 |
+| Nizami rayonu | 178 | 110 | 0.191 | 0.215 | 42.6 | 42.2 | 44.5 | 73 | 66 |
+| Nərimanov rayonu | 192 | 106 | 0.184 | 0.207 | 41.8 | 41.7 | 44.1 | 70 | 72 |
+| Nəsimi rayonu | 96 | 88 | 0.203 | 0.210 | 41.3 | 41.4 | 43.4 | 74 | 72 |
+| Yasamal rayonu | 141 | 117 | 0.202 | 0.194 | 41.8 | 42.1 | 44.0 | 68 | 62 |
+| *Abşeron rayonu (bütün)* | 4,018 | 1,095 | 0.153 | 0.203 | 40.5 | 42.4 | 45.0 | 20 | 55 |
+| *Bakı (bütün)* | 14,103 | 5,798 | 0.172 | 0.219 | 42.5 | 42.7 | 45.1 | 35 | 54 |
 
 ## 4. Məhdudiyyətlər
 

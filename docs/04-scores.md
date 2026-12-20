@@ -1,23 +1,27 @@
 # 04 — Komponent balları
 
-- Hesablama tarixi (UTC): 2026-12-19T14:21:07+00:00
+- Hesablama tarixi (UTC): 2026-12-19T17:00:07+00:00
 - Giriş: `data/processed/h3_grid.parquet`, `data/processed/03_access.parquet`, `data/raw/*.parquet`
 - Hədlər: `pipeline/config.yaml`
 - Çıxış: `data/processed/04_scores.parquet` (`h3_id` ilə birləşir)
 
 ## 1. Yaşayış maskası
 
-Hexagonun içində ən azı **5 bina** varsa (binanın daxili nöqtəsinə görə) və ya hexagon `landuse=residential` poliqonu ilə kəsişirsə, o "yaşayış" sayılır. Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır.
+1. **Əsas şərt.** Hexagonun içində ən azı **5 bina** varsa (binanın daxili nöqtəsinə görə) və ya `landuse=residential` poliqonları hexagon sahəsinin ən azı **5%**-ni örtürsə.
+2. **İstisna.** `landuse=industrial|commercial|farmland|cemetery|military|quarry|railway` sahənin ≥10%-ni örtür, yaşayış landuse payından böyükdür və hexagonda heç bir yaşayış tipli bina (`building=house|apartments|residential|detached|dormitory|terrace|semidetached_house|bungalow`) yoxdursa, hexagon yaşayış sayılmır.
+
+Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır. Bakıda binaların 70%-i `building=yes`-dir, ona görə istisna yalnız açıq yaşayış tag-ı olan binalarla ləğv olunur.
 
 | | Hexagon | % |
 |---|---:|---:|
 | Bina şərti | 1,849 | 10.2 |
-| landuse şərti | 7,200 | 39.7 |
-| Hər iki şərt | 1,411 | 7.8 |
-| **Yaşayış (ən azı biri)** | 7,638 | 42.1 |
-| Yaşayış deyil | 10,483 | 57.9 |
+| landuse şərti | 6,689 | 36.9 |
+| Əsas şərt (ən azı biri) | 7,245 | 40.0 |
+| Qeyri-yaşayış landuse istisnası | 352 | 1.9 |
+| **Yaşayış** | 6,893 | 38.0 |
+| Yaşayış deyil | 11,228 | 62.0 |
 
-Ərazi üzrə: Abşeron rayonu: 1,203 / 4,018 (29.9%); Bakı: 6,435 / 14,103 (45.6%).
+Ərazi üzrə: Abşeron rayonu: 1,095 / 4,018 (27.3%); Bakı: 5,798 / 14,103 (41.1%).
 OSM-də bina örtüyü zəifdir (01-data-audit), ona görə binası xəritələnməmiş real yaşayış yerləri maskadan kənarda qala bilər.
 
 ## 2. Normallaşdırma (mütləq hədlər, piecewise linear)
@@ -41,39 +45,39 @@ Nəqliyyat: metrosu olmayan ərazilər avtobusla ən çox 80 bal ala bilər. Əm
 
 ## 3. Paylanma (yalnız yaşayış hexagonları)
 
-Yaşayış hexagonu: 7,638. Son beş sütun hər bal aralığına düşən hexagonların faizidir.
+Yaşayış hexagonu: 6,893. Son beş sütun hər bal aralığına düşən hexagonların faizidir.
 
 | Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Nəqliyyat | 23.8 | 0 | 0 | 0 | 51 | 78 | 53.4 | 0.5 | 61% | 9% | 10% | 18% | 2% |
-| Təhsil | 31.8 | 0 | 0 | 23 | 59 | 85 | 33.7 | 2.6 | 48% | 16% | 12% | 12% | 13% |
-| Gündəlik ehtiyac | 42.1 | 0 | 16 | 36 | 67 | 90 | 12.4 | 3.8 | 29% | 25% | 16% | 14% | 16% |
-| Yaşıllıq (park) | 33.3 | 0 | 0 | 11 | 69 | 100 | 46.3 | 11.3 | 53% | 9% | 9% | 9% | 20% |
-| Səs-küy | 81.5 | 13 | 80 | 100 | 100 | 100 | 6.7 | 71.3 | 12% | 5% | 4% | 4% | 75% |
+| Nəqliyyat | 24.1 | 0 | 0 | 0 | 52 | 79 | 53.0 | 0.4 | 61% | 9% | 10% | 18% | 2% |
+| Təhsil | 33.4 | 0 | 0 | 26 | 62 | 86 | 31.9 | 2.9 | 46% | 16% | 12% | 12% | 14% |
+| Gündəlik ehtiyac | 44.1 | 0 | 19 | 39 | 68 | 92 | 10.8 | 4.1 | 26% | 24% | 17% | 15% | 18% |
+| Yaşıllıq (park) | 34.2 | 0 | 0 | 13 | 71 | 100 | 45.3 | 11.8 | 52% | 9% | 9% | 9% | 21% |
+| Səs-küy | 82.4 | 15 | 86 | 100 | 100 | 100 | 6.4 | 72.4 | 11% | 5% | 4% | 4% | 76% |
 
 ### Alt ballar
 
 | Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Metro | 6.0 | 0 | 0 | 0 | 0 | 12 | 89.1 | 0.5 | 91% | 2% | 3% | 3% | 2% |
-| Avtobus | 28.9 | 0 | 0 | 0 | 62 | 96 | 53.7 | 8.2 | 60% | 7% | 8% | 8% | 17% |
-| Məktəb | 37.6 | 0 | 0 | 32 | 74 | 94 | 37.0 | 7.8 | 48% | 6% | 12% | 15% | 19% |
-| Bağça | 26.1 | 0 | 0 | 0 | 54 | 84 | 52.0 | 4.5 | 62% | 6% | 10% | 11% | 11% |
-| Market | 66.7 | 0 | 39 | 82 | 100 | 100 | 12.9 | 32.0 | 18% | 7% | 10% | 13% | 51% |
-| Aptek | 30.3 | 0 | 0 | 1 | 64 | 96 | 49.6 | 8.4 | 57% | 8% | 9% | 10% | 17% |
-| Poliklinika | 29.3 | 0 | 0 | 0 | 61 | 98 | 51.4 | 9.3 | 59% | 8% | 8% | 8% | 17% |
+| Metro | 5.9 | 0 | 0 | 0 | 0 | 9 | 89.3 | 0.4 | 91% | 2% | 3% | 3% | 2% |
+| Avtobus | 29.3 | 0 | 0 | 0 | 63 | 96 | 53.3 | 8.4 | 60% | 7% | 8% | 8% | 18% |
+| Məktəb | 39.3 | 0 | 0 | 36 | 77 | 96 | 35.1 | 8.4 | 46% | 6% | 12% | 15% | 20% |
+| Bağça | 27.6 | 0 | 0 | 0 | 58 | 86 | 50.0 | 4.9 | 60% | 6% | 10% | 12% | 12% |
+| Market | 69.4 | 0 | 45 | 85 | 100 | 100 | 11.1 | 34.6 | 16% | 7% | 10% | 13% | 54% |
+| Aptek | 32.2 | 0 | 0 | 8 | 67 | 98 | 47.3 | 9.1 | 55% | 8% | 9% | 10% | 18% |
+| Poliklinika | 30.7 | 0 | 0 | 1 | 64 | 99 | 49.8 | 10.0 | 57% | 8% | 8% | 9% | 18% |
 
 ### Rayonlar üzrə median bal (yaşayış hexagonları)
 
 | Rayon | Hexagon | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy |
 |---|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 614 | 45 | 38 | 52 | 0 | 100 |
-| Nizami rayonu | 144 | 73 | 75 | 69 | 81 | 81 |
-| Nərimanov rayonu | 140 | 77 | 65 | 85 | 90 | 52 |
-| Nəsimi rayonu | 92 | 80 | 85 | 100 | 99 | 43 |
-| Yasamal rayonu | 128 | 80 | 76 | 94 | 84 | 66 |
-| *Abşeron rayonu (bütün)* | 1,203 | 0 | 22 | 34 | 0 | 100 |
-| *Bakı (bütün)* | 6,435 | 0 | 23 | 36 | 21 | 100 |
+| Binəqədi rayonu | 562 | 45 | 40 | 54 | 0 | 100 |
+| Nizami rayonu | 110 | 77 | 87 | 84 | 91 | 97 |
+| Nərimanov rayonu | 106 | 78 | 75 | 90 | 94 | 52 |
+| Nəsimi rayonu | 88 | 80 | 86 | 100 | 100 | 44 |
+| Yasamal rayonu | 117 | 80 | 77 | 94 | 87 | 53 |
+| *Abşeron rayonu (bütün)* | 1,095 | 1 | 25 | 36 | 0 | 100 |
+| *Bakı (bütün)* | 5,798 | 0 | 26 | 40 | 23 | 100 |
 
 ## 4. Nümunə ünvanlar
 

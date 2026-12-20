@@ -210,10 +210,11 @@ def write_doc(df: pd.DataFrame, w: pd.Series):
     top_table(r.sort_values("final_score", ascending=False).head(10), "Ən yüksək 10 yaşayış hexagonu")
     low = r.sort_values("final_score", ascending=True).head(10)
     top_table(low, "Ən aşağı 10 yaşayış hexagonu")
-    n_lu = int((low["residential_landuse"] & (low["n_buildings"] < CFG["residential"]["min_buildings"])).sum())
-    L.append(f"Ən aşağı 10 hexagonun {n_lu}-i yaşayış maskasına yalnız `landuse=residential` poliqonunun kənarına toxunduğu üçün düşüb, "
-             f"qalanlarında {CFG['residential']['min_buildings']} və daha çox bina var (bunlar şose kənarındakı sənaye və ya bağ tikililəri ola bilər). "
-             "Maskanın bu zəif yeri 9-cu mərhələdə (validasiya) yoxlanmalıdır: məsələn, `landuse` poliqonu ilə kəsişmə sahəsinə minimum hədd qoymaqla.\n")
+    n_far = int(((low["transport_score"] == 0) & (low["daily_score"] < 5)).sum())
+    L.append(f"Maska 9-cu mərhələdə gücləndirilib (04-scores, 09-validation): yaşayış landuse-u hexagonun ≥{CFG['residential']['min_landuse_share'] * 100:.0f}%-ni örtməli, "
+             "qeyri-yaşayış landuse-u üstün olan və yaşayış binası olmayan hexagonlar çıxarılır. "
+             f"İndi ən aşağı 10 hexagonun {n_far}-də nəqliyyat 0, gündəlik ehtiyac 5-dən azdır: bunlar şəhərdən uzaq, "
+             "şose kənarındakı kənd və qəsəbə hissələridir. Bal həm real uzaqlığı, həm də həmin ərazilərdə OSM-də məktəb, market və dayanacaq azlığını əks etdirir.\n")
 
     L.append("## 4. Qeydlər\n")
     L.append("- İzahlar hər hexagon üçün `explanations` (siyahı) və `explanation_text` sütunlarındadır. Dəqiqələr yuvarlaqlaşdırılıb, 60 dəqiqədən uzaq olanlar \"60+ dəq\" yazılır.")

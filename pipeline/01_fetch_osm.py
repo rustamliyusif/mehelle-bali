@@ -61,6 +61,7 @@ CATEGORIES = {
                          "path", "steps", "cycleway", "track"]},
     "railway": {"railway": ["rail", "light_rail", "subway", "tram"]},
     "residential": {"landuse": "residential"},
+    "landuse_nonres": {"landuse": ["industrial", "commercial", "farmland", "cemetery", "military", "quarry", "railway"]},
 }
 LINE_CATS = {"road", "railway"}
 
@@ -79,6 +80,7 @@ AUDIT_TAGS = {
     "road": ["name", "maxspeed", "lanes", "surface", "lit", "oneway", "sidewalk"],
     "railway": ["name", "usage", "electrified", "maxspeed"],
     "residential": ["name", "residential"],
+    "landuse_nonres": ["name", "landuse"],
 }
 
 
@@ -270,7 +272,30 @@ def parse_pbf(path: Path) -> dict:
     return out
 
 
+def refresh_local(names: list[str]):
+    meta = json.loads((RAW / "meta.json").read_text())
+    if meta["source"]["kind"] != "pbf":
+        sys.exit("--only works with a cached .pbf source")
+    src = next(s for s in PBF_SOURCES if s["name"] == meta["source"]["name"])
+    path = PBF_DIR / src["url"].rsplit("/", 1)[1]
+    boundary, _ = load_boundary()
+    study_area = unary_union(boundary.geometry)
+    gdfs = parse_pbf(path)
+    for name in names:
+        gdf = gdfs[name]
+        if not gdf.empty:
+            gdf = gdf[gdf.intersects(study_area)]
+        gdf = clean(postfilter(name, gdf))
+        gdf.to_parquet(RAW / f"{name}.parquet")
+        meta["categories"][name] = {"tags": dict(CATEGORIES[name]), "count": int(len(gdf))}
+        print(f"  {name}: {len(gdf)}", flush=True)
+    (RAW / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+
+
 def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--only":
+        refresh_local(sys.argv[2:])
+        return
     boundary, gb_info = load_boundary()
     study_area = unary_union(boundary.geometry)
     area_km2 = float(boundary.to_crs(32639).area.sum() / 1e6)

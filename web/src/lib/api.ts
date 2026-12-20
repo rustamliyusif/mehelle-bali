@@ -47,7 +47,7 @@ export interface CompareResponse {
 export interface SearchResult {
   label: string;
   matched: string;
-  kind: "place" | "street" | "poi" | "address";
+  kind: "place" | "metro" | "street" | "poi" | "address";
   subtype?: string;
   lat: number;
   lon: number;

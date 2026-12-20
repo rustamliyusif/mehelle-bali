@@ -47,19 +47,37 @@ def dist_score(d: pd.Series, zero: float, full: float) -> pd.Series:
     return ((d - zero) / (full - zero)).clip(0, 1) * 100
 
 
+def landuse_share(grid_utm: gpd.GeoDataFrame, path: Path, values: list[str]) -> np.ndarray:
+    lu = gpd.read_parquet(path)
+    lu = lu[lu["landuse"].isin(values) & lu.geom_type.isin(["Polygon", "MultiPolygon"])].to_crs(UTM)
+    if lu.empty:
+        return np.zeros(len(grid_utm))
+    u = lu.geometry.union_all()
+    return (grid_utm.geometry.intersection(u).area / grid_utm.area).clip(0, 1).to_numpy()
+
+
+def cell_counts(b: gpd.GeoDataFrame, ids: pd.Series) -> np.ndarray:
+    pts = b.to_crs(UTM).geometry.representative_point().to_crs(4326)
+    cells = pd.Series([h3.latlng_to_cell(p.y, p.x, 9) for p in pts], dtype=object)
+    return cells.value_counts().reindex(ids, fill_value=0).to_numpy()
+
+
 def residential_mask(grid: gpd.GeoDataFrame, cfg: dict) -> pd.DataFrame:
     b = gpd.read_parquet(RAW / "building.parquet")
-    pts = b.to_crs(UTM).geometry.representative_point().to_crs(4326)
-    cells = pd.Series([h3.latlng_to_cell(p.y, p.x, 9) for p in pts])
-    nb = cells.value_counts().reindex(grid["h3_id"], fill_value=0).to_numpy()
+    ex = cfg["exclude"]
+    nb = cell_counts(b, grid["h3_id"])
+    nres = cell_counts(b[b["building"].isin(ex["residential_buildings"])], grid["h3_id"])
+    gu = grid[["h3_id", "geometry"]].to_crs(UTM)
+    res_share = landuse_share(gu, RAW / "residential.parquet", cfg["landuse"])
+    non_share = landuse_share(gu, RAW / "landuse_nonres.parquet", ex["landuse"])
 
-    lu = gpd.read_parquet(RAW / "residential.parquet")
-    lu = lu[lu["landuse"].isin(cfg["landuse"])]
-    hit = gpd.sjoin(grid[["h3_id", "geometry"]], lu[["geometry"]], predicate="intersects")
-    has_lu = grid["h3_id"].isin(hit["h3_id"]).to_numpy()
-
-    m = pd.DataFrame({"h3_id": grid["h3_id"], "n_buildings": nb, "residential_landuse": has_lu})
-    m["is_residential"] = (m["n_buildings"] >= cfg["min_buildings"]) | m["residential_landuse"]
+    m = pd.DataFrame({"h3_id": grid["h3_id"], "n_buildings": nb, "n_res_buildings": nres,
+                      "residential_landuse_share": res_share.round(3), "nonres_landuse_share": non_share.round(3)})
+    m["residential_landuse"] = m["residential_landuse_share"] >= cfg["min_landuse_share"]
+    m["base_residential"] = (m["n_buildings"] >= cfg["min_buildings"]) | m["residential_landuse"]
+    m["excluded_nonres"] = (m["base_residential"] & (m["nonres_landuse_share"] >= ex["min_share"])
+                            & (m["nonres_landuse_share"] > m["residential_landuse_share"]) & (m["n_res_buildings"] == 0))
+    m["is_residential"] = m["base_residential"] & ~m["excluded_nonres"]
     return m
 
 
@@ -91,7 +109,10 @@ def main():
     df["noise_dist_m"] = nd.round(1).to_numpy()
 
     out = pd.DataFrame({"h3_id": df["h3_id"], "is_residential": df["is_residential"],
-                        "n_buildings": df["n_buildings"], "residential_landuse": df["residential_landuse"]})
+                        "n_buildings": df["n_buildings"], "n_res_buildings": df["n_res_buildings"],
+                        "residential_landuse": df["residential_landuse"],
+                        "residential_landuse_share": df["residential_landuse_share"],
+                        "nonres_landuse_share": df["nonres_landuse_share"], "excluded_nonres": df["excluded_nonres"]})
     out["metro_score"] = time_score(df["metro_min"], sc["metro"]["full_min"], sc["metro"]["zero_min"])
     out["bus_stop_score"] = time_score(df["bus_stop_min"], sc["bus_stop"]["full_min"], sc["bus_stop"]["zero_min"])
     bf = sc["transport"]["bus_factor"]
@@ -145,14 +166,20 @@ def write_doc(cfg, df, out, n_roads, n_rail, grid):
 
     L.append("## 1. Yaşayış maskası\n")
     rc = cfg["residential"]
-    L.append(f"Hexagonun içində ən azı **{rc['min_buildings']} bina** varsa (binanın daxili nöqtəsinə görə) və ya hexagon `landuse={'|'.join(rc['landuse'])}` poliqonu ilə kəsişirsə, o \"yaşayış\" sayılır. "
-             "Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır.\n")
+    ex = rc["exclude"]
+    L.append(f"1. **Əsas şərt.** Hexagonun içində ən azı **{rc['min_buildings']} bina** varsa (binanın daxili nöqtəsinə görə) və ya "
+             f"`landuse={'|'.join(rc['landuse'])}` poliqonları hexagon sahəsinin ən azı **{rc['min_landuse_share'] * 100:.0f}%**-ni örtürsə.")
+    L.append(f"2. **İstisna.** `landuse={'|'.join(ex['landuse'])}` sahənin ≥{ex['min_share'] * 100:.0f}%-ni örtür, yaşayış landuse payından böyükdür "
+             f"və hexagonda heç bir yaşayış tipli bina (`building={'|'.join(ex['residential_buildings'])}`) yoxdursa, hexagon yaşayış sayılmır.")
+    L.append("\nQalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır. "
+             "Bakıda binaların 70%-i `building=yes`-dir, ona görə istisna yalnız açıq yaşayış tag-ı olan binalarla ləğv olunur.\n")
     by_b = (out["n_buildings"] >= rc["min_buildings"])
+    base = by_b | out["residential_landuse"]
     L.append("| | Hexagon | % |")
     L.append("|---|---:|---:|")
-    n = len(out)
     for label, m in [("Bina şərti", by_b), ("landuse şərti", out["residential_landuse"]),
-                     ("Hər iki şərt", by_b & out["residential_landuse"]), ("**Yaşayış (ən azı biri)**", out["is_residential"])]:
+                     ("Əsas şərt (ən azı biri)", base), ("Qeyri-yaşayış landuse istisnası", out["excluded_nonres"]),
+                     ("**Yaşayış**", out["is_residential"])]:
         L.append(f"| {label} | {int(m.sum()):,} | {m.mean() * 100:.1f} |")
     L.append(f"| Yaşayış deyil | {int((~out['is_residential']).sum()):,} | {(~out['is_residential']).mean() * 100:.1f} |")
     reg = df.assign(r=out["is_residential"]).groupby("region")["r"].agg(["sum", "count"])

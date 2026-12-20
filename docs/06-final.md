@@ -1,6 +1,6 @@
 # 06 — Yekun bal və izahlar
 
-- Hesablama tarixi (UTC): 2026-12-19T14:50:41+00:00
+- Hesablama tarixi (UTC): 2026-12-19T17:01:13+00:00
 - Mənbələr: OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2
 - Çıxış: `data/processed/06_final.parquet`; çəkilər və hədlər `pipeline/config.yaml`-da
 
@@ -23,7 +23,7 @@ yekun = Σ (bal_i × çəki_i) / Σ çəki_i,   cəm yalnız bal_i null olmayan 
 
 Bir komponent `null`-dursa (məsələn, LST yoxdur), onun çəkisi qalan komponentlərə öz çəkilərinə mütənasib paylanır. Komponent `missing_components` sütununda "data yoxdur" kimi göstərilir. `w_*` sütunları hər hexagonda faktiki istifadə olunan çəkiləri faizlə saxlayır. Çəkiləri istifadəçi dəyişəndə eyni düstur API və ya frontend-də tətbiq olunur.
 
-Ən azı bir komponenti olmayan yaşayış hexagonu: 875 (İstilik: 875). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.
+Ən azı bir komponenti olmayan yaşayış hexagonu: 759 (İstilik: 759). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.
 
 ## 2. Etibarlılıq
 
@@ -37,23 +37,23 @@ Həddlər yaşayış hexagonlarındakı paylanmaya görə seçilib: median 7 bin
 
 | Etibarlılıq | Yaşayış hexagonu | % | Yekun bal median |
 |---|---:|---:|---:|
-| high (yüksək) | 1,374 | 18.0 | 73 |
-| medium (orta) | 3,378 | 44.2 | 40 |
-| low (aşağı) | 2,886 | 37.8 | 23 |
+| high (yüksək) | 1,313 | 19.0 | 73 |
+| medium (orta) | 3,004 | 43.6 | 41 |
+| low (aşağı) | 2,576 | 37.4 | 23 |
 
 ## 3. Paylanma və rayonlar
 
-Yaşayış hexagonları (7,638): orta 39.6, p10 16, p25 23, median 35, p75 53, p90 72.
+Yaşayış hexagonları (6,893): orta 40.8, p10 17, p25 24, median 37, p75 55, p90 73.
 
 | Rayon | Yaşayış hexagonu | Yekun bal median | p25 | p75 | Təxmini % | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq | Səs-küy | İstilik |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Nəsimi rayonu | 92 | 78 | 72 | 85 | 0 | 80 | 85 | 100 | 74 | 43 | 71 |
-| Yasamal rayonu | 128 | 74 | 67 | 79 | 0 | 80 | 76 | 94 | 68 | 66 | 63 |
-| Nərimanov rayonu | 140 | 71 | 46 | 78 | 0 | 77 | 65 | 85 | 65 | 52 | 63 |
-| Nizami rayonu | 144 | 68 | 43 | 82 | 1 | 73 | 75 | 69 | 68 | 81 | 61 |
-| Binəqədi rayonu | 614 | 44 | 31 | 61 | 22 | 45 | 38 | 52 | 21 | 100 | 46 |
-| *Abşeron rayonu (bütün)* | 1,203 | 34 | 21 | 47 | 46 | 0 | 22 | 34 | 20 | 100 | 55 |
-| *Bakı (bütün)* | 6,435 | 36 | 23 | 55 | 36 | 0 | 23 | 36 | 34 | 100 | 52 |
+| Nəsimi rayonu | 88 | 78 | 73 | 86 | 0 | 80 | 86 | 100 | 74 | 44 | 72 |
+| Nizami rayonu | 110 | 76 | 55 | 84 | 0 | 77 | 87 | 84 | 73 | 97 | 66 |
+| Nərimanov rayonu | 106 | 75 | 64 | 80 | 0 | 78 | 75 | 90 | 70 | 52 | 72 |
+| Yasamal rayonu | 117 | 75 | 67 | 79 | 0 | 80 | 77 | 94 | 68 | 53 | 62 |
+| Binəqədi rayonu | 562 | 45 | 33 | 62 | 22 | 45 | 40 | 54 | 21 | 100 | 48 |
+| *Abşeron rayonu (bütün)* | 1,095 | 36 | 22 | 48 | 46 | 1 | 25 | 36 | 20 | 100 | 55 |
+| *Bakı (bütün)* | 5,798 | 37 | 24 | 57 | 36 | 0 | 26 | 40 | 35 | 100 | 54 |
 
 Rayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-grid). Qalanları üçün aşağıdakı cədvəllərdə hexagona ən yaxın OSM yaşayış məntəqəsi (`place` nöqtəsi) və ona məsafə göstərilir. Kəsikdə cəmi 106 belə nöqtə var, mərkəzdə seyrəkdirlər, ona görə ad hexagonun yerləşdiyi məhəllə demək deyil, yalnız istiqamət üçündür.
 
@@ -68,26 +68,26 @@ Rayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-g
 | 5 | `892ce58013bffff` | Binəqədi rayonu | Bakı | Rəsulzadə (1.0 km) | 94.4 | high | 99 | 100 | 100 | 83 | 100 | 71 | Metroya 5 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 3 məktəb, 4 bağça; ən yaxın məktəb 3 dəq; 15 dəqiqədə 24 market, 8 aptek; poliklinikaya 5 dəq; Ən yaxın böyük park (≥0.5 ha) 5 dəq; Yaşıllıq indeksi (NDVI) 0.27; Magistral yola və ya dəmiryoluna 940 m; Yay səth temperaturu 41.5°C |
 | 6 | `892ce580037ffff` | Nəsimi rayonu | Bakı | 4-cü Mikrorayon (0.3 km) | 93.7 | high | 80 | 100 | 98 | 95 | 100 | 99 | Metroya 16 dəq piyada; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 7 məktəb, 12 bağça; ən yaxın məktəb 5 dəq; 15 dəqiqədə 43 market, 13 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 2 dəq; Yaşıllıq indeksi (NDVI) 0.36; Magistral yola və ya dəmiryoluna 480 m; Yay səth temperaturu 39.7°C |
 | 7 | `892ce580eb3ffff` | Binəqədi rayonu | Bakı | Rəsulzadə (0.9 km) | 93.5 | high | 100 | 97 | 100 | 79 | 100 | 74 | Metroya 4 dəq piyada; Avtobus dayanacağına 3 dəq; 15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 5 dəq; 15 dəqiqədə 40 market, 8 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 2 dəq; Yaşıllıq indeksi (NDVI) 0.22; Magistral yola və ya dəmiryoluna 500 m; Yay səth temperaturu 41.3°C |
-| 8 | `892ce580ebbffff` | Binəqədi rayonu | Bakı | Dərnəgül (0.6 km) | 92.7 | high | 93 | 97 | 100 | 87 | 100 | 70 | Metroya 7 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 9 məktəb, 5 bağça; ən yaxın məktəb 3 dəq; 15 dəqiqədə 43 market, 9 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 5 dəq; Yaşıllıq indeksi (NDVI) 0.30; Magistral yola və ya dəmiryoluna 440 m; Yay səth temperaturu 41.6°C |
-| 9 | `892ce581d27ffff` | Nərimanov rayonu | Bakı | Dərnəgül (2.6 km) | 92.7 | high | 96 | 91 | 100 | 77 | 100 | 90 | Metroya 6 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 8 məktəb, 5 bağça; ən yaxın məktəb 9 dəq; 15 dəqiqədə 39 market, 20 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 5 dəq; Yaşıllıq indeksi (NDVI) 0.20; Magistral yola və ya dəmiryoluna 450 m; Yay səth temperaturu 40.2°C |
-| 10 | `892ce580a57ffff` | Nərimanov rayonu | Bakı | Dərnəgül (2.6 km) | 92.6 | high | 100 | 92 | 100 | 79 | 100 | 74 | Metroya 5 dəq piyada; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 7 məktəb, 5 bağça; ən yaxın məktəb 5 dəq; 15 dəqiqədə 40 market, 20 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 4 dəq; Yaşıllıq indeksi (NDVI) 0.22; Magistral yola və ya dəmiryoluna 370 m; Yay səth temperaturu 41.3°C |
+| 8 | `892ce581d27ffff` | Nərimanov rayonu | Bakı | Dərnəgül (2.6 km) | 92.7 | high | 96 | 91 | 100 | 77 | 100 | 90 | Metroya 6 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 8 məktəb, 5 bağça; ən yaxın məktəb 9 dəq; 15 dəqiqədə 39 market, 20 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 5 dəq; Yaşıllıq indeksi (NDVI) 0.20; Magistral yola və ya dəmiryoluna 450 m; Yay səth temperaturu 40.2°C |
+| 9 | `892ce580a57ffff` | Nərimanov rayonu | Bakı | Dərnəgül (2.6 km) | 92.6 | high | 100 | 92 | 100 | 79 | 100 | 74 | Metroya 5 dəq piyada; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 7 məktəb, 5 bağça; ən yaxın məktəb 5 dəq; 15 dəqiqədə 40 market, 20 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 4 dəq; Yaşıllıq indeksi (NDVI) 0.22; Magistral yola və ya dəmiryoluna 370 m; Yay səth temperaturu 41.3°C |
+| 10 | `892ce58e883ffff` | — | Bakı | Əmircan (0.4 km) | 92.4 | high | 80 | 100 | 100 | 92 | 100 | 86 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 5 məktəb, 7 bağça; ən yaxın məktəb 4 dəq; 15 dəqiqədə 55 market, 9 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 6 dəq; Yaşıllıq indeksi (NDVI) 0.36; Magistral yola və ya dəmiryoluna 370 m; Yay səth temperaturu 40.5°C |
 
 ### Ən aşağı 10 yaşayış hexagonu
 
 | # | h3_id | Rayon | Ərazi | Ən yaxın OSM məntəqəsi | Yekun | Etibarlılıq | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq | Səs-küy | İstilik | İzah |
 |---:|---|---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---|
 | 1 | `892c0b29923ffff` | — | Abşeron rayonu | Qobustan qəsəbəsi (0.6 km) | 0.4 | medium | 0 | 0 | 0 | 2 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 21 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 31 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 29 dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.07; Magistral yola və ya dəmiryoluna 30 m; Səth temperaturu: data yoxdur |
-| 2 | `892c0b6c047ffff` | — | Bakı | Sahil (7.7 km) | 0.6 | medium | 0 | 0 | 0 | 4 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.08; Magistral yola və ya dəmiryoluna 0 m; Səth temperaturu: data yoxdur |
-| 3 | `892ce59a2afffff` | — | Bakı | Şonqar (0.5 km) | 0.9 | medium | 0 | 0 | 0 | 5 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 28 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 38 dəq; Ən yaxın böyük park (≥0.5 ha) 33 dəq; Yaşıllıq indeksi (NDVI) 0.10; Magistral yola və ya dəmiryoluna 40 m; Səth temperaturu: data yoxdur |
-| 4 | `892ce599543ffff` | — | Bakı | Puta (4.9 km) | 0.9 | medium | 0 | 0 | 0 | 5 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 37 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.10; Magistral yola və ya dəmiryoluna 40 m; Səth temperaturu: data yoxdur |
-| 5 | `892c0b2e36fffff` | — | Abşeron rayonu | Şirvan qəsəbəsi (0.8 km) | 1.0 (təxmini) | low | 0 | 0 | 0 | 6 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.10; Magistral yola və ya dəmiryoluna 20 m; Səth temperaturu: data yoxdur |
-| 6 | `892c0b2c66fffff` | — | Abşeron rayonu | Zeynalabdin Tağıyev (3.1 km) | 1.2 | medium | 0 | 0 | 0 | 7 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.11; Magistral yola və ya dəmiryoluna 20 m; Səth temperaturu: data yoxdur |
-| 7 | `892ce59952bffff` | — | Bakı | Puta (3.6 km) | 1.3 | medium | 1 | 0 | 0 | 6 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 15 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.10; Magistral yola və ya dəmiryoluna 40 m; Səth temperaturu: data yoxdur |
-| 8 | `892ce595463ffff` | — | Abşeron rayonu | Saray (3.1 km) | 1.3 (təxmini) | low | 0 | 0 | 0 | 8 | 0 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 30 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 40 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 32 dəq; Ən yaxın böyük park (≥0.5 ha) 44 dəq; Yaşıllıq indeksi (NDVI) 0.12; Magistral yola və ya dəmiryoluna 10 m; Yay səth temperaturu 46.5°C |
-| 9 | `892ce598b33ffff` | — | Bakı | Lökbatan (2.0 km) | 1.5 | medium | 0 | 0 | 0 | 0 | 0 | 15 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 16 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 35 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 34 dəq; Ən yaxın böyük park (≥0.5 ha) 34 dəq; Yaşıllıq indeksi (NDVI) 0.05; Magistral yola və ya dəmiryoluna 10 m; Yay səth temperaturu 45.2°C |
-| 10 | `892c0b2c5dbffff` | — | Abşeron rayonu | Şirvan qəsəbəsi (0.7 km) | 1.6 | medium | 0 | 0 | 0 | 9 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.13; Magistral yola və ya dəmiryoluna 10 m; Səth temperaturu: data yoxdur |
+| 2 | `892c0b2e36fffff` | — | Abşeron rayonu | Şirvan qəsəbəsi (0.8 km) | 1.0 (təxmini) | low | 0 | 0 | 0 | 6 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.10; Magistral yola və ya dəmiryoluna 20 m; Səth temperaturu: data yoxdur |
+| 3 | `892ce595463ffff` | — | Abşeron rayonu | Saray (3.1 km) | 1.3 (təxmini) | low | 0 | 0 | 0 | 8 | 0 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 30 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 40 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 32 dəq; Ən yaxın böyük park (≥0.5 ha) 44 dəq; Yaşıllıq indeksi (NDVI) 0.12; Magistral yola və ya dəmiryoluna 10 m; Yay səth temperaturu 46.5°C |
+| 4 | `892c0b2de0bffff` | — | Abşeron rayonu | Şəfəq qəsəbəsi (1.1 km) | 1.7 (təxmini) | low | 0 | 0 | 0 | 10 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 43 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 40 dəq; Yaşıllıq indeksi (NDVI) 0.14; Magistral yola və ya dəmiryoluna 10 m; Səth temperaturu: data yoxdur |
+| 5 | `892ce590a87ffff` | — | Bakı | Aşağı Güzdək (1.5 km) | 1.8 (təxmini) | low | 0 | 0 | 0 | 12 | 0 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 36 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 29 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 24 dəq; Ən yaxın böyük park (≥0.5 ha) 26 dəq; Yaşıllıq indeksi (NDVI) 0.15; Magistral yola və ya dəmiryoluna 30 m; Yay səth temperaturu 46.4°C |
+| 6 | `892ce582473ffff` | — | Bakı | Nübar (1.0 km) | 2.0 | medium | 0 | 0 | 1 | 10 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 34 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 35 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 42 dəq; Ən yaxın böyük park (≥0.5 ha) 42 dəq; Yaşıllıq indeksi (NDVI) 0.14; Magistral yola və ya dəmiryoluna 40 m; Səth temperaturu: data yoxdur |
+| 7 | `892ce5b996bffff` | — | Bakı | Zirə Südçülük (1.1 km) | 2.1 (təxmini) | low | 0 | 0 | 0 | 14 | 0 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 46 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 43 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 58 dəq; Ən yaxın böyük park (≥0.5 ha) 53 dəq; Yaşıllıq indeksi (NDVI) 0.17; Magistral yola və ya dəmiryoluna 30 m; Yay səth temperaturu 47.8°C |
+| 8 | `892c0b6c9abffff` | — | Bakı | Sahil (2.0 km) | 2.2 | medium | 0 | 0 | 0 | 14 | 0 | — | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 38 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.17; Magistral yola və ya dəmiryoluna 10 m; Səth temperaturu: data yoxdur |
+| 9 | `892ce59297bffff` | — | Abşeron rayonu | Ceyranbatan (2.5 km) | 2.4 (təxmini) | low | 0 | 0 | 0 | 16 | 0 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Yaşıllıq indeksi (NDVI) 0.19; Magistral yola və ya dəmiryoluna 10 m; Yay səth temperaturu 46.2°C |
+| 10 | `892ce58734bffff` | — | Bakı | Yeni Balaxanı (0.9 km) | 2.6 (təxmini) | low | 0 | 0 | 0 | 4 | 7 | 14 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 46 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 38 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 44 dəq; Ən yaxın böyük park (≥0.5 ha) 43 dəq; Yaşıllıq indeksi (NDVI) 0.08; Magistral yola və ya dəmiryoluna 70 m; Yay səth temperaturu 45.2°C |
 
-Ən aşağı 10 hexagonun 6-i yaşayış maskasına yalnız `landuse=residential` poliqonunun kənarına toxunduğu üçün düşüb, qalanlarında 5 və daha çox bina var (bunlar şose kənarındakı sənaye və ya bağ tikililəri ola bilər). Maskanın bu zəif yeri 9-cu mərhələdə (validasiya) yoxlanmalıdır: məsələn, `landuse` poliqonu ilə kəsişmə sahəsinə minimum hədd qoymaqla.
+Maska 9-cu mərhələdə gücləndirilib (04-scores, 09-validation): yaşayış landuse-u hexagonun ≥5%-ni örtməli, qeyri-yaşayış landuse-u üstün olan və yaşayış binası olmayan hexagonlar çıxarılır. İndi ən aşağı 10 hexagonun 10-də nəqliyyat 0, gündəlik ehtiyac 5-dən azdır: bunlar şəhərdən uzaq, şose kənarındakı kənd və qəsəbə hissələridir. Bal həm real uzaqlığı, həm də həmin ərazilərdə OSM-də məktəb, market və dayanacaq azlığını əks etdirir.
 
 ## 4. Qeydlər
 

@@ -65,7 +65,7 @@ class FeatureCollection(BaseModel):
 class SearchResult(BaseModel):
     label: str
     matched: str
-    kind: Literal["place", "street", "poi", "address"]
+    kind: Literal["place", "metro", "street", "poi", "address"]
     subtype: str | None = None
     lat: float
     lon: float

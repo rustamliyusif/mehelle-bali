@@ -3,6 +3,11 @@ walk_speed_kmh: 4.8
 residential:
   min_buildings: 5
   landuse: [residential]
+  min_landuse_share: 0.05
+  exclude:
+    landuse: [industrial, commercial, farmland, cemetery, military, quarry, railway]
+    min_share: 0.1
+    residential_buildings: [house, apartments, residential, detached, dormitory, terrace, semidetached_house, bungalow]
 
 park:
   min_area_ha: 0.5
@@ -85,3 +90,13 @@ final:
       min_poi: 3
     estimate_levels: [low]
   place_types: [city, town, village, suburb, quarter, neighbourhood, hamlet]
+
+search:
+  center: {name: "Fəvvarələr meydanı", lat: 40.3699, lon: 49.8366}
+  priority: {rayon: 6, metro: 5, place: 4, transport: 3, street: 3, poi: 2, address: 1}
+  place_types_low: [hamlet, locality, isolated_dwelling]
+  prio_weight: 4
+  km_penalty: 0.4
+  max_km_penalty: 12
+  place_suffixes: [qesebesi, qes, qesebe, kendi, kend, mehellesi]
+  place_hint_bonus: 12

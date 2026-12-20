@@ -6,6 +6,7 @@ import { scoreColor, textOn } from "@/lib/colors";
 
 const KIND_LABELS: Record<SearchResult["kind"], string> = {
   place: "Yer",
+  metro: "Metro stansiyası",
   street: "Küçə",
   poi: "Obyekt",
   address: "Ünvan",

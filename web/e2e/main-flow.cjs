@@ -65,6 +65,8 @@ async function waitTiles(page) {
   assert(true, "slayder dəyişəndə /score və /hexes yeni çəkilərlə çağırıldı, URL yeniləndi");
   await page.waitForTimeout(600);
   const after = Number(await card.getByTestId("final-score").innerText());
+  assert((await card.getByTestId("comp-transport").getAttribute("data-zero-weight")) === "1", "çəkisi 0 olan komponent solğundur");
+  assert((await card.getByTestId("comp-education").getAttribute("data-zero-weight")) === null, "çəkisi olan komponent normaldır");
   assert(after !== before, `yekun bal çəki ilə dəyişdi: ${before} → ${after}`);
   await waitTiles(page);
   await page.screenshot({ path: path.join(OUT, "01-desktop-card-weights.png") });

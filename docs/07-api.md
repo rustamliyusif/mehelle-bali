@@ -1,6 +1,6 @@
 # 07 — API
 
-FastAPI, PostGIS-siz. Startup-da `06_final.parquet` və `search_index.parquet` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 7,638-i yaşayış hexagonudur. Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
+FastAPI, PostGIS-siz. Startup-da `06_final.parquet` və `search_index.parquet` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 6,893-ü yaşayış hexagonudur (9-cu mərhələdə maska gücləndirilib). Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
 
 ## İşə salma
 
@@ -39,7 +39,7 @@ Status `200`
 {
   "name": "Məhəllə Balı API",
   "hexagons": 18121,
-  "residential": 7638,
+  "residential": 6893,
   "default_weights": {
     "transport": 25.0,
     "education": 20.0,
@@ -49,7 +49,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T14:50:41+00:00",
+  "computed_at": "2026-12-19T17:01:13+00:00",
   "attribution": "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
 }
 ```
@@ -147,7 +147,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T14:50:41+00:00"
+  "computed_at": "2026-12-19T17:01:13+00:00"
 }
 ```
 
@@ -242,7 +242,7 @@ Status `200`
     "heat": 0.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T14:50:41+00:00"
+  "computed_at": "2026-12-19T17:01:13+00:00"
 }
 ```
 
@@ -337,7 +337,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T14:50:41+00:00"
+  "computed_at": "2026-12-19T17:01:13+00:00"
 }
 ```
 
@@ -479,7 +479,7 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T14:50:41+00:00"
+    "computed_at": "2026-12-19T17:01:13+00:00"
   },
   "b": {
     "h3_id": "892ce5821b3ffff",
@@ -563,7 +563,7 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T14:50:41+00:00"
+    "computed_at": "2026-12-19T17:01:13+00:00"
   },
   "diff_a_minus_b": {
     "final_score": 47.6,
@@ -654,10 +654,17 @@ Lokal ünvan axtarışı, xarici servis istifadə olunmur. İndeks `pipeline/07_
 - **küçələr** (7,475): adı olan `highway` xətləri. Eyni adlı seqmentlər 300 m məsafəyə qədər bir yazıya birləşdirilir, nöqtə xəttin üzərindədir.
 - **ünvanlar** (7,329): `addr:street` + `addr:housenumber` olan obyektlər.
 - **məkanlar** (515): `place=*` (məhəllə, qəsəbə və s.) və OSM-də poliqonu tam olan 5 rayon.
-- **POI** (22,050): adı olan `amenity`, `shop`, `leisure`, `tourism`, `healthcare`, `office`, `historic` obyektləri və metro stansiyaları.
+- **metro** (127 yazı, 28 stansiya): `data/raw/metro.parquet`-dən; `Y14`-kimi texniki adlar, depo və çıxışlar atılır. Hər stansiya adı ilə, həm də `… metrosu`, `… m/st`, `… metro` formaları ilə indekslənir.
+- **POI** (22,050): adı olan `amenity`, `shop`, `leisure`, `tourism`, `healthcare`, `office`, `historic` obyektləri və metro girişləri.
 - Hər obyekt `name:az`, `name`, `name:en`, `name:ru`, `alt_name`, `old_name` adlarının hər biri ilə indekslənir. Yalnız grid daxilindəki obyektlər saxlanılır.
 
-Normallaşdırma (`api/text.py`): kiçik hərf, `ə→e, ı→i, ö→o, ü→u, ş→s, ç→c, ğ→g`, kiril hərfləri latına çevrilir, durğu işarələri silinir. Bu qayda ilə `nerimanov`, `NƏRİMANOV` və `Нариманов` sorğuları eyni nəticəyə gəlir. Uyğunluq `rapidfuzz` `WRatio` ilə hesablanır (hədd 60). Tam uyğunluq +15, söz başlanğıcına uyğunluq +8 bonus alır. Bərabər nəticələr növə görə sıralanır: rayon, məkan, küçə və metro, POI, ünvan. Eyni adlı küçələr arasında uzun olan yuxarıda çıxır. Eyni addan ən çox 3 nəticə qaytarılır, `near_place` onları bir-birindən ayırmağa kömək edir.
+Normallaşdırma (`api/text.py`): kiçik hərf, `ə→e, ı→i, ö→o, ü→u, ş→s, ç→c, ğ→g`, kiril hərfləri latına çevrilir, durğu işarələri silinir. Bu qayda ilə `nerimanov`, `NƏRİMANOV` və `Нариманов` sorğuları eyni nəticəyə gəlir. Uyğunluq `rapidfuzz` `WRatio` ilə hesablanır (hədd 60). Tam uyğunluq +15, söz başlanğıcına uyğunluq +8 bonus alır. Sıralama balı (9-cu mərhələ, parametrlər `config.yaml` → `search`):
+
+```
+rank = uyğunluq + bonus + 4 × prioritet − min(0.4 × mərkəzə_km, 12)
+```
+
+Prioritet: rayon 6, metro 5, məkan (`suburb`, `quarter`, `village`, `city` və s.) 4, küçə və metro girişi 3 (`hamlet`, `locality` də 3), POI 2, ünvan 1. Məsafə Fəvvarələr meydanından (40.3699, 49.8366) düz xətlə ölçülür. Sorğu `qəsəbəsi`, `qəs.`, `kəndi` kimi sözlə bitirsə, bu söz atılır və məkanlar +12 alır (`Binəqədi qəsəbəsi` → `Binəqədi` town). Metro stansiyası ilə eyni adlı metro girişi nəticədən çıxarılır. Eyni adlı küçələr arasında uzun olan yuxarıda çıxır. Eyni addan ən çox 3 nəticə qaytarılır, `near_place` onları bir-birindən ayırmağa kömək edir.
 
 ```
 GET /search?q=nerimanov&limit=3
@@ -685,32 +692,33 @@ Status `200`
       "final_score": 74.9
     },
     {
-      "label": "Nərimanov küç.",
-      "matched": "Nərimanov küç.",
-      "kind": "street",
-      "subtype": "residential",
-      "lat": 40.435205,
-      "lon": 49.976647,
-      "h3_id": "892ce58ecb7ffff",
+      "label": "Nəriman Nərimanov",
+      "matched": "Nəriman Nərimanov",
+      "kind": "metro",
+      "subtype": "subway",
+      "lat": 40.402822,
+      "lon": 49.870638,
+      "h3_id": "892ce580a53ffff",
       "region": "Bakı",
-      "near_place": "Bülbülə",
-      "match_score": 100.0,
+      "raion": "Nərimanov rayonu",
+      "near_place": "Dərnəgül",
+      "match_score": 98.0,
       "is_residential": true,
-      "final_score": 68.1
+      "final_score": 97.3
     },
     {
       "label": "Nərimanov küç.",
       "matched": "Nərimanov küç.",
       "kind": "street",
-      "subtype": "residential",
-      "lat": 40.571113,
-      "lon": 49.719657,
-      "h3_id": "892ce59441bffff",
-      "region": "Abşeron rayonu",
-      "near_place": "Corat",
+      "subtype": "living_street",
+      "lat": 40.441936,
+      "lon": 49.761227,
+      "h3_id": "892ce582317ffff",
+      "region": "Bakı",
+      "near_place": "Çiçək qəsəbəsi",
       "match_score": 100.0,
       "is_residential": true,
-      "final_score": 30.2
+      "final_score": 68.2
     }
   ]
 }
@@ -729,8 +737,8 @@ Status `200`
     {
       "label": "İçərişəhər",
       "matched": "Icherisheher",
-      "kind": "poi",
-      "subtype": "transport",
+      "kind": "metro",
+      "subtype": "subway",
       "lat": 40.365959,
       "lon": 49.831647,
       "h3_id": "892ce581e97ffff",

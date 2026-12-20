@@ -27,6 +27,7 @@
 | Yol seqmenti | `highway=motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|pedestrian|footway|path|steps|cycleway|track` | 94,661 | 0 | 0 | 94,661 | 23.51 |
 | Dəmiryolu / relsli xətt | `railway=rail|light_rail|subway|tram` | 950 | 0 | 0 | 950 | 0.24 |
 | Yaşayış sahəsi (landuse) | `landuse=residential` | 811 | 284 | 525 | 2 | 0.20 |
+| Qeyri-yaşayış landuse | `landuse=industrial|commercial|farmland|cemetery|military|quarry|railway` | 1,950 | 130 | 1,820 | 0 | 0.48 |
 
 ### Yol şəbəkəsi `highway` tipinə görə
 
@@ -84,6 +85,8 @@ Hər hüceyrə: həmin kateqoriyada tag-ı boş olan obyektlərin faizi (yüksə
 **Dəmiryolu / relsli xətt** (950): `name` 95.5%, `usage` 66.3%, `electrified` 56.0%, `maxspeed` 93.2%
 
 **Yaşayış sahəsi (landuse)** (811): `name` 32.3%, `residential` 61.2%
+
+**Qeyri-yaşayış landuse** (1,950): `name` 64.8%, `landuse` 0.0%
 
 ## 3. Ərazi üzrə örtük
 

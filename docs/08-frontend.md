@@ -29,16 +29,17 @@ web/
 |---|---|
 | Xəritə | MapLibre, mərkəz Bakı (49.867, 40.409), zoom 12, minZoom 9 |
 | Hexagon qatı | `moveend` → bbox → 300 ms debounce → `/hexes?bbox=…&w_*=…`; köhnə sorğu `AbortController` ilə ləğv olunur |
-| Rəng | viridis (0 `#440154` → 100 `#fde725`), rəng korluğuna uyğun və boz tonda da monoton |
+| Rəng | viridis (0 `#440154` → 100 `#fde725`), rəng korluğuna uyğun və boz tonda da monoton. Hexagon, bal nişanı, komponent zolaqları, axtarış nişanları və leqenda eyni `scoreColor()` funksiyasından gəlir: hexagon rəngi JS-də hesablanıb feature-a `color` kimi yazılır |
 | `low` etibarlılıq | dolğu şəffaflığı 0.25 (digərləri 0.62) + diaqonal ştrix pattern |
 | Leqenda | sol aşağıda; mobil panel açıq olanda gizlənir |
-| Axtarış | `/search`, nəticədə növ (rayon/yer/küçə/obyekt/ünvan), yaxın yer və default bal; seçiləndə `flyTo` + kart |
-| Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi, azərbaycanca izah, "təxmini" nişanı, "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
+| Axtarış | `/search`, nəticədə növ (rayon/metro stansiyası/yer/küçə/obyekt/ünvan), yaxın yer və default bal; seçiləndə `flyTo` + kart |
+| Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi (çəkisi 0 olan komponent `opacity: 0.4`), azərbaycanca izah, "təxmini" nişanı, "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
 | Yaşayış olmayan / əhatədən kənar | API-nin `message` mətni göstərilir |
 | Çəkilər | slayder dərhal dəyişir, sorğular 350 ms debounce ilə; kart və xəritə rəngləri yenilənir; cəm 0 olsa sorğu getmir, xəbərdarlıq çıxır |
 | Paylaşma | çəkilər default-dan fərqlidirsə URL-də `?w_transport=…&w_green=…` (`history.replaceState`); link açılanda bərpa olunur; "Default-a qaytar" URL-i təmizləyir |
 | Müqayisə | "Müqayisə et" → mövcud nöqtə A olur, növbəti klik/axtarış B; `/compare` cavabı yan-yana cədvəl, fərq ▲/▼ işarəsi ilə (yalnız rəngə güvənmir) |
 | Mobil | <768 px: kart və slayderlər aşağıdan çıxan panel (max 55vh), `flyTo` paneli nəzərə alıb nöqtəni yuxarı yerləşdirir |
+| Etiketlər | stildəki bütün simvol qatlarında `text-field = coalesce(name:az, name)` (default `name:en` əvəzinə) |
 | Atribusiya | `© OpenStreetMap contributors` və `© OpenFreeMap` (açıq, yığılmamış atribusiya kontrolu) |
 
 İzahlar API-də siyahı kimi gəlir; frontend onları açar sözlərlə (metro/avtobus, məktəb/bağça, market/aptek/poliklinika, park/NDVI, magistral/dəmiryolu, temperatur) komponentlərə bölür.
@@ -78,11 +79,11 @@ API (8000) və `npm run start` (3000) işləyərkən:
 cd web && npm run e2e
 ```
 
-Ssenari (Playwright, Chromium) 21 yoxlama edir:
+Ssenari (Playwright, Chromium) 23 yoxlama edir:
 
 1. Səhifə açılır, `/hexes` yüklənir, atribusiya və leqenda görünür.
 2. "Nerimanov" (diakritiksiz) yazılır → autocomplete "Nərimanov rayonu" qaytarır → seçilir → `/score` → kart açılır, 6 komponent, mənbə və tarix var.
-3. Nəqliyyat çəkisi 0, yaşıllıq 60 edilir → `/score` və `/hexes` yeni çəkilərlə çağırılır, URL yenilənir, yekun bal 75 → 68 dəyişir.
+3. Nəqliyyat çəkisi 0, yaşıllıq 60 edilir → `/score` və `/hexes` yeni çəkilərlə çağırılır, URL yenilənir, yekun bal 75 → 68 dəyişir, nəqliyyat komponenti solğunlaşır.
 4. URL yeni səhifədə açılır → slayderlər bərpa olunur; "Default-a qaytar" URL-dən çəkiləri silir.
 5. Müqayisə: əvvəlki nöqtə A, axtarışla B seçilir → `/compare` və yan-yana kart.
 6. Mobil (iPhone 13): "Yasamal" axtarışı → kart ekranın altına yapışan tam enli paneldir; seçimdən sonra autocomplete bağlanır.
@@ -99,6 +100,5 @@ Screenshot-lar:
 
 - Axtarış nəticəsindəki bal default çəkilərlədir; kart açılanda cari çəkilərlə yenidən hesablanır.
 - Mərkəzdə `place` (ən yaxın yaşayış məntəqəsi) adı çaşdıra bilər (06-final), ona görə kartda rayon məlum olanda yalnız rayon göstərilir.
-- "Gənclik" kimi sorğularda eyniadlı küçə metro stansiyasından yuxarı çıxa bilir; axtarış prioritetləri 9-cu mərhələdə (validasiya) yoxlanılmalıdır.
 - OpenFreeMap stilində `highway-shield-*` filtrlərinə aid konsol xəbərdarlıqları stilin özündəndir, işə təsir etmir.
 - Mobil paneldə qutu kölgəsi istifadə olunmur: headless Chromium-da WebGL kətanı üzərində kompozisiya xətası yaradırdı.

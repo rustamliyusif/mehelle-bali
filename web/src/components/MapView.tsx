@@ -5,7 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HexFeatureCollection, LatLon } from "@/lib/api";
-import { VIRIDIS } from "@/lib/colors";
+import { scoreColor } from "@/lib/colors";
 
 export const BAKU_CENTER: [number, number] = [49.8671, 40.4093];
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -43,12 +43,27 @@ function hatchImage(): { width: number; height: number; data: Uint8Array } {
   return { width: size, height: size, data };
 }
 
-const colorExpr = [
-  "interpolate",
-  ["linear"],
-  ["coalesce", ["get", "final_score"], 0],
-  ...VIRIDIS.flatMap(([s, c]) => [s, c]),
-] as unknown as maplibregl.ExpressionSpecification;
+const LOCAL_NAME = ["coalesce", ["get", "name:az"], ["get", "name"]] as unknown as maplibregl.ExpressionSpecification;
+
+function withColors(fc: HexFeatureCollection | null): GeoJSON.FeatureCollection {
+  const src = fc ?? EMPTY;
+  return {
+    type: "FeatureCollection",
+    features: src.features.map((f) => ({
+      ...f,
+      properties: { ...f.properties, color: scoreColor(f.properties.final_score) },
+    })),
+  };
+}
+
+function localizeLabels(map: MLMap) {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type !== "symbol") continue;
+    const tf = map.getLayoutProperty(layer.id, "text-field");
+    if (tf === undefined || !JSON.stringify(tf).includes("name")) continue;
+    map.setLayoutProperty(layer.id, "text-field", LOCAL_NAME);
+  }
+}
 
 export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsChange, onMapClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,8 +108,9 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
     };
 
     map.on("load", () => {
+      localizeLabels(map);
       map.addImage("hatch", hatchImage());
-      map.addSource("hexes", { type: "geojson", data: (hexRef.current ?? EMPTY) as GeoJSON.FeatureCollection });
+      map.addSource("hexes", { type: "geojson", data: withColors(hexRef.current) });
       const before = map.getLayer("waterway_line_label") ? "waterway_line_label" : undefined;
       map.addLayer(
         {
@@ -102,7 +118,7 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
           type: "fill",
           source: "hexes",
           paint: {
-            "fill-color": colorExpr,
+            "fill-color": ["get", "color"],
             "fill-opacity": ["case", ["==", ["get", "reliability"], "low"], 0.25, 0.62],
           },
         },
@@ -153,7 +169,7 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
     hexRef.current = hexes;
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData((hexes ?? EMPTY) as GeoJSON.FeatureCollection);
+    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData(withColors(hexes));
   }, [hexes]);
 
   useEffect(() => {

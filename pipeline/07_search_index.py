@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -140,11 +141,31 @@ def raion_rows() -> list[dict]:
     return out
 
 
+def metro_rows() -> list[dict]:
+    m = gpd.read_parquet(RAW / "metro.parquet")
+    m = m.to_crs(UTM)
+    m["pt"] = m.geometry.representative_point()
+    out, seen = [], set()
+    for _, r in m.iterrows():
+        name = r.get("name")
+        if not isinstance(name, str) or re.fullmatch(r"Y\d+", name) or re.search(r"depo|çıxış", name, re.I):
+            continue
+        key = normalize(name)
+        if key in seen:
+            continue
+        seen.add(key)
+        extra = [r.get(k) for k in ("name:az", "name:en") if isinstance(r.get(k), str) and not r.get(k).lower().startswith("metro")]
+        alts = list(dict.fromkeys([name, *extra, f"{name} metrosu", f"{name} m/st", f"{name} metro"]))
+        pt = gpd.GeoSeries([r["pt"]], crs=UTM).to_crs(4326).iloc[0]
+        out.append({"label": name, "alts": alts, "kind": "metro", "subtype": "subway", "geometry": pt})
+    return out
+
+
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
     pbf = RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1]
     streets, addrs, places, pois = collect(pbf)
-    rows = cluster_streets(streets) + addrs + places + pois + raion_rows()
+    rows = cluster_streets(streets) + addrs + places + pois + raion_rows() + metro_rows()
     gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
     gdf["lat"] = gdf.geometry.y.round(6)
     gdf["lon"] = gdf.geometry.x.round(6)

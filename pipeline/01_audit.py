@@ -20,6 +20,7 @@ LABELS = {
     "clinic": "Poliklinika / xəstəxana", "park": "Park / bağ", "green_area": "Yaşıl sahə",
     "building": "Bina", "road": "Yol seqmenti", "railway": "Dəmiryolu / relsli xətt",
     "residential": "Yaşayış sahəsi (landuse)",
+    "landuse_nonres": "Qeyri-yaşayış landuse",
 }
 POINT_CATS = ["metro", "bus_stop", "school", "kindergarten", "market", "pharmacy", "clinic", "park"]
 

@@ -98,7 +98,13 @@ export default function ScoreCard({ data, loading }: { data: ScoreResponse | nul
       ) : (
         <ul className="space-y-3">
           {data.components.map((c) => (
-            <li key={c.key} data-testid={`comp-${c.key}`}>
+            <li
+              key={c.key}
+              data-testid={`comp-${c.key}`}
+              data-zero-weight={data.weights?.[c.key] === 0 ? "1" : undefined}
+              className={data.weights?.[c.key] === 0 ? "opacity-40" : undefined}
+              title={data.weights?.[c.key] === 0 ? "Bu komponentin çəkisi 0-dır, yekun bala təsir etmir" : undefined}
+            >
               <div className="mb-1 flex items-baseline justify-between gap-2">
                 <span className="text-sm font-medium text-gray-900">{COMPONENT_LABELS[c.key] ?? c.label}</span>
                 <span className="text-sm tabular-nums text-gray-900">

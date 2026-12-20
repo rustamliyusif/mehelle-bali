@@ -177,3 +177,21 @@ def test_search_validation(client):
 def test_cors(client):
     r = client.get("/", headers={"Origin": "http://localhost:3000"})
     assert r.headers.get("access-control-allow-origin") in {"*", "http://localhost:3000"}
+
+
+@pytest.mark.parametrize("q,kind,subtype,label", [
+    ("Gənclik", "metro", "subway", "Gənclik"),
+    ("28 May", "metro", "subway", "28 May"),
+    ("Nərimanov", "place", "rayon", "Nərimanov rayonu"),
+    ("Əhmədli", "metro", "subway", "Əhmədli"),
+    ("Xırdalan", "place", "city", "Xırdalan"),
+    ("Binəqədi qəsəbəsi", "place", None, "Binəqədi"),
+])
+def test_search_ranking(client, q, kind, subtype, label):
+    res = client.get("/search", params={"q": q, "limit": 5}).json()["results"]
+    top = res[0]
+    assert top["kind"] == kind and top["label"] == label
+    if subtype:
+        assert top["subtype"] == subtype
+    street_ranks = [i for i, r in enumerate(res) if r["kind"] == "street"]
+    assert all(i > 0 for i in street_ranks)
