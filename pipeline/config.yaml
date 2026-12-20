@@ -139,6 +139,8 @@ reverse:
   neighbourhood_types: [neighbourhood, quarter, suburb, village, town]
   neighbourhood_radius_m: {neighbourhood: 700, quarter: 900, suburb: 1500, village: 2500, town: 3500}
   priority: {metro: 4, poi: 3, building: 2, complex: 1}
+  region_band_m: 400
+  settlement_merge_m: 3000
   complex_tags: {landuse: [residential], residential: ["*"]}
   poi_tags:
     amenity: [school, kindergarten, college, university, hospital, clinic, marketplace, place_of_worship, theatre, cinema, library, townhall, bus_station, courthouse, police, post_office, community_centre, arts_centre]

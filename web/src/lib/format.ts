@@ -44,8 +44,14 @@ export function locationTitle(r: Named, name?: string | null): string {
   return name || r.place?.title || r.raion || r.region || "Seçilmiş nöqtə";
 }
 
-export function locationSubtitle(r: Named): string {
-  return r.place?.subtitle || [r.raion, r.region].filter(Boolean).join(" · ");
+export function locationSubtitle(r: Named, name?: string | null): string {
+  const raw = r.place?.subtitle || [r.raion, r.region].filter(Boolean).join(" · ");
+  const key = name?.trim().toLocaleLowerCase("az");
+  if (!key) return raw;
+  return raw
+    .split(" · ")
+    .filter((p) => p && p.toLocaleLowerCase("az") !== key)
+    .join(" · ");
 }
 
 export function placeKey(p: { lat: number; lon: number }): string {

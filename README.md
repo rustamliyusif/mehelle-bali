@@ -21,7 +21,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 
 4. **Yekun bal** = 80% çəkili ortalama + 20% ən zəif iki komponentin ortalaması. Beləcə bir pis komponent (məsələn, prospektin kənarı) balı hiss olunacaq qədər aşağı salır. Çəkiləri istifadəçi slayderlərlə dəyişə bilir. Data olmayan komponentin çəkisi qalanlara paylanır.
 5. **İzah.** Hər hexagonun kartında "metroya 7 dəq piyada", "15 dəqiqədə 8 məktəb, 2 bağça" kimi sətirlər, data mənbəyi, hesablama tarixi və etibarlılıq səviyyəsi göstərilir. Etibarlılıq OSM-in həmin ərazidə nə qədər dolu olduğunu bildirir.
-6. **Yer adı.** Kartın başlığı rayon adı deyil, dəqiq yerdir: axtarışdan gələndə seçilmiş nəticənin adı, xəritəyə klikdə isə lokal reverse geocoding (40 m-də adlı bina/POI/metro, 60 m-də ünvan, 100 m-də küçə, sonra məhəllə/qəsəbə, ən sonda rayon). Xarici geocoding servisi istifadə olunmur.
+6. **Yer adı.** Kartın başlığı rayon adı deyil, dəqiq yerdir: axtarışdan gələndə seçilmiş nəticənin adı, xəritəyə klikdə isə lokal reverse geocoding (40 m-də adlı bina/POI/metro, 60 m-də ünvan, 100 m-də küçə, sonra məhəllə/qəsəbə, ən sonda rayon). Alt sətirdə region geoBoundaries sərhədindən nöqtə üzrə təyin olunur: Bakıda `məhəllə · X rayonu · Bakı`, Abşeronda `məhəllə · Abşeron rayonu`. Xarici geocoding servisi istifadə olunmur.
 
 Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. API onları `GET /` cavabında qaytarır, frontend də oradan oxuyur.
 
@@ -33,7 +33,7 @@ Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), 
 pipeline/   Python data pipeline (01–09), config.yaml
 api/        FastAPI: /score, /hex/{h3_id}, /compare, /hexes, /search, /health, /
 web/        Next.js + MapLibre GL frontend
-data/       yerli data (git-də yalnız data/processed/06_final.parquet, search_index.parquet və reverse_index.parquet)
+data/       yerli data (git-də yalnız data/processed/06_final.parquet, search_index.parquet, reverse_index.parquet və regions.geojson)
 docs/       mərhələ hesabatları
 ```
 

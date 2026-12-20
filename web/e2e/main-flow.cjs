@@ -123,7 +123,7 @@ async function placeNames(browser, errors) {
   await page.waitForFunction(() => document.querySelector("#score-title")?.textContent.startsWith("Avtovağzal"), null, { timeout: 15000 });
   assert((await title(page)) === "Avtovağzal", "yer adı: Avtovağzal axtarışı → başlıq \"Avtovağzal\"");
   const sub = await page.textContent('[data-testid="place-subtitle"]');
-  assert(/rayonu/.test(sub) && sub.includes(" · "), `yer adı: alt sətirdə məhəllə/rayon (${sub})`);
+  assert(sub.endsWith("Binəqədi rayonu · Bakı"), `yer adı: alt sətirdə məhəllə/rayon (${sub})`);
   assert(new URL(page.url()).searchParams.get("ad") === "Avtovağzal", "yer adı: seçilmiş ad URL-də (ad=) saxlanılır");
   const metro = await page.textContent('[data-testid="metro-line"]');
   assert(/metrosuna \d+ dəq/.test(metro), `yer adı: xülasədə ən yaxın metro (${metro.trim()})`);
@@ -148,10 +148,43 @@ async function placeNames(browser, errors) {
   await page.waitForSelector('[data-testid="saved-item"]');
   assert((await page.textContent('[data-testid="saved-item"]')).includes("Avtovağzal"), "yer adı: Saxlanılanlarda yer adı");
 
+  for (const q of ["Hökməli", "Xırdalan", "Masazır"]) {
+    await page.goto(BASE);
+    await mapIdle(page);
+    await page.click("#search-input");
+    await page.keyboard.type(q);
+    await page.waitForSelector('[data-testid="search-result"][data-kind="place"]');
+    await page.click('[data-testid="search-result"][data-kind="place"] >> nth=0');
+    await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
+    await page.waitForFunction((t) => document.querySelector("#score-title")?.textContent.startsWith(t), q, { timeout: 15000 });
+    const s = await page.textContent('[data-testid="place-subtitle"]');
+    assert(s.endsWith("Abşeron rayonu") && !s.split(" · ").includes("Bakı") && !s.split(" · ").includes(q), `region: ${q} → "${s}"`);
+    if (q === "Xırdalan") {
+      await page.click('[data-testid="share"]');
+      await toastWith(page, "kopyalandı");
+      const u = await page.evaluate(() => navigator.clipboard.readText());
+      const y = await ctx.newPage();
+      await y.goto(u);
+      await y.waitForSelector('[data-testid="place-subtitle"]', { timeout: 30000 });
+      assert((await y.textContent('[data-testid="place-subtitle"]')) === s, "region: /yer linki eyni alt sətri göstərir");
+      const ogUrl = await y.getAttribute('meta[property="og:image"]', "content");
+      assert((await y.request.get(ogUrl)).ok(), "region: OG şəkli yaranır");
+      await y.close();
+      await page.click('[data-testid="save-toggle"]');
+      await page.keyboard.press("Enter");
+      await page.click('[data-testid="toggle-saved"]');
+      await page.waitForSelector('[data-testid="saved-subtitle"]');
+      const ss = await page.locator('[data-testid="saved-item"]', { hasText: "Xırdalan" }).locator('[data-testid="saved-subtitle"]').textContent();
+      assert(ss === s, `region: Saxlanılanlarda alt sətir (${ss})`);
+      await page.keyboard.press("Escape");
+    }
+  }
+
   await page.goto(`${BASE}/?lat=40.379862&lon=49.848636`);
   await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector("#score-title")?.dataset.kind, null, { timeout: 15000 });
   assert((await title(page)) === "28 May" && (await kind(page)) === "metro", "yer adı: 28 May metrosu yanında klik → metro adı");
+  assert((await page.textContent('[data-testid="place-subtitle"]')) === "Nəsimi rayonu · Bakı", "region: 28 May → \"Nəsimi rayonu · Bakı\"");
 
   await page.goto(`${BASE}/?lat=40.40930&lon=49.86750`);
   await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });

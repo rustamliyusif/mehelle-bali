@@ -9,6 +9,7 @@ import pandas as pd
 import yaml
 from rapidfuzz import fuzz, process
 
+from api.admin import RegionIndex
 from api.places import PlaceFinder, meters
 from api.text import normalize
 
@@ -26,7 +27,7 @@ COMPONENTS = {
     "heat": ("heat_score", "İstilik"),
 }
 MAX_SAME_LABEL = 3
-DATA_FILES = ("06_final.parquet", "search_index.parquet", "reverse_index.parquet")
+DATA_FILES = ("06_final.parquet", "search_index.parquet", "reverse_index.parquet", "regions.geojson")
 log = logging.getLogger("mehelle_bali")
 
 
@@ -115,8 +116,10 @@ class Store:
         rv = pd.read_parquet(data_dir / "reverse_index.parquet")
         self.rv_total = len(rv)
         places = rv[rv["kind"].eq("place")]
+        extra = {k: [None if pd.isna(v) else v for v in places[k]] for k in ("region", "region_src", "extent_m")}
         self.places = PlaceFinder(places["label"].tolist(), places["subtype"].tolist(), places["lat"].to_numpy(),
-                                  places["lon"].to_numpy(), self.rc["neighbourhood_types"], self.rc["neighbourhood_radius_m"])
+                                  places["lon"].to_numpy(), self.rc["neighbourhood_types"], self.rc["neighbourhood_radius_m"], extra)
+        self.regions = RegionIndex(data_dir / "regions.geojson")
         rv = rv[rv["kind"].ne("place")].reset_index(drop=True)
         self.rv = rv
         self.rv_kind = rv["kind"].to_numpy()
@@ -186,10 +189,35 @@ class Store:
         parts = [self.rv_cells[c] for c in cells if c in self.rv_cells]
         return np.concatenate(parts) if parts else np.array([], dtype=int)
 
-    def reverse(self, lat: float, lon: float, raion: str | None = None, region: str | None = None) -> dict | None:
+    def locate(self, lat: float, lon: float, raion: str | None = None, region: str | None = None) -> dict:
         rc = self.rc
-        hood = self.places.nearest(lat, lon)
-        hood_name = hood[0] if hood else None
+        band = float(rc["region_band_m"])
+        pip, dist = self.regions.locate(lat, lon)
+        final = pip or region
+        f = self.places.find(lat, lon)
+        hood = hood_dist = hood_region = None
+        if f is not None:
+            i, hood_dist = f
+            hood = self.places.labels[i]
+            hood_region = self.places.extra["region"][i]
+            src = self.places.extra["region_src"][i]
+            extent = self.places.extra["extent_m"][i] or 0.0
+            if hood_region and hood_region != final and hood_region in dist:
+                within = hood_dist <= extent + band
+                near_border = dist[hood_region] <= band
+                if within and (src == "osm" or near_border):
+                    final = hood_region
+        if hood and hood_region and hood_region != final:
+            hood = None
+        return {"region": final, "raion": raion if final == "Bakı" else None, "neighbourhood": hood,
+                "neighbourhood_dist": hood_dist if hood else None}
+
+    def reverse(self, lat: float, lon: float, raion: str | None = None, region: str | None = None) -> dict:
+        rc = self.rc
+        loc = self.locate(lat, lon, raion, region)
+        raion, region = loc["raion"], loc["region"]
+        hood_name = loc["neighbourhood"]
+        hood = (hood_name, None, loc["neighbourhood_dist"]) if hood_name else None
         title, kind, dist = None, None, None
         idx = self.nearby(lat, lon)
         if len(idx):
@@ -215,14 +243,16 @@ class Store:
             title, kind, dist = hood_name, "place", float(hood[2])
         if title is None and (raion or region):
             title, kind, dist = raion or region, "raion", None
+        out = {"region": region, "raion": raion, "neighbourhood": hood_name, "place": None}
         if title is None:
-            return None
+            return out
         sub = []
-        for part in (hood_name, raion, "Bakı" if region == "Bakı" else region):
+        for part in (hood_name, raion, region):
             if part and part != title and part not in sub:
                 sub.append(part)
-        return {"title": str(title), "subtitle": " · ".join(sub) or None, "kind": kind,
-                "distance_m": None if dist is None else int(round(dist))}
+        out["place"] = {"title": str(title), "subtitle": " · ".join(sub) or None, "kind": kind,
+                        "distance_m": None if dist is None else int(round(dist))}
+        return out
 
     def search(self, q: str, limit: int) -> list[dict]:
         qn = normalize(q)

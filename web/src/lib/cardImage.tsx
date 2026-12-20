@@ -87,7 +87,7 @@ export async function renderCard(data: ScoreResponse | null, name?: string | nul
       </div>
       <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 14 }}>
         <div style={{ display: "flex", fontSize: 52, fontWeight: 700, color: INK, lineHeight: 1.1 }}>{locationTitle(data, name)}</div>
-        <div style={{ display: "flex", fontSize: 24, color: MUTED }}>{locationSubtitle(data)}</div>
+        <div style={{ display: "flex", fontSize: 24, color: MUTED }}>{locationSubtitle(data, name)}</div>
         <div style={{ display: "flex", fontSize: 26, color: MUTED, marginBottom: 8 }}>{summarize(data.components, data.weights)}</div>
         {COMPONENT_KEYS.map((k) => {
           const c = data.components?.find((x) => x.key === k);

@@ -8,5 +8,6 @@ api/tests/
 !data/processed/06_final.parquet
 !data/processed/search_index.parquet
 !data/processed/reverse_index.parquet
+!data/processed/regions.geojson
 **/__pycache__
 **/*.pyc

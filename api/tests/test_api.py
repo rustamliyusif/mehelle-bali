@@ -5,7 +5,7 @@ from api.main import app
 from api.store import DATA_DIR
 
 pytestmark = pytest.mark.skipif(
-    not all((DATA_DIR / f).exists() for f in ("06_final.parquet", "search_index.parquet", "reverse_index.parquet")),
+    not all((DATA_DIR / f).exists() for f in ("06_final.parquet", "search_index.parquet", "reverse_index.parquet", "regions.geojson")),
     reason="data/processed hazır deyil: pipeline/01–08 skriptlərini işlədin",
 )
 
@@ -237,7 +237,7 @@ def test_health(client):
     assert j["status"] == "ok" and j["hexagons"] > 0 and j["residential"] > 0
     assert j["version"] and j["reverse_index"] is True and j["reverse_rows"] > 100000
     files = {f["name"]: f for f in j["data_files"]}
-    assert set(files) == {"06_final.parquet", "search_index.parquet", "reverse_index.parquet"}
+    assert set(files) == {"06_final.parquet", "search_index.parquet", "reverse_index.parquet", "regions.geojson"}
     assert all(f["exists"] and f["size"] > 0 and len(f["sha256"]) == 12 for f in files.values())
 
 
@@ -362,8 +362,78 @@ def test_place_falls_back_to_raion(client):
 
 def test_place_reverse_unit(client):
     store = client.app.state.store
-    assert store.reverse(40.0, 52.0, "Test rayonu", "Bakı") == {"title": "Test rayonu", "subtitle": "Bakı", "kind": "raion", "distance_m": None}
-    assert store.reverse(40.0, 52.0) is None
+    r = store.reverse(40.0, 52.0, "Test rayonu", "Bakı")
+    assert r["place"] == {"title": "Test rayonu", "subtitle": "Bakı", "kind": "raion", "distance_m": None}
+    assert store.reverse(40.0, 52.0, "Test rayonu", "Abşeron rayonu")["raion"] is None
+    assert store.reverse(40.0, 52.0)["place"] is None
+
+
+def search_place(client, q):
+    res = client.get("/search", params={"q": q, "limit": 5}).json()["results"]
+    return next(r for r in res if r["kind"] == "place" and r["label"] == q)
+
+
+@pytest.mark.parametrize("q", ["Hökməli", "Xırdalan", "Masazır"])
+def test_region_absheron_search(client, q):
+    res = [r for r in client.get("/search", params={"q": q, "limit": 10}).json()["results"] if r["kind"] == "place" and r["label"] == q]
+    assert res
+    for hit in res:
+        assert hit["region"] == "Abşeron rayonu" and "raion" not in hit
+        s = client.get("/score", params={"lat": hit["lat"], "lon": hit["lon"]}).json()
+        assert s["region"] == "Abşeron rayonu" and "raion" not in s
+        sub = s["place"]["subtitle"]
+        assert sub.endswith("Abşeron rayonu") and "Bakı" not in sub.split(" · ")
+
+
+@pytest.mark.parametrize("q,sub", [("28 May", "Nəsimi rayonu · Bakı"), ("Avtovağzal", "Binəqədi rayonu · Bakı")])
+def test_region_baku_metro(client, q, sub):
+    hit = first(client, q, "metro")
+    s = client.get("/score", params={"lat": hit["lat"], "lon": hit["lon"]}).json()
+    assert s["region"] == "Bakı" and s["place"]["subtitle"].endswith(sub)
+
+
+def test_region_geoboundaries_point_in_polygon(client):
+    store = client.app.state.store
+    assert store.regions.locate(40.4028, 49.8706)[0] == "Bakı"
+    assert store.regions.locate(40.4719, 49.7552)[0] == "Abşeron rayonu"
+    assert store.regions.locate(41.5, 48.0)[0] is None
+
+
+def test_region_osm_settlement_overrides_coarse_border(client):
+    store = client.app.state.store
+    assert store.regions.locate(40.430875, 49.737298)[0] == "Bakı"
+    loc = store.locate(40.430875, 49.737298, None, "Bakı")
+    assert loc["region"] == "Abşeron rayonu" and loc["neighbourhood"] == "Hökməli"
+
+
+def test_region_conflict_drops_osm_raion(client):
+    import pandas as pd
+    df = client.app.state.store.df
+    rows = df[df["raion"].notna() & df["region"].eq("Abşeron rayonu") & df["is_residential"]]
+    assert len(rows)
+    for _, r in rows.head(10).iterrows():
+        s = client.get("/score", params={"lat": r["lat"], "lon": r["lon"]}).json()
+        if s["region"] != "Bakı":
+            assert "raion" not in s and "rayonu · Bakı" not in (s["place"].get("subtitle") or "")
+        assert pd.notna(r["raion"])
+
+
+def test_region_never_constant_baku(client):
+    store = client.app.state.store
+    df = store.df[store.df["is_residential"]].sample(400, random_state=1)
+    for la, lo, rr, rg in zip(df["lat"], df["lon"], df["raion"], df["region"]):
+        out = store.reverse(la, lo, None if pd_isna(rr) else rr, None if pd_isna(rg) else rg)
+        sub = (out["place"] or {}).get("subtitle") or ""
+        parts = sub.split(" · ") if sub else []
+        if out["region"] == "Abşeron rayonu":
+            assert "Bakı" not in parts and not any(p.endswith("rayonu") and p != "Abşeron rayonu" for p in parts)
+        if "Bakı" in parts:
+            assert out["region"] == "Bakı" and parts[-1] == "Bakı"
+
+
+def pd_isna(v):
+    import pandas as pd
+    return pd.isna(v)
 
 
 def test_place_in_hex_and_compare(client):

@@ -96,10 +96,11 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
     center = Location(lat=float(r["lat"]), lon=float(r["lon"]))
     pt = query or center
     found = store.reverse(pt.lat, pt.lon, clean(r["raion"]), clean(r["region"]))
-    place = PlaceInfo(**found) if found else None
+    place = PlaceInfo(**found["place"]) if found["place"] else None
+    region, raion = found["region"], found["raion"]
     if not bool(r["is_residential"]):
         return ScoreResponse(h3_id=h3_id, in_coverage=True, is_residential=False, query=query, center=center,
-                             geometry=cell_polygon(h3_id), region=clean(r["region"]), raion=clean(r["raion"]), place=place,
+                             geometry=cell_polygon(h3_id), region=region, raion=raion, place=place,
                              message="Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir")
     final, eff = store.final_scores(np.array([i]), w)
     comps = []
@@ -111,8 +112,8 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
     mean, fin, weak = store.breakdown(i, w)
     return ScoreResponse(
         h3_id=h3_id, in_coverage=True, is_residential=True, query=query, center=center, geometry=cell_polygon(h3_id),
-        region=clean(r["region"]), raion=clean(r["raion"]), near_place=clean(r["place"]),
-        neighbourhood=clean(r.get("neighbourhood")), place=place,
+        region=region, raion=raion, near_place=clean(r["place"]),
+        neighbourhood=found["neighbourhood"], place=place,
         final_score=round(float(final[0]), 1), weighted_mean=round(mean, 1),
         weakest_penalty=round(max(mean - fin, 0.0), 1), weakest_components=weak, is_estimate=bool(r["is_estimate"]), reliability=r["reliability"],
         components=comps, missing_components=[c.label for c in comps if not c.available],
@@ -232,9 +233,11 @@ def search(q: str = Query(..., min_length=2, max_length=100), limit: int = Query
         rows = np.array([store.row(h["h3_id"]) for h in hits])
         final, _ = store.final_scores(rows, w)
         for h, f, i in zip(hits, final, rows):
+            loc = store.locate(h["lat"], h["lon"], clean(h["raion"]), clean(h["region"]))
+            hood = loc["neighbourhood"] if loc["neighbourhood"] != h["label"] else None
             out.append(SearchResult(
                 label=h["label"], matched=h["alt"], kind=h["kind"], subtype=clean(h["subtype"]),
-                lat=h["lat"], lon=h["lon"], h3_id=h["h3_id"], region=clean(h["region"]), raion=clean(h["raion"]),
-                near_place=clean(h["near_place"]), neighbourhood=clean(h.get("neighbourhood")), match_score=round(float(h["match_score"]), 1),
+                lat=h["lat"], lon=h["lon"], h3_id=h["h3_id"], region=loc["region"], raion=loc["raion"],
+                near_place=clean(h["near_place"]), neighbourhood=hood, match_score=round(float(h["match_score"]), 1),
                 is_residential=bool(store.residential[i]), final_score=None if np.isnan(f) else round(float(f), 1)))
     return SearchResponse(query=q, results=out)

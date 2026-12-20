@@ -53,6 +53,11 @@ function Row({ item, onOpen }: { item: SavedPlace; onOpen: (p: LatLon) => void }
         <>
           <button type="button" className="min-h-11 min-w-0 flex-1 rounded-lg px-1 text-left hover:bg-surface-2" onClick={() => onOpen(item.point)}>
             <span className="block truncate text-sm font-medium text-fg">{item.name}</span>
+            {item.subtitle && (
+              <span className="block truncate text-xs text-fg-muted" data-testid="saved-subtitle">
+                {item.subtitle}
+              </span>
+            )}
             <span className="tnum block text-xs text-fg-muted">Saxlanılıb: {formatDate(item.savedAt)}</span>
           </button>
           <button type="button" className="btn btn-ghost btn-icon" aria-label={`${item.name}: adını dəyiş`} onClick={() => setEditing(true)}>

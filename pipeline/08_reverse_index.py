@@ -32,6 +32,18 @@ def label_of(tags) -> str | None:
     return v.strip() if v and v.strip() else None
 
 
+def region_tag(tags) -> str | None:
+    for k in ("is_in:district", "addr:district", "addr:city", "is_in"):
+        v = (tags.get(k) or "").casefold()
+        if not v:
+            continue
+        if "abşeron" in v or "absheron" in v:
+            return "Abşeron rayonu"
+        if re.fullmatch(r"(bak[ıiu])(,.*)?", v.strip()):
+            return "Bakı"
+    return None
+
+
 def tag_match(tags, spec: dict) -> str | None:
     for k, values in spec.items():
         v = tags.get(k)
@@ -44,8 +56,8 @@ def collect(pbf: Path):
     fab = WKBFactory()
     rows, streets = [], []
 
-    def add(kind, subtype, label, geom):
-        rows.append({"kind": kind, "subtype": subtype, "label": label, "geometry": geom})
+    def add(kind, subtype, label, geom, rtag=None):
+        rows.append({"kind": kind, "subtype": subtype, "label": label, "geometry": geom, "region_tag": rtag})
 
     def address(tags, pt):
         st, hn = tags.get("addr:street"), tags.get("addr:housenumber")
@@ -58,7 +70,7 @@ def collect(pbf: Path):
         if not label:
             return
         if tags.get("place") in PLACE_TYPES:
-            add("place", tags.get("place"), label, pt)
+            add("place", tags.get("place"), label, geom, region_tag(tags))
             return
         poi = tag_match(tags, RC["poi_tags"])
         if poi:
@@ -103,10 +115,65 @@ def collect(pbf: Path):
     return rows, streets
 
 
+def regions() -> gpd.GeoDataFrame:
+    b = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    return b[["area", "geometry"]].rename(columns={"area": "region"}).reset_index(drop=True)
+
+
+def export_regions(reg: gpd.GeoDataFrame):
+    feats = []
+    for name, geom in zip(reg["region"], reg.geometry):
+        gj = geom.__geo_interface__
+        polys = [gj["coordinates"]] if gj["type"] == "Polygon" else list(gj["coordinates"])
+        feats.append({"type": "Feature", "properties": {"region": name},
+                      "geometry": {"type": "MultiPolygon",
+                                   "coordinates": [[[[round(x, 6), round(y, 6)] for x, y in ring] for ring in poly] for poly in polys]}})
+    (OUT / "regions.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False, separators=(",", ":")))
+
+
+def place_regions(gdf: gpd.GeoDataFrame, reg: gpd.GeoDataFrame) -> tuple[pd.Series, pd.Series]:
+    pl = gdf[gdf["kind"].eq("place")].to_crs(UTM)
+    ru = reg.to_crs(UTM)
+    out = pd.Series(None, index=gdf.index, dtype=object)
+    src = pd.Series(None, index=gdf.index, dtype=object)
+    poly = pl.geom_type.isin(["Polygon", "MultiPolygon"])
+    for i, g in pl[poly].geometry.items():
+        shares = ru.geometry.intersection(g).area
+        if shares.max() > 0:
+            out[i] = ru["region"].iloc[int(shares.values.argmax())]
+    pts = pl[~poly]
+    j = gpd.sjoin(pts[["geometry"]], ru, predicate="within")
+    out.loc[j.index] = j.groupby(level=0)["region"].first()
+    areas = pl[poly]
+    merge = float(RC["settlement_merge_m"])
+    for i, r in pts.iterrows():
+        same = areas[areas["label"].eq(r["label"]) & out.loc[areas.index].notna()]
+        if same.empty:
+            continue
+        d = same.geometry.distance(r.geometry)
+        if d.min() <= merge:
+            out[i] = out[d.idxmin()]
+    src.loc[out.notna()] = "geoboundaries"
+    tagged = pl["region_tag"].notna()
+    out.loc[pl.index[tagged]] = pl.loc[tagged, "region_tag"]
+    src.loc[pl.index[tagged]] = "osm"
+    for i, r in pts.iterrows():
+        if pd.notna(r["region_tag"]):
+            continue
+        same = areas[areas["label"].eq(r["label"]) & areas["region_tag"].notna()]
+        if not same.empty and same.geometry.distance(r.geometry).min() <= merge:
+            j = same.geometry.distance(r.geometry).idxmin()
+            out[i], src[i] = out[j], "osm"
+    return out, src
+
+
 def area_rows(rows: list[dict]) -> gpd.GeoDataFrame:
-    gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326).to_crs(UTM)
+    gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
+    gdf["region"], gdf["region_src"] = place_regions(gdf, regions())
+    gdf = gdf.to_crs(UTM)
     poly = gdf.geom_type.isin(["Polygon", "MultiPolygon"])
     radius = np.where(poly, np.sqrt(gdf.geometry.area / math.pi), 0.0)
+    gdf["extent_m"] = np.where(gdf["kind"].eq("place"), radius.round(0), np.nan)
     gdf["radius_m"] = np.minimum(radius, RC["max_area_radius_m"]).round(1)
     gdf["geometry"] = gdf.geometry.representative_point()
     return gdf.to_crs(4326)
@@ -145,6 +212,7 @@ def main():
     meta = json.loads((RAW / "meta.json").read_text())
     pbf = RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1]
     rows, streets = collect(pbf)
+    export_regions(regions())
     parts = [area_rows(rows), street_points(streets), metro_rows()]
     gdf = pd.concat(parts, ignore_index=True)
     gdf = gpd.GeoDataFrame(gdf, geometry="geometry", crs=4326)
@@ -157,11 +225,13 @@ def main():
         near.update(h3.grid_disk(c, 1))
     gdf = gdf[gdf["h3_id"].isin(near) | gdf["kind"].eq("place")]
     gdf = gdf.drop_duplicates(subset=["kind", "label", "lat", "lon"])
-    cols = ["kind", "subtype", "label", "lat", "lon", "radius_m", "h3_id"]
+    cols = ["kind", "subtype", "label", "lat", "lon", "radius_m", "h3_id", "region", "region_src", "extent_m"]
     out = pd.DataFrame(gdf[cols]).reset_index(drop=True)
     out.to_parquet(OUT / "reverse_index.parquet", index=False)
     print(out["kind"].value_counts().to_string())
     print(len(out), f"{(OUT / 'reverse_index.parquet').stat().st_size / 1e6:.1f} MB")
+    print(out[out["kind"].eq("place")].groupby(["region", "region_src"], dropna=False).size().to_string())
+    print(f"regions.geojson {(OUT / 'regions.geojson').stat().st_size / 1e3:.0f} KB")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # 07 — API
 
-FastAPI, PostGIS-siz. Startup-da `06_final.parquet`, `search_index.parquet` və `reverse_index.parquet` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 6,893-ü yaşayış hexagonudur (9-cu mərhələdə maska gücləndirilib). Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
+FastAPI, PostGIS-siz. Startup-da `06_final.parquet`, `search_index.parquet`, `reverse_index.parquet` və `regions.geojson` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 6,893-ü yaşayış hexagonudur (9-cu mərhələdə maska gücləndirilib). Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
 
 ## İşə salma
 
@@ -245,7 +245,18 @@ Başlıq bu prioritetlə seçilir (`config.yaml` → `reverse`):
 | d | nöqtəni əhatə edən məhəllə/qəsəbə (`neighbourhood`, `quarter`, `suburb`, `village`, `town`) | `place` | `4-cü mikrorayon` |
 | — | heç nə tapılmasa | `raion` | `Yasamal rayonu` |
 
-`a` və `b` addımlarında məsafə 30 m-dən çoxdursa, başlığa ` yaxınlığı` əlavə olunur və `distance_m` frontend-də `~N m` kimi göstərilir. `subtitle` mövcud olanlardan yığılır: `məhəllə/qəsəbə · rayon · Bakı`. Yaşayış olmayan hexagonda da `place` qaytarılır.
+`a` və `b` addımlarında məsafə 30 m-dən çoxdursa, başlığa ` yaxınlığı` əlavə olunur və `distance_m` frontend-də `~N m` kimi göstərilir. `subtitle` mövcud olanlardan yığılır: Bakı daxilində `məhəllə · X rayonu · Bakı`, Abşeron rayonunda `məhəllə · Abşeron rayonu`. Yaşayış olmayan hexagonda da `place` qaytarılır.
+
+### Region (`region`, `raion`)
+
+`region` (Bakı / Abşeron rayonu) sabit yazılmır, nöqtə üzrə təyin olunur:
+
+1. **geoBoundaries ADM2** (`data/processed/regions.geojson`, `boundary.gpkg`-dən 08 skripti ixrac edir): sorğu nöqtəsi üçün nöqtə-poliqon yoxlaması (ray casting, API-də shapely-siz).
+2. **Kobud sərhəd düzəlişi.** geoBoundaries ADM2-nin mənbəyi Wikipedia xəritəsidir (orta 139 təpə), sərhəd yüz metrlərlə yanılır: məsələn Hökməli kəndinin OSM nöqtəsi və sahəsinin 56%-i geoBoundaries-də Bakıya düşür. Ona görə nöqtənin aid olduğu məhəllə/qəsəbənin regionu nəzərə alınır. Məntəqənin regionu pipeline-da hesablanır: OSM-də `addr:city`/`is_in` regionu açıq yazırsa ("Abşeron…" → Abşeron rayonu, "Bakı/Baki/Baku" → Bakı), o; yoxdursa, geoBoundaries (sahə üçün ən böyük kəsişmə, nöqtə üçün nöqtə-poliqon; eyni adlı sahə 3 km daxilindədirsə, onun regionu). Nöqtə məntəqənin ərazisindədirsə (`extent_m` + 400 m) və məntəqənin regionu OSM-də açıq yazılıbsa və ya nöqtə geoBoundaries sərhədinə 400 m-dən yaxındırsa, məntəqənin regionu götürülür. 301 məntəqədən 45-i OSM etiketi ilə, 8-i geoBoundaries ilə ziddiyyətdədir (Hökməli, Nübar, Atyalı, 28 May qəsəbəsi, Korgöz, Qızıldaş, Şonqar, Sulutəpə Yeni Massiv: OSM-ə görə Abşeron rayonu).
+3. **Rayon** (`raion`) OSM-dən (hexagonun düşdüyü Bakı rayonu) gəlir və yalnız `region == "Bakı"` olanda göstərilir. OSM rayonu geoBoundaries-in Abşeron hissəsinə düşürsə (məsələn Binəqədi rayonunun 49 yaşayış hexagonu), region geoBoundaries-dən qalır, rayon atılır.
+4. Başqa regiona aid məhəllə alt sətirdə göstərilmir.
+
+Bu məntiq `/score`, `/hex`, `/compare` (`region`, `raion`, `neighbourhood`, `place.subtitle`) və `/search` nəticələrinə (`region`, `raion`, `neighbourhood`) eyni tətbiq olunur. `06_final.parquet`-dəki `region` sütunu hexagon mərkəzinin geoBoundaries regionudur, API onu yalnız nöqtə heç bir poliqona düşməyəndə istifadə edir. Yaşayış hexagonlarının mərkəzlərində 204 hexagon Bakıdan Abşeron rayonuna, 11-i əksinə keçir.
 
 Ən yaxın metronun adı izahda qalır: `Nəriman Nərimanov metrosuna 3 dəq piyada` (`pipeline/03_access.py` Dijkstra-nın sələf massivindən stansiyanı tapır).
 
@@ -1269,7 +1280,6 @@ Status `200`
       "h3_id": "892ce581c4bffff",
       "region": "Bakı",
       "near_place": "İçəri Şəhər",
-      "neighbourhood": "İçəri Şəhər",
       "match_score": 90.9,
       "is_residential": true,
       "final_score": 52.7
@@ -1286,12 +1296,12 @@ Status `200`
 - `railway.json`: Dockerfile builder, healthcheck `/health`.
 - `GET /health`: `{"status":"ok","version":…,"commit":…,"hexagons":…,"residential":…,"computed_at":…,"reverse_index":true,"reverse_rows":…,"data_files":[{"name","exists","size","sha256"}]}`. `commit` `RENDER_GIT_COMMIT`, `RAILWAY_GIT_COMMIT_SHA` və ya `GIT_COMMIT` env dəyişənindən götürülür (ilk 7 simvol), `sha256` faylın hash-inin ilk 12 simvoludur. Data faylı tapılmasa və ya `reverse_index.parquet` boş olsa, API köhnə formata qayıtmır: startup-da `ERROR mehelle_bali: Data faylları tapılmadı: …` loglanır və proses işə düşmür (healthcheck uğursuz olur).
 - `CORS_ORIGINS`: vergüllə ayrılmış origin siyahısıdır, boş və ya `*` olarsa, hamısına icazə verilir.
-- **API data faylları repodadır:** `data/processed/06_final.parquet`, `search_index.parquet` və `reverse_index.parquet` (~9.7 MB). Pipeline yenidən işlədiləndə bu üç faylı da commit etmək lazımdır.
+- **API data faylları repodadır:** `data/processed/06_final.parquet`, `search_index.parquet`, `reverse_index.parquet` və `regions.geojson` (~9.7 MB). Pipeline yenidən işlədiləndə bu dörd faylı da commit etmək lazımdır.
 - Deploy edilməyib.
 
 ## Testlər
 
-`api/tests/test_api.py`: 50 test, `api/tests/test_sanity.py`: 14 test, cəmi 64, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 59 test, `api/tests/test_sanity.py`: 14 test, cəmi 73, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;
@@ -1299,6 +1309,7 @@ Status `200`
 - API balının pipeline balı ilə eyni çıxması;
 - azərbaycan hərfləri və kiril yazılışı ilə axtarış;
 - `/health`-də versiya, commit və data faylları; `reverse_index.parquet` olmayanda Store aydın xəta ilə dayanır;
+- region: Hökməli, Xırdalan, Masazır → `Abşeron rayonu` (axtarış və `/score`), 28 May → `Nəsimi rayonu · Bakı`, Avtovağzal → `Binəqədi rayonu · Bakı`, nöqtə-poliqon, OSM məntəqə düzəlişi, ziddiyyətdə OSM rayonunun atılması, 400 təsadüfi hexagonda Abşeronda `Bakı` sözünün olmaması;
 - yer adı: metro yanında klik → stansiya adı (Avtovağzal, 28 May, Gənclik), yaşayış məhəlləsində ünvan/küçə/məhəllə, məsafə limitləri və `yaxınlığı` qaydası grid üzrə, heç nə tapılmasa rayon adı, `/hex` və `/compare`-də `place`;
 - `/hexes` `best`/`worst` sahələri, çəki profilləri, gzip;
 - CORS. Testlər real data fayllarından istifadə edir, fayllar yoxdursa skip olunur.

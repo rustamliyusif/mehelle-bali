@@ -127,7 +127,7 @@ export default function CompareCard({
                 {d ? locationTitle(d, names[i]) : "—"}
               </div>
               {d && (
-                <div className="line-clamp-2 w-full text-xs leading-tight text-fg-muted">{locationSubtitle(d)}</div>
+                <div className="line-clamp-2 w-full text-xs leading-tight text-fg-muted">{locationSubtitle(d, names[i])}</div>
               )}
               {d && <EstimateBadge data={d} />}
             </div>

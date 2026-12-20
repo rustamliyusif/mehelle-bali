@@ -7,6 +7,7 @@ import { readJson, STORAGE, writeJson } from "./storage";
 export interface SavedPlace {
   id: string;
   name: string;
+  subtitle?: string;
   point: LatLon;
   score: number | null;
   h3_id?: string;

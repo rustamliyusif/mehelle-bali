@@ -13,7 +13,7 @@ RUN uv sync --frozen --no-default-groups --no-install-project --no-cache
 
 COPY api ./api
 COPY pipeline/config.yaml ./pipeline/config.yaml
-COPY data/processed/06_final.parquet data/processed/search_index.parquet data/processed/reverse_index.parquet ./data/processed/
+COPY data/processed/06_final.parquet data/processed/search_index.parquet data/processed/reverse_index.parquet data/processed/regions.geojson ./data/processed/
 
 RUN useradd --create-home --uid 10001 app && chown -R app:app /app
 USER app

@@ -126,7 +126,7 @@ export function NoScore({ data }: { data: ScoreResponse }) {
   );
 }
 
-function SaveControl({ data, title }: { data: ScoreResponse; title: string }) {
+function SaveControl({ data, title, subtitle }: { data: ScoreResponse; title: string; subtitle: string }) {
   const { find, add, remove } = useSaved();
   const point = data.query ?? data.center;
   const existing = find(point, data.h3_id);
@@ -149,7 +149,7 @@ function SaveControl({ data, title }: { data: ScoreResponse; title: string }) {
         className="flex w-full items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          add({ name: name.trim() || title, point, score: data.final_score ?? null, h3_id: data.h3_id });
+          add({ name: name.trim() || title, subtitle: subtitle || undefined, point, score: data.final_score ?? null, h3_id: data.h3_id });
           setEditing(false);
         }}
         data-testid="save-form"
@@ -215,7 +215,7 @@ export default function ScoreCard({
   }
   const groups = groupExplanations(data.explanations);
   const title = locationTitle(data, name);
-  const sub = locationSubtitle(data);
+  const sub = locationSubtitle(data, name);
   const dist = !name && data.place?.distance_m && data.place.title.endsWith(" yaxınlığı") ? data.place.distance_m : null;
   const metroLine = data.explanations?.find((e) => e.includes(" metrosuna "));
   const summary = data.is_residential ? summarize(data.components, data.weights) : "";
@@ -339,7 +339,7 @@ export default function ScoreCard({
               PNG
             </button>
           )}
-          {data.is_residential && <SaveControl key={`${data.h3_id}|${title}`} data={data} title={title} />}
+          {data.is_residential && <SaveControl key={`${data.h3_id}|${title}`} data={data} title={title} subtitle={sub} />}
         </div>
       )}
       <SourceFooter data={data} />
