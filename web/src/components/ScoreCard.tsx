@@ -5,6 +5,8 @@ import { scoreColor, textOn } from "@/lib/colors";
 import { formatDate, groupExplanations, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
 import { COMPONENT_LABELS } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
+import StateMessage, { networkMessage } from "./StateMessage";
+import { ScoreCardSkeleton } from "./Skeleton";
 
 export function ScoreBadge({ score, size = "lg" }: { score?: number | null; size?: "lg" | "md" }) {
   const cls = size === "lg" ? "h-20 w-20 text-4xl" : "h-12 w-12 text-xl";
@@ -78,20 +80,45 @@ export function SourceFooter({ data }: { data: ScoreResponse }) {
 }
 
 export function NoScore({ data }: { data: ScoreResponse }) {
+  if (!data.in_coverage) {
+    return (
+      <StateMessage
+        kind="outside"
+        title="Bu nöqtə əhatə xaricindədir"
+        body="Məhəllə Balı hazırda yalnız Bakı və Abşeron üçün hesablanır. Xəritədə rənglənmiş əraziyə klikləyin və ya ünvan axtarın."
+      />
+    );
+  }
   return (
-    <div className="rounded-xl bg-surface-2 p-4 text-sm text-fg-muted">
-      {data.message ?? "Bu nöqtə üçün bal yoxdur"}
-    </div>
+    <StateMessage
+      kind="nonresidential"
+      title="Burada yaşayış ərazisi yoxdur"
+      body="Bu hexagonda yaşayış binası qeydə alınmayıb (sənaye, park, su və ya boş ərazi), ona görə bal verilmir. Yaxınlıqdakı rəngli hexagonu seçin."
+    />
   );
 }
 
-export default function ScoreCard({ data, loading }: { data: ScoreResponse | null; loading: boolean }) {
+export default function ScoreCard({
+  data,
+  loading,
+  error,
+  onRetry,
+}: {
+  data: ScoreResponse | null;
+  loading: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+}) {
+  if (error) {
+    const m = networkMessage(error);
+    return <StateMessage kind={m.kind} title={m.title} body={m.body} onRetry={onRetry} />;
+  }
   if (!data) {
-    return <div className="p-4 text-sm text-fg-muted">{loading ? "Yüklənir…" : "Xəritədə bir nöqtə seçin"}</div>;
+    return loading ? <ScoreCardSkeleton /> : <div className="p-4 text-sm text-fg-muted">Xəritədə bir nöqtə seçin</div>;
   }
   const groups = groupExplanations(data.explanations);
   return (
-    <div className={`space-y-4 ${loading ? "opacity-60" : ""}`} data-testid="score-card">
+    <div className={`space-y-4 transition-opacity duration-(--dur-base) ${loading ? "opacity-60" : ""}`} data-testid="score-card" aria-busy={loading}>
       <div className="flex items-start gap-4">
         <ScoreBadge score={data.final_score} />
         <div className="min-w-0 flex-1">

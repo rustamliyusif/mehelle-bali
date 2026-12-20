@@ -77,10 +77,41 @@ function weightQuery(w: Weights): string {
   return COMPONENT_KEYS.map((k) => `w_${k}=${w[k]}`).join("&");
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number | null,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export function isAbort(e: unknown): boolean {
+  return e instanceof DOMException ? e.name === "AbortError" : (e as { name?: string })?.name === "AbortError";
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { signal });
-  if (!res.ok) throw new Error(`API ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { signal });
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    throw new ApiError("network", null);
+  }
+  if (!res.ok) throw new ApiError(`API ${res.status}`, res.status);
   return (await res.json()) as T;
+}
+
+export interface Health {
+  status: string;
+  hexagons: number;
+  residential: number;
+  computed_at: string;
+}
+
+export function fetchHealth(signal?: AbortSignal) {
+  return getJson<Health>("/health", signal);
 }
 
 export function fetchScore(p: LatLon, w: Weights, signal?: AbortSignal) {

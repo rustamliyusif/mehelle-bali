@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  fetchHealth,
+  isAbort,
   fetchCompare,
   fetchHexes,
   fetchInfo,
@@ -30,6 +32,10 @@ import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { useTheme } from "@/lib/theme";
+import { useToast } from "@/lib/toast";
+import WakeScreen from "./WakeScreen";
+import StateMessage, { networkMessage } from "./StateMessage";
+import { MapLayerSkeleton } from "./Skeleton";
 
 const HEX_STORAGE_KEY = "mehelle-bali:hexes";
 
@@ -58,37 +64,84 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
+const WAKE_AFTER_MS = 2500;
+const WAKE_GIVE_UP_MS = 150000;
+
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+}
+
 export default function App() {
   const [info, setInfo] = useState<Info | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  const [waking, setWaking] = useState(false);
+  const toast = useToast();
+
   useEffect(() => {
     const ctrl = new AbortController();
-    fetchInfo(ctrl.signal)
-      .then((r) => {
+    const start = Date.now();
+    const slow = setTimeout(() => setWaking(true), WAKE_AFTER_MS);
+    (async () => {
+      let wasSlow = false;
+      for (;;) {
+        try {
+          await fetchHealth(ctrl.signal);
+          break;
+        } catch (e) {
+          if (ctrl.signal.aborted) return;
+          if (Date.now() - start > WAKE_GIVE_UP_MS) {
+            setFailed(e);
+            return;
+          }
+          setWaking(true);
+          wasSlow = true;
+          await sleep(3000, ctrl.signal);
+          if (ctrl.signal.aborted) return;
+        }
+      }
+      wasSlow = wasSlow || Date.now() - start > WAKE_AFTER_MS;
+      try {
+        const r = await fetchInfo(ctrl.signal);
         setInfo(r);
-        setFailed(false);
-      })
-      .catch((e) => {
-        if (e.name !== "AbortError") setFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [attempt]);
+        if (wasSlow) toast({ text: "Server hazırdır", kind: "success" });
+      } catch (e) {
+        if (!ctrl.signal.aborted) setFailed(e);
+      }
+    })().finally(() => clearTimeout(slow));
+    return () => {
+      clearTimeout(slow);
+      ctrl.abort();
+    };
+  }, [attempt, toast]);
+
   if (!info) {
-    return (
-      <div className="flex h-dvh w-full flex-col items-center justify-center gap-3 bg-surface-2 text-sm text-fg-muted" data-testid="config-loading">
-        {failed ? (
-          <>
-            <span>API ilə əlaqə alınmadı</span>
-            <button type="button" className="rounded-lg border border-border-strong bg-surface px-3 py-2" onClick={() => setAttempt((a) => a + 1)}>
-              Yenidən cəhd et
-            </button>
-          </>
-        ) : (
-          "Xəritə yüklənir…"
-        )}
-      </div>
-    );
+    if (failed) {
+      const m = networkMessage(failed);
+      return (
+        <div className="flex h-dvh w-full items-center justify-center bg-bg p-6" data-testid="config-loading">
+          <div className="w-full max-w-sm">
+            <StateMessage
+              kind={m.kind}
+              title={m.title}
+              body={m.body}
+              onRetry={() => {
+                setFailed(null);
+                setWaking(false);
+                setAttempt((a) => a + 1);
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
+    return <WakeScreen key={attempt} waking={waking} />;
   }
   return (
     <ConfigContext.Provider value={info.config}>
@@ -111,8 +164,12 @@ function MapApp({ info }: { info: Info }) {
   const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
   const debBbox = useDebounced(bbox, 300);
   const [hexes, setHexes] = useState<HexFeatureCollection | null>(null);
-  const [apiError, setApiError] = useState(false);
+  const [hexLoadedKey, setHexLoadedKey] = useState<string | null>(null);
+  const [hexRetry, setHexRetry] = useState(0);
+  const toast = useToast();
 
+  const [scoreError, setScoreError] = useState<unknown>(null);
+  const [retry, setRetry] = useState(0);
   const [compareMode, setCompareMode] = useState(false);
   const [point, setPoint] = useState<LatLon | null>(null);
   const [pointA, setPointA] = useState<LatLon | null>(null);
@@ -127,10 +184,12 @@ function MapApp({ info }: { info: Info }) {
 
   const requestKey = useMemo(() => {
     if (!validWeights) return null;
-    if (compareMode) return pointA && pointB ? JSON.stringify(["c", pointA, pointB, effWeights]) : null;
-    return point ? JSON.stringify(["s", point, effWeights]) : null;
-  }, [compareMode, point, pointA, pointB, effWeights, validWeights]);
+    if (compareMode) return pointA && pointB ? JSON.stringify(["c", pointA, pointB, effWeights, retry]) : null;
+    return point ? JSON.stringify(["s", point, effWeights, retry]) : null;
+  }, [compareMode, point, pointA, pointB, effWeights, validWeights, retry]);
   const loading = requestKey !== null && requestKey !== loadedKey;
+  const hexKey = JSON.stringify([debBbox, effWeights, hexRetry]);
+  const hexLoading = hexVisible && validWeights && debBbox !== null && hexKey !== hexLoadedKey;
 
   useEffect(() => {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
@@ -169,16 +228,23 @@ function MapApp({ info }: { info: Info }) {
   useEffect(() => {
     if (!hexVisible || !debBbox || !validWeights) return;
     const ctrl = new AbortController();
+    const key = hexKey;
     fetchHexes(debBbox, effWeights, ctrl.signal)
       .then((fc) => {
         setHexes(fc);
-        setApiError(false);
+        setHexLoadedKey(key);
       })
       .catch((e) => {
-        if (e.name !== "AbortError") setApiError(true);
+        if (isAbort(e)) return;
+        setHexLoadedKey(key);
+        toast({
+          kind: "error",
+          text: networkMessage(e).title + ": hexagon qatı yüklənmədi",
+          action: { label: "Yenidən cəhd et", onClick: () => setHexRetry((n) => n + 1) },
+        });
       });
     return () => ctrl.abort();
-  }, [debBbox, effWeights, validWeights, hexVisible]);
+  }, [debBbox, effWeights, validWeights, hexVisible, hexRetry, hexKey, toast]);
 
   useEffect(() => {
     if (compareMode || !point || !validWeights) return;
@@ -187,17 +253,16 @@ function MapApp({ info }: { info: Info }) {
     fetchScore(point, effWeights, ctrl.signal)
       .then((r) => {
         setScore(r);
-        setApiError(false);
+        setScoreError(null);
         setLoadedKey(key);
       })
       .catch((e) => {
-        if (e.name !== "AbortError") {
-          setApiError(true);
-          setLoadedKey(key);
-        }
+        if (isAbort(e)) return;
+        setScoreError(e);
+        setLoadedKey(key);
       });
     return () => ctrl.abort();
-  }, [point, effWeights, compareMode, validWeights, requestKey]);
+  }, [point, effWeights, compareMode, validWeights, requestKey, retry]);
 
   useEffect(() => {
     if (!compareMode || !pointA || !pointB || !validWeights) return;
@@ -206,17 +271,16 @@ function MapApp({ info }: { info: Info }) {
     fetchCompare(pointA, pointB, effWeights, ctrl.signal)
       .then((r) => {
         setCompare(r);
-        setApiError(false);
+        setScoreError(null);
         setLoadedKey(key);
       })
       .catch((e) => {
-        if (e.name !== "AbortError") {
-          setApiError(true);
-          setLoadedKey(key);
-        }
+        if (isAbort(e)) return;
+        setScoreError(e);
+        setLoadedKey(key);
       });
     return () => ctrl.abort();
-  }, [pointA, pointB, effWeights, compareMode, validWeights, requestKey]);
+  }, [pointA, pointB, effWeights, compareMode, validWeights, requestKey, retry]);
 
   const pick = useCallback(
     (p: LatLon) => {
@@ -265,6 +329,10 @@ function MapApp({ info }: { info: Info }) {
     }
     return point ? [{ id: "P", label: "•", point }] : [];
   }, [compareMode, point, pointA, pointB]);
+
+  const samePoint = (a?: LatLon | null, b?: LatLon | null) =>
+    !!a && !!b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
+  const cardData = loading && score && !samePoint(score.query, point) ? null : score;
 
   const selectedGeom = compareMode ? null : score?.geometry ?? null;
 
@@ -337,11 +405,7 @@ function MapApp({ info }: { info: Info }) {
         </div>
       </header>
 
-      {apiError && (
-        <div className="absolute top-28 left-1/2 z-(--z-header) -translate-x-1/2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning shadow md:top-20">
-          API ilə əlaqə alınmadı
-        </div>
-      )}
+      {hexVisible && hexLoading && <MapLayerSkeleton />}
 
       {weightsOpen && (
         <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Çəki slayderləri">
@@ -372,9 +436,15 @@ function MapApp({ info }: { info: Info }) {
             ×
           </button>
           {compareMode ? (
-            <CompareCard data={pointA && pointB ? compare : null} loading={loading} hasA={pointA !== null} />
+            <CompareCard
+              data={pointA && pointB ? compare : null}
+              loading={loading}
+              hasA={pointA !== null}
+              error={!loading && pointA && pointB ? scoreError : null}
+              onRetry={() => setRetry((n) => n + 1)}
+            />
           ) : (
-            <ScoreCard data={score} loading={loading} />
+            <ScoreCard data={cardData} loading={loading} error={!loading ? scoreError : null} onRetry={() => setRetry((n) => n + 1)} />
           )}
         </aside>
       )}

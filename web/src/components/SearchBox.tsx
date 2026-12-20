@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { fetchSearch, type SearchResult } from "@/lib/api";
 import { scoreColor, textOn } from "@/lib/colors";
+import { SearchSkeleton } from "./Skeleton";
 
 const KIND_LABELS: Record<SearchResult["kind"], string> = {
   place: "Yer",
@@ -26,6 +27,7 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [status, setStatus] = useState<"idle" | "loading" | "error" | "empty">("idle");
+  const [retry, setRetry] = useState(0);
   const listId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const chosenRef = useRef<string | null>(null);
@@ -36,6 +38,7 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       setStatus("loading");
+      setOpen(true);
       fetchSearch(term, ctrl.signal)
         .then((r) => {
           setResults(r.results);
@@ -44,14 +47,17 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
           setOpen(true);
         })
         .catch((e) => {
-          if (e.name !== "AbortError") setStatus("error");
+          if (e.name !== "AbortError") {
+            setStatus("error");
+            setOpen(true);
+          }
         });
     }, 250);
     return () => {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [q]);
+  }, [q, retry]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -96,7 +102,7 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
     }
   };
 
-  const showList = open && (results.length > 0 || status === "empty" || status === "error");
+  const showList = open && (results.length > 0 || status !== "idle");
 
   return (
     <div ref={boxRef} className="relative w-full">
@@ -123,8 +129,25 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
           role="listbox"
           className="absolute z-(--z-header) mt-1 max-h-80 w-full overflow-auto rounded-xl border border-border bg-surface py-1 shadow-xl"
         >
-          {status === "error" && <li className="px-4 py-3 text-sm text-fg-muted">API ilə əlaqə alınmadı</li>}
-          {status === "empty" && <li className="px-4 py-3 text-sm text-fg-muted">Heç nə tapılmadı</li>}
+          {status === "loading" && results.length === 0 && <SearchSkeleton />}
+          {status === "error" && (
+            <li className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-fg-muted" data-testid="search-error">
+              <span>Axtarış alınmadı. Bağlantını yoxlayın.</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setRetry((n) => n + 1)}
+              >
+                Yenidən cəhd et
+              </button>
+            </li>
+          )}
+          {status === "empty" && (
+            <li className="px-4 py-3 text-sm text-fg-muted" data-testid="search-empty">
+              «{q.trim()}» üzrə heç nə tapılmadı. Rayon, metro, məhəllə və ya küçə adını yoxlayın.
+            </li>
+          )}
           {results.map((r, i) => (
             <li
               key={`${r.h3_id}-${r.label}-${i}`}

@@ -4,6 +4,7 @@ import type { CompareResponse, ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
 import { locationTitle, round } from "@/lib/format";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
+import StateMessage, { networkMessage } from "./StateMessage";
 import { EstimateBadge, ScoreBadge, SourceFooter } from "./ScoreCard";
 
 function compScore(d: ScoreResponse, k: ComponentKey) {
@@ -48,11 +49,19 @@ export default function CompareCard({
   data,
   loading,
   hasA,
+  error,
+  onRetry,
 }: {
   data: CompareResponse | null;
   loading: boolean;
   hasA: boolean;
+  error?: unknown;
+  onRetry?: () => void;
 }) {
+  if (error) {
+    const m = networkMessage(error);
+    return <StateMessage kind={m.kind} title={m.title} body={m.body} onRetry={onRetry} />;
+  }
   if (!data) {
     return (
       <div className="space-y-2 p-1 text-sm text-fg-muted" data-testid="compare-hint">
