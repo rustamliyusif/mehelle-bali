@@ -6,13 +6,11 @@ import Link from "next/link";
 import {
   fetchHealth,
   isAbort,
-  fetchCompare,
   fetchHexes,
   fetchInfo,
   fetchScore,
   fetchSearch,
   type Info,
-  type CompareResponse,
   type HexFeatureCollection,
   type LatLon,
   type ScoreResponse,
@@ -34,7 +32,8 @@ import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
 import ThemeSwitcher from "./ThemeSwitcher";
 import SavedPanel from "./SavedPanel";
-import { fmtCoord, parsePoint, shareOrCopy, shareUrl } from "@/lib/share";
+import { fmtCoord, formatCompare, parseCompare, parsePoint, shareOrCopy, shareUrl } from "@/lib/share";
+import { CMP_TAGS, CMP_TONES, MAX_COMPARE } from "./CompareCard";
 import { locationTitle, round } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
@@ -195,15 +194,15 @@ function MapApp({ info }: { info: Info }) {
 
   const [scoreError, setScoreError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
-  const [compareMode, setCompareMode] = useState(false);
+  const [initialCmp] = useState(() => parseCompare(searchParams.get("cmp")));
+  const [compareMode, setCompareMode] = useState(initialCmp.length > 0);
+  const [cmpPoints, setCmpPoints] = useState<LatLon[]>(initialCmp);
+  const [cmpData, setCmpData] = useState<(ScoreResponse | null)[]>([]);
   const [initialPoint] = useState(() => parsePoint(searchParams.get("lat"), searchParams.get("lon")));
   const [point, setPoint] = useState<LatLon | null>(initialPoint);
-  const [pointA, setPointA] = useState<LatLon | null>(null);
-  const [pointB, setPointB] = useState<LatLon | null>(null);
   const [score, setScore] = useState<ScoreResponse | null>(null);
-  const [compare, setCompare] = useState<CompareResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(initialPoint !== null);
+  const [panelOpen, setPanelOpen] = useState(initialPoint !== null || initialCmp.length > 0);
   const [weightsOpen, setWeightsOpenState] = useState(false);
   const [savedOpen, setSavedOpenState] = useState(false);
   const setWeightsOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
@@ -220,7 +219,10 @@ function MapApp({ info }: { info: Info }) {
       return n;
     });
   }, []);
-  const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(initialPoint ? { point: initialPoint, seq: 1 } : null);
+  const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(() => {
+    const p = initialCmp[0] ?? initialPoint;
+    return p ? { point: p, seq: 1 } : null;
+  });
   const flySeq = useRef(1);
   const [downloading, setDownloading] = useState(false);
   const searchRef = useRef<SearchBoxHandle>(null);
@@ -230,9 +232,9 @@ function MapApp({ info }: { info: Info }) {
 
   const requestKey = useMemo(() => {
     if (!validWeights) return null;
-    if (compareMode) return pointA && pointB ? JSON.stringify(["c", pointA, pointB, effWeights, retry]) : null;
+    if (compareMode) return cmpPoints.length ? JSON.stringify(["c", cmpPoints, effWeights, retry]) : null;
     return point ? JSON.stringify(["s", point, effWeights, retry]) : null;
-  }, [compareMode, point, pointA, pointB, effWeights, validWeights, retry]);
+  }, [compareMode, point, cmpPoints, effWeights, validWeights, retry]);
   const loading = requestKey !== null && requestKey !== loadedKey;
   const hexKey = JSON.stringify([debBbox, effWeights, hexRetry]);
   const hexLoading = hexVisible && validWeights && debBbox !== null && hexKey !== hexLoadedKey;
@@ -241,19 +243,20 @@ function MapApp({ info }: { info: Info }) {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
     if (hexVisible) p.delete("hex");
     else p.set("hex", "0");
-    if (!compareMode && point) {
+    p.delete("lat");
+    p.delete("lon");
+    p.delete("cmp");
+    if (compareMode && cmpPoints.length) p.set("cmp", formatCompare(cmpPoints));
+    else if (!compareMode && point) {
       p.set("lat", fmtCoord(point.lat));
       p.set("lon", fmtCoord(point.lon));
-    } else {
-      p.delete("lat");
-      p.delete("lon");
     }
     const qs = p.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults, hexVisible, point, compareMode]);
+  }, [effWeights, defaults, hexVisible, point, compareMode, cmpPoints]);
 
   useEffect(() => {
     try {
@@ -322,12 +325,12 @@ function MapApp({ info }: { info: Info }) {
   }, [point, effWeights, compareMode, validWeights, requestKey, retry]);
 
   useEffect(() => {
-    if (!compareMode || !pointA || !pointB || !validWeights) return;
+    if (!compareMode || !cmpPoints.length || !validWeights) return;
     const ctrl = new AbortController();
     const key = requestKey;
-    fetchCompare(pointA, pointB, effWeights, ctrl.signal)
+    Promise.all(cmpPoints.map((p) => fetchScore(p, effWeights, ctrl.signal)))
       .then((r) => {
-        setCompare(r);
+        setCmpData(r);
         setScoreError(null);
         setLoadedKey(key);
       })
@@ -337,7 +340,7 @@ function MapApp({ info }: { info: Info }) {
         setLoadedKey(key);
       });
     return () => ctrl.abort();
-  }, [pointA, pointB, effWeights, compareMode, validWeights, requestKey, retry]);
+  }, [cmpPoints, effWeights, compareMode, validWeights, requestKey, retry]);
 
   const pick = useCallback(
     (p: LatLon) => {
@@ -350,15 +353,13 @@ function MapApp({ info }: { info: Info }) {
         setPoint(p);
         return;
       }
-      if (!pointA || pointB) {
-        setPointA(p);
-        setPointB(null);
-        setCompare(null);
-      } else {
-        setPointB(p);
+      if (cmpPoints.length >= MAX_COMPARE) {
+        toast({ kind: "info", text: `Ən çox ${MAX_COMPARE} yer müqayisə olunur. Yeni yer üçün birini silin.` });
+        return;
       }
+      setCmpPoints([...cmpPoints, p]);
     },
-    [compareMode, pointA, pointB, setWeightsOpen, setSavedOpen],
+    [compareMode, cmpPoints, setWeightsOpen, setSavedOpen, toast],
   );
 
   const onSearchSelect = useCallback(
@@ -467,10 +468,27 @@ function MapApp({ info }: { info: Info }) {
   const toggleCompare = () => {
     const next = !compareMode;
     setCompareMode(next);
-    setCompare(null);
-    setPointB(null);
-    setPointA(next ? point : null);
-    setPanelOpen(next || point !== null);
+    if (next) {
+      setCmpPoints(point ? [point] : []);
+      setCmpData(point && score ? [score] : []);
+    } else if (cmpPoints.length) {
+      setPoint(cmpPoints[cmpPoints.length - 1]);
+    }
+    setPanelOpen(next || point !== null || cmpPoints.length > 0);
+  };
+
+  const removeCmp = (i: number) => {
+    setCmpPoints((ps) => ps.filter((_, j) => j !== i));
+    setCmpData((ds) => ds.filter((_, j) => j !== i));
+  };
+
+  const onShareCompare = async () => {
+    if (!cmpPoints.length) return;
+    const url = shareUrl({ compare: cmpPoints, weights: effWeights, defaults });
+    const names = cmpData.map((d) => (d ? locationTitle(d) : null)).filter(Boolean).join(" / ");
+    const r = await shareOrCopy(url, "Məhəllə Balı: müqayisə", names || "Müqayisə").catch(() => null);
+    if (r === "copied") toast({ kind: "success", text: "Müqayisə linki kopyalandı" });
+    else if (r === null) toast({ kind: "error", text: "Linki kopyalamaq alınmadı" });
   };
 
   useEffect(() => {
@@ -484,14 +502,9 @@ function MapApp({ info }: { info: Info }) {
   });
 
   const markers = useMemo<MapMarker[]>(() => {
-    if (compareMode) {
-      const m: MapMarker[] = [];
-      if (pointA) m.push({ id: "A", label: "A", point: pointA });
-      if (pointB) m.push({ id: "B", label: "B", point: pointB });
-      return m;
-    }
+    if (compareMode) return cmpPoints.map((p, i) => ({ id: CMP_TAGS[i], label: CMP_TAGS[i], point: p, tone: CMP_TONES[i] }));
     return point ? [{ id: "P", label: "•", point }] : [];
-  }, [compareMode, point, pointA, pointB]);
+  }, [compareMode, point, cmpPoints]);
 
   const samePoint = (a?: LatLon | null, b?: LatLon | null) =>
     !!a && !!b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
@@ -601,7 +614,7 @@ function MapApp({ info }: { info: Info }) {
 
       {hexVisible && hexLoading && <MapLayerSkeleton />}
 
-      {!point && !pointA && !panelOpen && !weightsOpen && !savedOpen && (
+      {!point && !cmpPoints.length && !panelOpen && !weightsOpen && !savedOpen && (
         <div className="absolute inset-x-3 top-32 z-(--z-overlay) md:inset-x-auto md:top-20 md:left-4 md:w-[26rem]">
           <SampleSearches onPick={runSample} busy={sampleBusy} />
         </div>
@@ -634,7 +647,7 @@ function MapApp({ info }: { info: Info }) {
 
       {panelOpen && (
         <aside
-          className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[30rem]" : "md:w-96"} ${weightsOpen || savedOpen ? "hidden md:block" : ""}`}
+          className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[34rem]" : "md:w-96"} ${weightsOpen || savedOpen ? "hidden md:block" : ""}`}
           aria-label={compareMode ? "Müqayisə" : "Bal kartı"}
         >
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border md:hidden" />
@@ -648,11 +661,14 @@ function MapApp({ info }: { info: Info }) {
           </button>
           {compareMode ? (
             <CompareCard
-              data={pointA && pointB ? compare : null}
+              points={cmpPoints}
+              data={cmpData}
               loading={loading}
-              hasA={pointA !== null}
-              error={!loading && pointA && pointB ? scoreError : null}
+              error={!loading ? scoreError : null}
               onRetry={() => setRetry((n) => n + 1)}
+              onRemove={removeCmp}
+              onShare={onShareCompare}
+              max={MAX_COMPARE}
             />
           ) : (
             <ScoreCard

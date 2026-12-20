@@ -64,6 +64,7 @@ export interface MapMarker {
   id: string;
   label: string;
   point: LatLon;
+  tone?: string;
 }
 
 const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline", "hex-hover"] as const;
@@ -388,8 +389,11 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
       const cur = existing.get(mk.id);
       if (cur) {
         cur.setLngLat(lngLat);
-        const el = cur.getElement().firstElementChild;
-        if (el) el.textContent = mk.label;
+        const el = cur.getElement().firstElementChild as HTMLElement | null;
+        if (el) {
+          el.textContent = mk.label;
+          el.style.background = mk.tone ? `var(--c-${mk.tone})` : "";
+        }
         continue;
       }
       const wrap = document.createElement("div");
@@ -398,6 +402,7 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
       el.className =
         "flex h-8 w-8 items-center justify-center rounded-full border-2 border-surface bg-fg text-sm font-bold text-bg shadow-lg";
       el.textContent = mk.label;
+      if (mk.tone) el.style.background = `var(--c-${mk.tone})`;
       wrap.appendChild(el);
       existing.set(mk.id, new maplibregl.Marker({ element: wrap }).setLngLat(lngLat).addTo(map));
     }
