@@ -24,6 +24,8 @@ export async function generateMetadata({ searchParams }: PageProps<"/yer">): Pro
     return {};
   }
   const params = new URLSearchParams({ lat, lon });
+  const ad = pick(sp.ad);
+  if (ad) params.set("ad", ad.slice(0, 120));
   for (const k of COMPONENT_KEYS) {
     const w = pick(sp[`w_${k}`]);
     if (w) params.set(`w_${k}`, w);
@@ -36,7 +38,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/yer">): Pro
       twitter: { card: "summary_large_image", images: [image] },
     };
   }
-  const title = `${locationTitle(data)}: Məhəllə Balı ${round(data.final_score)}/100`;
+  const title = `${locationTitle(data, ad)}: Məhəllə Balı ${round(data.final_score)}/100`;
   const description = `${summarize(data.components, data.weights)} ${SITE_DESCRIPTION}`;
   return {
     title: { absolute: title },

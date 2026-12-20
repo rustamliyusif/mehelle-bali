@@ -29,12 +29,13 @@ export function formatCompare(points: LatLon[]): string {
   return points.map((p) => `${fmtCoord(p.lat)},${fmtCoord(p.lon)}`).join(";");
 }
 
-export function shareUrl(opts: { point?: LatLon | null; compare?: LatLon[]; weights: Weights; defaults: Weights }): string {
+export function shareUrl(opts: { point?: LatLon | null; name?: string | null; compare?: LatLon[]; weights: Weights; defaults: Weights }): string {
   const p = weightsToParams(opts.weights, opts.defaults, new URLSearchParams());
   if (opts.compare && opts.compare.length) p.set("cmp", formatCompare(opts.compare));
   else if (opts.point) {
     p.set("lat", fmtCoord(opts.point.lat));
     p.set("lon", fmtCoord(opts.point.lon));
+    if (opts.name) p.set("ad", opts.name);
   }
   const qs = p.toString();
   return `${window.location.origin}/yer${qs ? `?${qs}` : ""}`;

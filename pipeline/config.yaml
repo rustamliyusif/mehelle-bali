@@ -127,6 +127,29 @@ final:
     top_max_pct: 1
   place_types: [city, town, village, suburb, quarter, neighbourhood, hamlet]
 
+reverse:
+  poi_radius_m: 40
+  address_radius_m: 60
+  street_radius_m: 100
+  near_suffix_m: 30
+  street_step_m: 15
+  max_area_radius_m: 250
+  metro_radius_m: 60
+  search_ring: 2
+  neighbourhood_types: [neighbourhood, quarter, suburb, village, town]
+  neighbourhood_radius_m: {neighbourhood: 700, quarter: 900, suburb: 1500, village: 2500, town: 3500}
+  priority: {metro: 4, poi: 3, building: 2, complex: 1}
+  complex_tags: {landuse: [residential], residential: ["*"]}
+  poi_tags:
+    amenity: [school, kindergarten, college, university, hospital, clinic, marketplace, place_of_worship, theatre, cinema, library, townhall, bus_station, courthouse, police, post_office, community_centre, arts_centre]
+    shop: [mall, department_store]
+    leisure: [park, garden, stadium, sports_centre, water_park]
+    tourism: [attraction, museum, hotel, zoo, theme_park]
+    railway: [station, halt]
+    public_transport: [station]
+    building: [train_station, stadium, cathedral, mosque, church]
+    historic: ["*"]
+
 search:
   center: {name: "Fəvvarələr meydanı", lat: 40.3699, lon: 49.8366}
   priority: {rayon: 6, metro: 5, place: 4, transport: 3, street: 3, poi: 2, address: 1}

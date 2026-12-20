@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { API_URL, type ScoreResponse } from "./api";
 import { scoreColor, textOn } from "./colors";
-import { formatDate, locationTitle } from "./format";
+import { formatDate, locationSubtitle, locationTitle } from "./format";
 import { COMPONENT_KEYS, COMPONENT_LABELS } from "./weights";
 import { summarize } from "./explain";
 import { IMAGE_COLORS } from "@/styles/tokens";
@@ -62,7 +62,7 @@ function Brand() {
   );
 }
 
-export async function renderCard(data: ScoreResponse | null): Promise<ImageResponse> {
+export async function renderCard(data: ScoreResponse | null, name?: string | null): Promise<ImageResponse> {
   const fonts = await loadFonts();
   const scored = data && data.is_residential && data.final_score !== undefined && data.final_score !== null;
   const body = scored ? (
@@ -86,7 +86,8 @@ export async function renderCard(data: ScoreResponse | null): Promise<ImageRespo
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", flex: 1, gap: 14 }}>
-        <div style={{ display: "flex", fontSize: 52, fontWeight: 700, color: INK, lineHeight: 1.1 }}>{locationTitle(data)}</div>
+        <div style={{ display: "flex", fontSize: 52, fontWeight: 700, color: INK, lineHeight: 1.1 }}>{locationTitle(data, name)}</div>
+        <div style={{ display: "flex", fontSize: 24, color: MUTED }}>{locationSubtitle(data)}</div>
         <div style={{ display: "flex", fontSize: 26, color: MUTED, marginBottom: 8 }}>{summarize(data.components, data.weights)}</div>
         {COMPONENT_KEYS.map((k) => {
           const c = data.components?.find((x) => x.key === k);
@@ -106,7 +107,7 @@ export async function renderCard(data: ScoreResponse | null): Promise<ImageRespo
   ) : (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", gap: 20 }}>
       <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color: INK, lineHeight: 1.1 }}>
-        {data ? locationTitle(data) : "Bakı məhəllələrinin şəffaf balı"}
+        {data ? locationTitle(data, name) : "Bakı məhəllələrinin şəffaf balı"}
       </div>
       <div style={{ display: "flex", fontSize: 32, color: MUTED }}>
         Nəqliyyat, təhsil, gündəlik ehtiyac, yaşıllıq, səs-küy və istilik: istənilən ünvan üçün 0–100 arası bal, açıq datadan.

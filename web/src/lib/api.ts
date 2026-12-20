@@ -17,6 +17,13 @@ export interface LatLon {
   lon: number;
 }
 
+export interface PlaceInfo {
+  title: string;
+  subtitle?: string;
+  kind: "metro" | "poi" | "building" | "complex" | "address" | "street" | "place" | "raion";
+  distance_m?: number;
+}
+
 export interface ScoreResponse {
   h3_id?: string;
   in_coverage: boolean;
@@ -26,7 +33,9 @@ export interface ScoreResponse {
   geometry?: GeoJSON.Polygon;
   region?: string;
   raion?: string;
-  place?: string;
+  near_place?: string;
+  neighbourhood?: string;
+  place?: PlaceInfo;
   final_score?: number;
   weighted_mean?: number;
   weakest_penalty?: number;
@@ -59,6 +68,7 @@ export interface SearchResult {
   region?: string;
   raion?: string;
   near_place?: string;
+  neighbourhood?: string;
   is_residential: boolean;
   final_score?: number;
 }

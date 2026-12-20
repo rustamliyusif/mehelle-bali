@@ -16,6 +16,13 @@ class Location(BaseModel):
     lon: float
 
 
+class PlaceInfo(BaseModel):
+    title: str = Field(description="Klik nöqtəsinin adı: bina/POI, ünvan, küçə, məhəllə və ya rayon")
+    subtitle: str | None = Field(None, description="məhəllə/qəsəbə · rayon · Bakı")
+    kind: Literal["metro", "poi", "building", "complex", "address", "street", "place", "raion"]
+    distance_m: int | None = Field(None, description="Obyektə məsafə, m (sahə obyektlərində kənarına qədər)")
+
+
 class ScoreResponse(BaseModel):
     h3_id: str | None = None
     in_coverage: bool
@@ -25,7 +32,9 @@ class ScoreResponse(BaseModel):
     geometry: dict[str, Any] | None = Field(None, description="Hexagonun GeoJSON Polygon konturu")
     region: str | None = None
     raion: str | None = None
-    place: str | None = None
+    near_place: str | None = Field(None, description="Hexagona ən yaxın OSM yaşayış məntəqəsi (məsafə həddi yoxdur)")
+    neighbourhood: str | None = Field(None, description="Hexagon mərkəzinin məhəlləsi/qəsəbəsi (tip üzrə radiusla)")
+    place: PlaceInfo | None = None
     final_score: float | None = None
     weighted_mean: float | None = Field(None, description="Ən zəif komponent əlavəsindən əvvəlki çəkili ortalama")
     weakest_penalty: float | None = Field(None, description="Ən zəif komponentlərə görə itirilən bal: weighted_mean − final_score (≥ 0)")
@@ -79,6 +88,7 @@ class SearchResult(BaseModel):
     region: str | None = None
     raion: str | None = None
     near_place: str | None = None
+    neighbourhood: str | None = None
     match_score: float
     is_residential: bool
     final_score: float | None = None

@@ -47,7 +47,7 @@ const CompareCard = dynamic(() => import("./CompareCard"), { ssr: false, loading
 const ShortcutsDialog = dynamic(() => import("./ShortcutsDialog"), { ssr: false });
 const Onboarding = dynamic(() => import("./Onboarding"), { ssr: false });
 const SavedPanel = dynamic(() => import("./SavedPanel"), { ssr: false });
-import { locationTitle, round } from "@/lib/format";
+import { locationTitle, placeKey, round } from "@/lib/format";
 import { summarize } from "@/lib/explain";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
@@ -225,6 +225,12 @@ function MapApp({ info }: { info: Info }) {
   const [cmpData, setCmpData] = useState<(ScoreResponse | null)[]>([]);
   const [initialPoint] = useState(() => parsePoint(searchParams.get("lat"), searchParams.get("lon")));
   const [point, setPoint] = useState<LatLon | null>(initialPoint);
+  const [names, setNames] = useState<Record<string, string>>(() => {
+    const ad = searchParams.get("ad")?.trim();
+    return initialPoint && ad ? { [placeKey(initialPoint)]: ad.slice(0, 120) } : {};
+  });
+  const pointName = point ? (names[placeKey(point)] ?? null) : null;
+  const cmpNames = useMemo(() => cmpPoints.map((p) => names[placeKey(p)] ?? null), [cmpPoints, names]);
   const [score, setScore] = useState<ScoreResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(initialPoint !== null || initialCmp.length > 0);
@@ -280,12 +286,14 @@ function MapApp({ info }: { info: Info }) {
       p.set("lat", fmtCoord(point.lat));
       p.set("lon", fmtCoord(point.lon));
     }
+    if (!compareMode && point && pointName) p.set("ad", pointName);
+    else p.delete("ad");
     const qs = p.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults, hexVisible, basemap, point, compareMode, cmpPoints]);
+  }, [effWeights, defaults, hexVisible, basemap, point, pointName, compareMode, cmpPoints]);
 
   useEffect(() => {
     try {
@@ -399,6 +407,7 @@ function MapApp({ info }: { info: Info }) {
   const onSearchSelect = useCallback(
     (r: SearchResult) => {
       const p = { lat: r.lat, lon: r.lon };
+      setNames((n) => ({ ...n, [placeKey(p)]: r.label }));
       flySeq.current += 1;
       setFlyTo({ point: p, seq: flySeq.current });
       pick(p);
@@ -445,12 +454,12 @@ function MapApp({ info }: { info: Info }) {
 
   const onShare = useCallback(async () => {
     if (!point) return;
-    const url = shareUrl({ point, weights: effWeights, defaults });
-    const title = score ? `${locationTitle(score)}: Məhəllə Balı ${round(score.final_score)}` : "Məhəllə Balı";
+    const url = shareUrl({ point, name: pointName, weights: effWeights, defaults });
+    const title = score ? `${locationTitle(score, pointName)}: Məhəllə Balı ${round(score.final_score)}` : "Məhəllə Balı";
     const r = await shareOrCopy(url, title, `${title}. Nəqliyyat, təhsil, yaşıllıq və s. üzrə şəffaf bal.`).catch(() => null);
     if (r === "copied") toast({ kind: "success", text: "Link kopyalandı" });
     else if (r === null) toast({ kind: "error", text: "Linki kopyalamaq alınmadı" });
-  }, [point, effWeights, defaults, score, toast]);
+  }, [point, pointName, effWeights, defaults, score, toast]);
 
   const onDownload = useCallback(async () => {
     if (!point) return;
@@ -459,12 +468,13 @@ function MapApp({ info }: { info: Info }) {
       const q = weightsToParams(effWeights, defaults, new URLSearchParams());
       q.set("lat", fmtCoord(point.lat));
       q.set("lon", fmtCoord(point.lon));
+      if (pointName) q.set("ad", pointName);
       const res = await fetch(`/api/card?${q}`);
       if (!res.ok) throw new Error(String(res.status));
       const blob = await res.blob();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `mehelle-bali-${slugify(score ? locationTitle(score) : "yer")}.png`;
+      a.download = `mehelle-bali-${slugify(score ? locationTitle(score, pointName) : "yer")}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -475,7 +485,7 @@ function MapApp({ info }: { info: Info }) {
     } finally {
       setDownloading(false);
     }
-  }, [point, effWeights, defaults, score, toast]);
+  }, [point, pointName, effWeights, defaults, score, toast]);
 
   const closeOnboarding = useCallback(() => {
     writeFlag(STORAGE.onboarded, "1");
@@ -520,8 +530,8 @@ function MapApp({ info }: { info: Info }) {
   const onShareCompare = async () => {
     if (!cmpPoints.length) return;
     const url = shareUrl({ compare: cmpPoints, weights: effWeights, defaults });
-    const names = cmpData.map((d) => (d ? locationTitle(d) : null)).filter(Boolean).join(" / ");
-    const r = await shareOrCopy(url, "Məhəllə Balı: müqayisə", names || "Müqayisə").catch(() => null);
+    const titles = cmpData.map((d, i) => (d ? locationTitle(d, cmpNames[i]) : null)).filter(Boolean).join(" / ");
+    const r = await shareOrCopy(url, "Məhəllə Balı: müqayisə", titles || "Müqayisə").catch(() => null);
     if (r === "copied") toast({ kind: "success", text: "Müqayisə linki kopyalandı" });
     else if (r === null) toast({ kind: "error", text: "Linki kopyalamaq alınmadı" });
   };
@@ -549,14 +559,14 @@ function MapApp({ info }: { info: Info }) {
   const announce = useMemo(() => {
     if (loading) return "Bal yüklənir";
     if (compareMode) {
-      const ready = cmpData.filter((d): d is ScoreResponse => !!d);
-      return ready.length ? `Müqayisə: ${ready.map((d) => `${locationTitle(d)} ${d.is_residential ? round(d.final_score) : "bal yoxdur"}`).join(", ")}` : "";
+      const ready = cmpData.flatMap((d, i) => (d ? [[d, cmpNames[i] ?? null] as [ScoreResponse, string | null]] : []));
+      return ready.length ? `Müqayisə: ${ready.map(([d, n]) => `${locationTitle(d, n)} ${d.is_residential ? round(d.final_score) : "bal yoxdur"}`).join(", ")}` : "";
     }
     if (!score) return "";
-    if (!score.is_residential) return `${locationTitle(score)}: ${score.message ?? "bal yoxdur"}`;
+    if (!score.is_residential) return `${locationTitle(score, pointName)}: ${score.message ?? "bal yoxdur"}`;
     const parts = (score.components ?? []).map((c) => `${COMPONENT_LABELS[c.key]} ${c.available ? round(c.score) : "data yoxdur"}`);
-    return `${locationTitle(score)}: Məhəllə Balı ${round(score.final_score)} / 100. ${summarize(score.components, score.weights)} ${parts.join(", ")}.`;
-  }, [loading, compareMode, cmpData, score]);
+    return `${locationTitle(score, pointName)}: Məhəllə Balı ${round(score.final_score)} / 100. ${summarize(score.components, score.weights)} ${parts.join(", ")}.`;
+  }, [loading, compareMode, cmpData, cmpNames, score, pointName]);
 
   const selectedGeom = compareMode ? null : score?.geometry ?? null;
 
@@ -740,11 +750,13 @@ function MapApp({ info }: { info: Info }) {
               onRetry={() => setRetry((n) => n + 1)}
               onRemove={removeCmp}
               onShare={onShareCompare}
+              names={cmpNames}
               max={MAX_COMPARE}
             />
           ) : (
             <ScoreCard
               data={cardData}
+              name={pointName}
               loading={loading}
               error={!loading ? scoreError : null}
               onRetry={() => setRetry((n) => n + 1)}

@@ -42,7 +42,8 @@ e2e/a11y.cjs                 axe-core yoxlaması
 | Onboarding | İlk girişdə 3 addımlı, bağlana bilən izah (bir dəfə). Boş vəziyyətdə "28 May", "Nərimanov", "Xırdalan" düymələri. `/haqqinda`: hesablama, komponentlər, cari çəkilər (API-dən canlı), mənbələr, lisenziyalar, məhdudiyyətlər, yenilənmə tarixi |
 | Axtarış | ↑↓, Enter, Esc, "/" qısayolu; tip ikonu (rayon, metro, məhəllə, küçə, obyekt); uyğun hissə `<mark>` ilə; son 5 axtarış boş inputda, tək-tək və ya hamısı silinir (Delete); debounce və `AbortController` |
 | Xəritə | "Mənim yerim" (icazə rədd ediləndə izah), hover tooltip (bal + ən güclü/zəif komponent, yalnız siçanla), seçilmiş hexagon halo + kontur, yumşaq `flyTo` (`prefers-reduced-motion`-da `jumpTo`), zoom, kompas, miqyas xətti, hər iki temada oxunaqlı atribusiya, hexagon toggle (`H`) |
-| Bal kartı | Dairəvi göstərici, bir cümləlik xülasə, hər komponentdə ⓘ popover, "təxmini" və "data yoxdur" izahları, Paylaş (Web Share API / kopyala; link `/yer?lat&lon&w_*`), PNG yüklə, Saxlanılanlar (ad vermək mümkün, `localStorage`) |
+| Yer adı | Kartın başlığı dəqiq yerdir. Axtarışdan gələndə seçilmiş nəticənin adı (`Avtovağzal`, `Mir Cəlal küç. 12`), alt sətirdə `məhəllə/qəsəbə · rayon · Bakı`. Ad URL-də `ad=` ilə saxlanılır, paylaşılan `/yer` linki, səhifə başlığı, OG şəkli və PNG kartı da onu göstərir. Xəritəyə klikdə API-nin `place` obyekti (lokal reverse geocoding, 07-api): 40 m-də bina/POI/metro, 60 m-də ünvan, 100 m-də küçə (`… yaxınlığı`), sonra məhəllə, ən sonda rayon. 30 m-dən uzaq bina/ünvan üçün başlığın yanında `~N m`. Ən yaxın metronun adı və piyada dəqiqəsi xülasənin altında. Saxlanılanların standart adı, müqayisə sütunlarının başlığı və radar seriyaları da eyni adı istifadə edir. Axtarış nəticəsinin alt sətrində məhəllə də görünür |
+| Bal kartı | Dairəvi göstərici, bir cümləlik xülasə, hər komponentdə ⓘ popover, "təxmini" və "data yoxdur" izahları, Paylaş (Web Share API / kopyala; link `/yer?lat&lon&w_*&ad`), PNG yüklə, Saxlanılanlar (ad vermək mümkün, `localStorage`) |
 | Çəkilər | Profillər API-dən (`GET /` → `config.profiles`): Balanslı, Ailə, Avtomobilsiz, Sakit həyat; seçiləndə slayderlər animasiya ilə dəyişir. Faiz cəmi və rəngli pay zolağı; xəritə və kart canlı yenilənir |
 | Müqayisə | 3 yerə qədər, yan-yana sütunlar, hər komponentdə qalib vurğulanır (fona əlavə olaraq ulduz işarəsi və ekran oxuyucu üçün "qalib"), SVG radar, müqayisə linki (`cmp=`) |
 | Mobil | Bottom sheet: peek / yarım / tam, sürüşdürmə jesti, aşağı çəkib bağlama. Toxunma hədəfləri ≥ 44 px, `safe-area-inset`, `interactive-widget=resizes-content` ilə klaviatura açılanda axtarış yerində qalır |
@@ -98,18 +99,19 @@ cd web && npm run a11y
 
 Nəticələr (2026-12-20):
 
-- `npm run build` və `npm run lint` xətasız, `tsc --noEmit` təmiz, API `pytest` 54/54.
-- `npm run e2e`: açarsız build-də 45 yoxlama keçir:
+- `npm run build` və `npm run lint` xətasız, `tsc --noEmit` təmiz, API `pytest` 62/62.
+- `npm run e2e`: açarsız build-də 61 yoxlama keçir (screenshot-suz 57):
   - axtarış: "/" fokus, nəticələr, vurğulama, tip, ↓/Enter, son axtarışlar, Esc
   - kart: bal, xülasə, 6 komponent, ⓘ popover, saxlanılanlar
   - paylaşma: link kopyalanır, eyni yeri açır, dinamik OG şəkli PNG qaytarır
+  - yer adı: Avtovağzal axtarışı → başlıq `Avtovağzal`, alt sətir, `ad=` URL-də, metro sətri, paylaşılan link, `/yer` başlığı və OG şəkli, saxlanılanlar; 28 May metrosu yanında klik → `28 May`; yaşayış məhəlləsində klik → ünvan/küçə/məhəllə + `~N m`; heç nə tapılmasa `Yasamal rayonu`; müqayisə sütunlarında dəqiq ad
   - toggle: hexagon düyməsi, localStorage, `H`
   - tema: sistem → tünd (xəritə `dark` stilinə keçir) → reload-da qalır → sistem
   - müqayisə: 3 sütun, qaliblər, radar, 4-cü yerə bildiriş, link 3 yeri bərpa edir, silmə
   - mobil: bottom sheet yarım → tam → kiçilmə → bağlama, 44 px-dən kiçik hədəf yoxdur
   - fon: açar yoxdursa "Peyk" düyməsi gizlidir, `?base=sat` nəzərə alınmır, peyk sorğusu getmir
   - JS xətası yoxdur
-- `E2E_ARCGIS=1 npm run e2e` (build `NEXT_PUBLIC_ARCGIS_KEY=<test dəyəri>` ilə): peyk ssenarisi də işləyir. Cloud mühitində real açar olmadığı üçün tile sorğuları Playwright-da yerli şəkillə əvəz olunur. Yoxlanılanlar: "Peyk" seçilməyənə qədər sorğu yoxdur, tile URL formatı, hexagon şəffaflığı 0.62 → 0.45, Esri və OSM atribusiyası, `?base=sat`, localStorage, peykdə hexagon toggle, `B` qısayolu. Hamısı keçir (screenshot-suz 52 yoxlama). Real Esri şəkilləri ilə görünüş yalnız açarlı Vercel production-da yoxlana bilər
+- `E2E_ARCGIS=1 npm run e2e` (build `NEXT_PUBLIC_ARCGIS_KEY=<test dəyəri>` ilə): peyk ssenarisi də işləyir. Cloud mühitində real açar olmadığı üçün tile sorğuları Playwright-da yerli şəkillə əvəz olunur. Yoxlanılanlar: "Peyk" seçilməyənə qədər sorğu yoxdur, tile URL formatı, hexagon şəffaflığı 0.62 → 0.45, Esri və OSM atribusiyası, `?base=sat`, localStorage, peykdə hexagon toggle, `B` qısayolu. Hamısı keçir (screenshot-suz 68 yoxlama). Real Esri şəkilləri ilə görünüş yalnız açarlı Vercel production-da yoxlana bilər
 - `npm run a11y`: 24 vəziyyətin hamısında 0 pozuntu (critical, serious, moderate).
 - `npm run check:contrast`: bütün token cütləri hər iki temada WCAG AA.
 - Lighthouse (mobil): bax [08-frontend/lighthouse.md](08-frontend/lighthouse.md). İlk girişdə 96 / 100 / 100 / 100; təkrar girişdə Performance 65-dir (headless brauzerdə WebGL proqram səviyyəsində işlədiyi üçün TBT yüksəkdir), hədəf 85 bu halda əldə olunmayıb.
@@ -124,6 +126,6 @@ Screenshot-lar (`npm run e2e` yaradır):
 ## Qeydlər və məhdudiyyətlər
 
 - Axtarış nəticəsindəki bal default çəkilərlədir; kart açılanda cari çəkilərlə yenidən hesablanır.
-- Kartda rayon məlum olanda yalnız rayon göstərilir (ən yaxın `place` adı çaşdıra bilər, 06-final).
+- Klik nöqtəsinin adı OSM-in doluluğundan asılıdır: adlı küçə 100 m-dən uzaqdırsa və nöqtə heç bir məhəllə/qəsəbə daxilində deyilsə, başlıq rayon adına qayıdır.
 - OpenFreeMap stilində `highway-shield-*` filtrlərinə aid konsol xəbərdarlıqları stilin özündəndir.
 - Service worker yalnız production build-də qeydiyyatdan keçir.

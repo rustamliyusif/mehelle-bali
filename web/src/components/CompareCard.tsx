@@ -2,7 +2,7 @@
 
 import type { LatLon, ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
-import { locationTitle, round } from "@/lib/format";
+import { locationSubtitle, locationTitle, round } from "@/lib/format";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
 import { EstimateBadge, ScoreBadge, SourceFooter } from "./ScoreCard";
 import StateMessage, { networkMessage } from "./StateMessage";
@@ -52,6 +52,7 @@ export default function CompareCard({
   onRetry,
   onRemove,
   onShare,
+  names = [],
   max,
 }: {
   points: LatLon[];
@@ -61,6 +62,7 @@ export default function CompareCard({
   onRetry?: () => void;
   onRemove: (i: number) => void;
   onShare: () => void;
+  names?: (string | null)[];
   max: number;
 }) {
   const header = (
@@ -121,9 +123,12 @@ export default function CompareCard({
             </div>
             <div className="flex flex-col items-center gap-1 pt-1 text-center">
               {d?.is_residential ? <ScoreBadge score={d.final_score} size="md" /> : <div className="flex h-14 items-center text-xs text-fg-muted">bal yoxdur</div>}
-              <div className="w-full truncate text-sm font-semibold text-fg" title={d ? locationTitle(d) : ""}>
-                {d ? locationTitle(d) : "—"}
+              <div className="line-clamp-2 w-full text-sm leading-tight font-semibold text-fg" title={d ? locationTitle(d, names[i]) : ""} data-testid={`compare-title-${CMP_TAGS[i]}`}>
+                {d ? locationTitle(d, names[i]) : "—"}
               </div>
+              {d && (
+                <div className="line-clamp-2 w-full text-xs leading-tight text-fg-muted">{locationSubtitle(d)}</div>
+              )}
               {d && <EstimateBadge data={d} />}
             </div>
           </div>
@@ -133,7 +138,7 @@ export default function CompareCard({
       {scored.length >= 1 && (
         <Radar
           series={scored.map(({ d, i }) => ({
-            name: `${CMP_TAGS[i]}: ${locationTitle(d!)}`,
+            name: `${CMP_TAGS[i]}: ${locationTitle(d!, names[i])}`,
             tone: CMP_TONES[i],
             values: Object.fromEntries(COMPONENT_KEYS.map((k) => [k, compScore(d, k)])),
           }))}

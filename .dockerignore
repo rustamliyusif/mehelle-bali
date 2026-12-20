@@ -7,5 +7,6 @@ api/tests/
 !pipeline/config.yaml
 !data/processed/06_final.parquet
 !data/processed/search_index.parquet
+!data/processed/reverse_index.parquet
 **/__pycache__
 **/*.pyc

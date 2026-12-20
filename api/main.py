@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from api.models import (CompareResponse, Component, Feature, FeatureCollection, Health, HexProperties, Info, Location,
-                        ScoreResponse, ScoringConfig, SearchResponse, SearchResult)
+                        PlaceInfo, ScoreResponse, ScoringConfig, SearchResponse, SearchResult)
 from api.store import COMPONENTS, WEIGHT_MAX, WEIGHT_MIN, Store
 
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
@@ -79,9 +79,12 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
                              message="Bu nöqtə hazırkı data əhatəsindən kənardadır")
     r = store.df.iloc[i]
     center = Location(lat=float(r["lat"]), lon=float(r["lon"]))
+    pt = query or center
+    found = store.reverse(pt.lat, pt.lon, clean(r["raion"]), clean(r["region"]))
+    place = PlaceInfo(**found) if found else None
     if not bool(r["is_residential"]):
         return ScoreResponse(h3_id=h3_id, in_coverage=True, is_residential=False, query=query, center=center,
-                             geometry=cell_polygon(h3_id),
+                             geometry=cell_polygon(h3_id), region=clean(r["region"]), raion=clean(r["raion"]), place=place,
                              message="Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir")
     final, eff = store.final_scores(np.array([i]), w)
     comps = []
@@ -93,7 +96,8 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
     mean, fin, weak = store.breakdown(i, w)
     return ScoreResponse(
         h3_id=h3_id, in_coverage=True, is_residential=True, query=query, center=center, geometry=cell_polygon(h3_id),
-        region=clean(r["region"]), raion=clean(r["raion"]), place=clean(r["place"]),
+        region=clean(r["region"]), raion=clean(r["raion"]), near_place=clean(r["place"]),
+        neighbourhood=clean(r.get("neighbourhood")), place=place,
         final_score=round(float(final[0]), 1), weighted_mean=round(mean, 1),
         weakest_penalty=round(max(mean - fin, 0.0), 1), weakest_components=weak, is_estimate=bool(r["is_estimate"]), reliability=r["reliability"],
         components=comps, missing_components=[c.label for c in comps if not c.available],
@@ -214,6 +218,6 @@ def search(q: str = Query(..., min_length=2, max_length=100), limit: int = Query
             out.append(SearchResult(
                 label=h["label"], matched=h["alt"], kind=h["kind"], subtype=clean(h["subtype"]),
                 lat=h["lat"], lon=h["lon"], h3_id=h["h3_id"], region=clean(h["region"]), raion=clean(h["raion"]),
-                near_place=clean(h["near_place"]), match_score=round(float(h["match_score"]), 1),
+                near_place=clean(h["near_place"]), neighbourhood=clean(h.get("neighbourhood")), match_score=round(float(h["match_score"]), 1),
                 is_residential=bool(store.residential[i]), final_score=None if np.isnan(f) else round(float(f), 1)))
     return SearchResponse(query=q, results=out)

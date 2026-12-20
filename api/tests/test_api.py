@@ -5,8 +5,8 @@ from api.main import app
 from api.store import DATA_DIR
 
 pytestmark = pytest.mark.skipif(
-    not (DATA_DIR / "06_final.parquet").exists() or not (DATA_DIR / "search_index.parquet").exists(),
-    reason="data/processed hazır deyil: pipeline/01–07 skriptlərini işlədin",
+    not all((DATA_DIR / f).exists() for f in ("06_final.parquet", "search_index.parquet", "reverse_index.parquet")),
+    reason="data/processed hazır deyil: pipeline/01–08 skriptlərini işlədin",
 )
 
 NARIMANOV = (40.4028, 49.8706)
@@ -55,7 +55,7 @@ def test_score_residential(client):
     assert j["reliability"] in {"high", "medium", "low"}
     assert [c["key"] for c in j["components"]] == ["transport", "education", "daily", "green", "noise", "heat"]
     assert abs(sum(c["weight_pct"] for c in j["components"]) - 100) < 0.5
-    assert j["explanations"] and any("Metro" in e for e in j["explanations"])
+    assert j["explanations"] and any("metro" in e.lower() for e in j["explanations"])
     assert j["sources"] and j["computed_at"]
 
 
@@ -280,3 +280,78 @@ def test_profile_weights_accepted_by_score(client):
 def test_hexes_gzip(client):
     r = client.get("/hexes", params={"bbox": "49.80,40.36,49.92,40.44"}, headers={"Accept-Encoding": "gzip"})
     assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"
+
+
+YASAMAL_INNER = (40.3925, 49.8195)
+NARIMANOV_BLOCK = (40.40930, 49.86750)
+
+
+def first(client, q, kind):
+    res = client.get("/search", params={"q": q, "limit": 5}).json()["results"]
+    return next(r for r in res if r["kind"] == kind)
+
+
+def place_at(client, lat, lon):
+    return client.get("/score", params={"lat": lat, "lon": lon}).json()["place"]
+
+
+@pytest.mark.parametrize("q,nearest", [("Avtovağzal", {"Avtovağzal"}), ("28 May", {"28 May", "Cəfər Cabbarlı"}), ("Gənclik", {"Gənclik"})])
+def test_place_metro_click(client, q, nearest):
+    hit = first(client, q, "metro")
+    p = place_at(client, hit["lat"], hit["lon"])
+    assert p["title"] == q and p["kind"] == "metro" and p["distance_m"] == 0
+    assert p["subtitle"].endswith("Bakı")
+    ex = client.get("/score", params={"lat": hit["lat"], "lon": hit["lon"]}).json()["explanations"]
+    assert " metrosuna " in ex[0] and set(ex[0].split(" metrosuna ")[0].split(" / ")) <= nearest and ex[0].endswith(" piyada")
+
+
+def test_place_residential_click(client):
+    p = place_at(client, *NARIMANOV_BLOCK)
+    assert p["kind"] in {"address", "street", "place", "building", "complex", "poi"}
+    assert p["title"] and p["title"] != "Nərimanov rayonu"
+    assert "Nərimanov rayonu" in p["subtitle"]
+
+
+def test_place_rules(client):
+    from api.store import CONFIG_PATH
+    import yaml
+    rc = yaml.safe_load(CONFIG_PATH.read_text())["reverse"]
+    limits = {"poi": rc["poi_radius_m"], "metro": rc["poi_radius_m"], "building": rc["poi_radius_m"], "complex": rc["poi_radius_m"],
+              "address": rc["address_radius_m"], "street": rc["street_radius_m"]}
+    seen = set()
+    for lat in (40.37, 40.39, 40.41, 40.43, 40.45):
+        for lon in (49.80, 49.83, 49.86, 49.89, 49.92, 49.95):
+            r = client.get("/score", params={"lat": lat, "lon": lon}).json()
+            p = r.get("place")
+            if not r["in_coverage"] or not p:
+                continue
+            seen.add(p["kind"])
+            if p["kind"] in limits:
+                assert p["distance_m"] <= limits[p["kind"]]
+            if p["kind"] == "street":
+                assert p["title"].endswith(" yaxınlığı")
+            if p["kind"] in ("metro", "poi", "building", "complex", "address"):
+                assert p["title"].endswith(" yaxınlığı") == (p["distance_m"] > rc["near_suffix_m"])
+            if p["kind"] == "raion":
+                assert p["title"] == r.get("raion") or p["title"] == r.get("region")
+    assert len(seen) >= 3
+
+
+def test_place_falls_back_to_raion(client):
+    p = place_at(client, *YASAMAL_INNER)
+    assert p == {"title": "Yasamal rayonu", "subtitle": "Bakı", "kind": "raion"}
+
+
+def test_place_reverse_unit(client):
+    store = client.app.state.store
+    assert store.reverse(40.0, 52.0, "Test rayonu", "Bakı") == {"title": "Test rayonu", "subtitle": "Bakı", "kind": "raion", "distance_m": None}
+    assert store.reverse(40.0, 52.0) is None
+
+
+def test_place_in_hex_and_compare(client):
+    s = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1]}).json()
+    h = client.get(f"/hex/{s['h3_id']}").json()
+    assert h["place"]["title"]
+    c = client.get("/compare", params={"a": f"{NARIMANOV[0]},{NARIMANOV[1]}", "b": f"{MASAZIR[0]},{MASAZIR[1]}"}).json()
+    assert c["a"]["place"] == s["place"] and c["b"]["place"]["title"]
+    assert "near_place" in s and isinstance(s["near_place"], str)

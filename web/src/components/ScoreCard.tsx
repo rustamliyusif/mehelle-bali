@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
-import { formatDate, groupExplanations, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
+import { formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
 import { COMPONENT_LABELS } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
 import { componentInfo, summarize } from "@/lib/explain";
@@ -126,12 +126,12 @@ export function NoScore({ data }: { data: ScoreResponse }) {
   );
 }
 
-function SaveControl({ data }: { data: ScoreResponse }) {
+function SaveControl({ data, title }: { data: ScoreResponse; title: string }) {
   const { find, add, remove } = useSaved();
   const point = data.query ?? data.center;
   const existing = find(point, data.h3_id);
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(locationTitle(data));
+  const [name, setName] = useState(title);
   if (!point) return null;
   if (existing) {
     return (
@@ -149,7 +149,7 @@ function SaveControl({ data }: { data: ScoreResponse }) {
         className="flex w-full items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          add({ name: name.trim() || locationTitle(data), point, score: data.final_score ?? null, h3_id: data.h3_id });
+          add({ name: name.trim() || title, point, score: data.final_score ?? null, h3_id: data.h3_id });
           setEditing(false);
         }}
         data-testid="save-form"
@@ -192,12 +192,14 @@ export interface CardActions {
 
 export default function ScoreCard({
   data,
+  name,
   loading,
   error,
   onRetry,
   actions,
 }: {
   data: ScoreResponse | null;
+  name?: string | null;
   loading: boolean;
   error?: unknown;
   onRetry?: () => void;
@@ -212,8 +214,10 @@ export default function ScoreCard({
     return loading ? <ScoreCardSkeleton /> : <div className="p-4 text-sm text-fg-muted">Xəritədə bir nöqtə seçin</div>;
   }
   const groups = groupExplanations(data.explanations);
-  const title = locationTitle(data);
-  const sub = [!data.raion && data.place && data.place !== title ? `${data.place} yaxınlığı` : null, data.region].filter(Boolean).join(" · ");
+  const title = locationTitle(data, name);
+  const sub = locationSubtitle(data);
+  const dist = !name && data.place?.distance_m && data.place.title.endsWith(" yaxınlığı") ? data.place.distance_m : null;
+  const metroLine = data.explanations?.find((e) => e.includes(" metrosuna "));
   const summary = data.is_residential ? summarize(data.components, data.weights) : "";
   return (
     <article
@@ -226,10 +230,19 @@ export default function ScoreCard({
         {data.is_residential ? <ScoreBadge score={data.final_score} size="lg" /> : null}
         <div className="min-w-0 flex-1 pr-8">
           <div className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">Məhəllə Balı</div>
-          <h2 id="score-title" className="truncate text-lg font-semibold text-fg">
+          <h2 id="score-title" data-kind={name ? "search" : (data.place?.kind ?? "")} className="line-clamp-2 text-lg leading-snug font-semibold text-fg" title={title}>
             {title}
+            {dist !== null && (
+              <span className="tnum ml-1.5 align-middle text-xs font-medium text-fg-muted" data-testid="place-distance">
+                ~{dist} m
+              </span>
+            )}
           </h2>
-          {sub && <div className="truncate text-sm text-fg-muted">{sub}</div>}
+          {sub && (
+            <div className="truncate text-sm text-fg-muted" data-testid="place-subtitle">
+              {sub}
+            </div>
+          )}
           {data.is_residential && (
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <EstimateBadge data={data} />
@@ -242,6 +255,14 @@ export default function ScoreCard({
       {summary && (
         <p className="text-sm font-medium text-fg" data-testid="score-summary">
           {summary}
+          {metroLine && (
+            <span className="mt-1 flex items-center gap-1.5 font-normal text-fg-muted" data-testid="metro-line">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                <path d="M4 19 9 5l3 8 3-8 5 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {metroLine}
+            </span>
+          )}
         </p>
       )}
 
@@ -318,7 +339,7 @@ export default function ScoreCard({
               PNG
             </button>
           )}
-          {data.is_residential && <SaveControl key={data.h3_id} data={data} />}
+          {data.is_residential && <SaveControl key={`${data.h3_id}|${title}`} data={data} title={title} />}
         </div>
       )}
       <SourceFooter data={data} />

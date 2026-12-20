@@ -1,6 +1,6 @@
 # 03 — Piyada əlçatanlığı (multi-source Dijkstra)
 
-- Hesablama tarixi (UTC): 2026-12-19T14:18:42+00:00
+- Hesablama tarixi (UTC): 2026-12-20T11:29:58+00:00
 - OSM mənbəyi: BBBike Baku extract (Sat, 12 Dec 2026 16:53:23 GMT)
 - Grid: `data/processed/h3_grid.parquet`, 18,121 hexagon (res 9)
 - Çıxış: `data/processed/03_access.parquet` (`h3_id` ilə grid-ə birləşir)
@@ -94,4 +94,5 @@ Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexag
 - OSM-də `sidewalk` demək olar ki, yoxdur (99.8% boş). Şəbəkə yol oxları üzərində qurulub, səki və yeraltı keçidlər ayrıca modelləşdirilməyib.
 - Obyektin node-a bağlanma məsafəsi vaxta əlavə olunmur, yalnız hexagon tərəfindəki bağlanma məsafəsi əlavə olunur. Şəbəkədən uzaq obyektlərdə vaxt bir qədər az çıxa bilər.
 - Metro stansiyası nöqtəsi platformanın mərkəzidir, girişlər istifadə olunmayıb. Ona görə real vaxt bir neçə dəqiqə fərqlənə bilər.
+- Ən yaxın metronun adı (`metro_name`) Dijkstra-nın sələf massivindən tapılır: hexagonun node-una ən qısa yolun başladığı stansiya. Bir node-a bir neçə stansiya bağlanıbsa, adlar ` / ` ilə birləşdirilir.
 - `park` kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). `park_large` yalnız sahəsi ≥0.5 ha olan poliqonları saxlayır, bal 4-cü mərhələdə buna görə hesablanır.

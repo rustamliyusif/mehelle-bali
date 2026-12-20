@@ -12,7 +12,7 @@ Brauzer ──► Vercel (web/, Next.js) ──► NEXT_PUBLIC_API_URL ──►
 | Fayl | Nə edir |
 |---|---|
 | `Dockerfile` | `python:3.12-slim` + `uv 0.11.32` (lokal `uv.lock`-u yaradan versiya). `uv sync --frozen --no-default-groups --no-install-project` yalnız API asılılıqlarını quraşdırır: fastapi, uvicorn, pandas, pyarrow, h3, pyyaml, rapidfuzz. Pipeline qrupu (geopandas, osmnx, rasterio…) və dev qrupu (pytest) image-ə düşmür. Proses root olmayan `app` istifadəçisi ilə işləyir. `CMD` `PORT` env dəyişənini oxuyur (default 8000), `exec` ilə işə düşür ki, Railway-in dayandırma siqnalı uvicorn-a çatsın. |
-| `.dockerignore` | Allowlist: build kontekstinə yalnız `pyproject.toml`, `uv.lock`, `.python-version`, `api/` (testlərsiz), `pipeline/config.yaml` və iki parquet faylı düşür. |
+| `.dockerignore` | Allowlist: build kontekstinə yalnız `pyproject.toml`, `uv.lock`, `.python-version`, `api/` (testlərsiz), `pipeline/config.yaml` və üç parquet faylı düşür. |
 | `railway.json` | Dockerfile builder, healthcheck `/health` (120 s), xətada yenidən başlatma (5 dəfə). `watchPatterns`: yalnız API ilə bağlı fayllar dəyişəndə yenidən build olunur, `web/` dəyişəndə yox. |
 | `api/main.py` | `GET /health`: `{"status":"ok","hexagons":…,"residential":…,"computed_at":…}`. `CORS_ORIGINS` vergüllə ayrılmış siyahıdır, boşluqlar və sondakı `/` silinir. Boş və ya `*` olarsa, bütün origin-lərə icazə verilir. |
 | `web/next.config.ts` | `next build` zamanı `NEXT_PUBLIC_API_URL` yoxlanır. Dəyişən yoxdursa, URL deyilsə və ya Vercel-də `https` deyilsə, build izahlı xəta ilə dayanır. |
@@ -22,7 +22,7 @@ Brauzer ──► Vercel (web/, Next.js) ──► NEXT_PUBLIC_API_URL ──►
 
 Bu mühitdə Docker daemon yoxdur, ona görə image qurulmayıb. Əvəzində build addımları ayrıca təkrarlanıb:
 
-1. **Kontekst.** Railway git klonundan build edir. Buna görə yalnız git-də izlənən fayllardan `.dockerignore` qaydaları ilə kontekst yığıldı. Bütün `COPY` mənbələri mövcuddur: `pyproject.toml`, `uv.lock`, `.python-version`, `api/`, `pipeline/config.yaml`, `data/processed/06_final.parquet`, `data/processed/search_index.parquet`. Testlər, pipeline skriptləri, `web/` və `docs/` kontekstə düşmür.
+1. **Kontekst.** Railway git klonundan build edir. Buna görə yalnız git-də izlənən fayllardan `.dockerignore` qaydaları ilə kontekst yığıldı. Bütün `COPY` mənbələri mövcuddur: `pyproject.toml`, `uv.lock`, `.python-version`, `api/`, `pipeline/config.yaml`, `data/processed/06_final.parquet`, `data/processed/search_index.parquet`, `data/processed/reverse_index.parquet`. Testlər, pipeline skriptləri, `web/` və `docs/` kontekstə düşmür.
 2. **Base image-lər.** `python:3.12-slim` və `ghcr.io/astral-sh/uv:0.11.32` registry-də mövcuddur.
 3. **Asılılıqlar.** `uv sync` eyni bayraqlar və env dəyişənləri ilə, təmiz Python 3.12-də işlədildi (`UV_PYTHON_DOWNLOADS=never`, yəni image-in öz Python-u). `--frozen` lock faylı ilə uyğun gəldi. `.venv` ~377 MB oldu, geopandas, osmnx və pytest quraşdırılmadı.
 4. **İşə salma.** `CMD` boş mühitdə işlədildi (`PORT=8123`, `CORS_ORIGINS="https://mehelle.vercel.app, https://example.az"`). Nəticələr:
@@ -31,7 +31,7 @@ Bu mühitdə Docker daemon yoxdur, ona görə image qurulmayıb. Əvəzində bui
    - icazəli origin üçün `access-control-allow-origin` başlığı gəldi, başqa origin üçün gəlmədi, preflight (OPTIONS) 200 qaytardı;
    - RSS ~250 MB idi.
 
-Data faylları (`06_final.parquet` 1.3 MB, `search_index.parquet` 1.9 MB) git-dədir. Pipeline yenidən işlədilsə, bu iki faylı commit etmək lazımdır. Railway push-dan sonra API-ni yeni data ilə yenidən build edəcək.
+Data faylları (`06_final.parquet` 1.3 MB, `search_index.parquet` 2.0 MB, `reverse_index.parquet` 6.4 MB) git-dədir. Pipeline yenidən işlədilsə, bu üç faylı commit etmək lazımdır. Railway push-dan sonra API-ni yeni data ilə yenidən build edəcək.
 
 ## 2. Railway (API)
 
@@ -107,7 +107,7 @@ Data faylları (`06_final.parquet` 1.3 MB, `search_index.parquet` 1.9 MB) git-d�
 | Səhifədə "API ilə əlaqə alınmadı" | API işləmir, URL səhvdir və ya CORS bloklayır | `curl $API/health`, sonra Console-da xətaya baxın |
 | Console: `blocked by CORS policy` | `CORS_ORIGINS`-də Vercel domeni yoxdur | Domeni dəqiq (`https://…`, `www` daxil) yazın, Railway-də Deploy |
 | Railway healthcheck uğursuz | Proses qalxmayıb | Deploy Logs: parquet tapılmadısa, faylların git-də olduğunu yoxlayın (`git ls-files data/processed`) |
-| Köhnə ballar | Pipeline yenidən işlədilib, parquet commit edilməyib | `06_final.parquet` və `search_index.parquet`-i commit edib push edin |
+| Köhnə ballar | Pipeline yenidən işlədilib, parquet commit edilməyib | `06_final.parquet`, `search_index.parquet` və `reverse_index.parquet`-i commit edib push edin |
 
 ## 6. Məhdudiyyətlər
 

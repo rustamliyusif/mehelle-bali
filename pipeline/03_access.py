@@ -256,9 +256,17 @@ def main():
         notes["used"] = len(objs)
         all_src = sorted({i for v in objs.values() for i in v})
         if all_src:
-            d = dijkstra(A, directed=False, indices=all_src, min_only=True, limit=NEAREST_LIMIT_MIN)
+            d, _, src_of = dijkstra(A, directed=False, indices=all_src, min_only=True, limit=NEAREST_LIMIT_MIN,
+                                    return_predecessors=True)
             near = d[hex_node] + hex_snap_min
             near[~np.isfinite(d[hex_node])] = np.nan
+            if cat == "metro":
+                owner = {}
+                for o, ns in sorted(objs.items()):
+                    for n in ns:
+                        owner[n] = f"{owner[n]} / {o}" if n in owner and o not in owner[n] else owner.get(n, o)
+                src_hex = src_of[hex_node]
+                res["metro_name"] = [owner.get(int(x)) if np.isfinite(v) and x >= 0 else None for x, v in zip(src_hex, near)]
         else:
             near = np.full(len(grid), np.nan)
         res[f"{cat}_min"] = np.round(near, 1)
@@ -355,6 +363,7 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append("- OSM-də `sidewalk` demək olar ki, yoxdur (99.8% boş). Şəbəkə yol oxları üzərində qurulub, səki və yeraltı keçidlər ayrıca modelləşdirilməyib.")
     L.append("- Obyektin node-a bağlanma məsafəsi vaxta əlavə olunmur, yalnız hexagon tərəfindəki bağlanma məsafəsi əlavə olunur. Şəbəkədən uzaq obyektlərdə vaxt bir qədər az çıxa bilər.")
     L.append("- Metro stansiyası nöqtəsi platformanın mərkəzidir, girişlər istifadə olunmayıb. Ona görə real vaxt bir neçə dəqiqə fərqlənə bilər.")
+    L.append("- Ən yaxın metronun adı (`metro_name`) Dijkstra-nın sələf massivindən tapılır: hexagonun node-una ən qısa yolun başladığı stansiya. Bir node-a bir neçə stansiya bağlanıbsa, adlar ` / ` ilə birləşdirilir.")
     L.append(f"- `park` kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). `park_large` yalnız sahəsi ≥{CONFIG['park']['min_area_ha']} ha olan poliqonları saxlayır, bal 4-cü mərhələdə buna görə hesablanır.")
     (DOCS / "03-access.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))

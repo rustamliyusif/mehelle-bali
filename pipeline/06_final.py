@@ -11,6 +11,7 @@ import pandas as pd
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from api.places import PlaceFinder
 from api.store import blend_parts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,28 +38,52 @@ NOISE_AZ = {"motorway_trunk": "magistral yol", "primary": "əsas küçə", "rail
 RELIABILITY_AZ = {"high": "yüksək", "medium": "orta", "low": "aşağı"}
 
 
-def place_names(grid: gpd.GeoDataFrame, meta: dict) -> pd.Series:
-    if meta["source"]["kind"] != "pbf":
-        empty = pd.Series(None, index=grid.index, dtype=object)
-        return empty, empty
+def place_points(meta: dict) -> pd.DataFrame:
     import osmium
+    from osmium.geom import WKBFactory
+    from shapely import wkb
 
     rows = []
     types = set(FC["place_types"])
+    fab = WKBFactory()
+
+    def add(tags, lon, lat):
+        t = tags.get("place")
+        nm = tags.get("name:az") or tags.get("name")
+        if t in types and nm:
+            rows.append({"place": nm.strip(), "place_type": t, "lon": lon, "lat": lat})
 
     class P(osmium.SimpleHandler):
         def node(self, n):
-            t = n.tags.get("place")
-            nm = n.tags.get("name:az") or n.tags.get("name")
-            if t in types and nm:
-                rows.append({"place": nm, "place_type": t, "lon": n.location.lon, "lat": n.location.lat})
+            add(n.tags, n.location.lon, n.location.lat)
 
-    P().apply_file(str(fetch.PBF_DIR / meta["source"]["url"].rsplit("/", 1)[1]))
-    pl = gpd.GeoDataFrame(rows, geometry=gpd.points_from_xy([r["lon"] for r in rows], [r["lat"] for r in rows]), crs=4326).to_crs(UTM)
+        def area(self, a):
+            if a.tags.get("place") not in types:
+                return
+            try:
+                p = wkb.loads(fab.create_multipolygon(a), hex=True).representative_point()
+            except Exception:
+                return
+            add(a.tags, p.x, p.y)
+
+    P().apply_file(str(fetch.PBF_DIR / meta["source"]["url"].rsplit("/", 1)[1]), locations=True, idx="flex_mem")
+    return pd.DataFrame(rows)
+
+
+def place_names(grid: gpd.GeoDataFrame, meta: dict) -> tuple[pd.Series, pd.Series, pd.Series]:
+    if meta["source"]["kind"] != "pbf":
+        empty = pd.Series(None, index=grid.index, dtype=object)
+        return empty, empty, empty
+    rows = place_points(meta)
+    pl = gpd.GeoDataFrame(rows, geometry=gpd.points_from_xy(rows["lon"], rows["lat"]), crs=4326).to_crs(UTM)
     centers = gpd.GeoDataFrame(geometry=gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
     j = gpd.sjoin_nearest(centers, pl[["place", "geometry"]], distance_col="place_dist_m")
     j = j[~j.index.duplicated()]
-    return j["place"].reindex(centers.index), j["place_dist_m"].reindex(centers.index)
+    rc = CFG["reverse"]
+    finder = PlaceFinder(rows["place"].tolist(), rows["place_type"].tolist(), rows["lat"].to_numpy(), rows["lon"].to_numpy(),
+                         rc["neighbourhood_types"], rc["neighbourhood_radius_m"])
+    hood = [(lambda f: f[0] if f else None)(finder.nearest(la, lo)) for la, lo in zip(grid.lat, grid.lon)]
+    return j["place"].reindex(centers.index), j["place_dist_m"].reindex(centers.index), pd.Series(hood, index=grid.index, dtype=object)
 
 
 def reliability(grid: pd.DataFrame, n_buildings: pd.Series) -> pd.DataFrame:
@@ -86,7 +111,11 @@ def fmt_min(v: float) -> str:
 def explain(r) -> list[str]:
     ed_w = CFG["scores"]["count"]["window_min"]
     out = []
-    out.append(f"Metroya {fmt_min(r['metro_min'])} piyada" if pd.notna(r["metro_min"]) else "Metroya piyada 60 dəqiqədən çox")
+    if pd.notna(r["metro_min"]):
+        name = r.get("metro_name")
+        out.append(f"{name} metrosuna {fmt_min(r['metro_min'])} piyada" if isinstance(name, str) and name else f"Metroya {fmt_min(r['metro_min'])} piyada")
+    else:
+        out.append("Metroya piyada 60 dəqiqədən çox")
     out.append(f"Avtobus dayanacağına {fmt_min(r['bus_stop_min'])}")
     out.append(f"{ed_w} dəqiqədə {int(r[f'school_n{ed_w}'])} məktəb, {int(r[f'kindergarten_n{ed_w}'])} bağça; "
                f"ən yaxın məktəb {fmt_min(r['school_min'])}")
@@ -112,7 +141,7 @@ def main():
     df = grid[["h3_id", "lat", "lon", "region", "raion"]].merge(acc, on="h3_id")
     df = df.merge(s4.drop(columns=["green_score"]), on="h3_id")
     df = df.merge(s5[["h3_id", "ndvi_mean", "lst_c_mean", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
-    df["place"], df["place_dist_m"] = place_names(grid, meta)
+    df["place"], df["place_dist_m"], df["neighbourhood"] = place_names(grid, meta)
     df = df.merge(reliability(grid, s4["n_buildings"]), on="h3_id")
 
     w = pd.Series(FC["weights"], dtype=float)
@@ -139,7 +168,7 @@ def main():
                      f"({period}, Microsoft Planetary Computer); sərhəd {meta['boundary']['name']}")
     df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "is_residential", "final_score", "weakest_penalty", "is_estimate", "reliability",
+    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "neighbourhood", "metro_name", "is_residential", "final_score", "weakest_penalty", "is_estimate", "reliability",
              "buildings_ring", "poi_ring"] + [COMP_COLS[k] for k in w.index] + [f"w_{k}" for k in w.index]
             + ["missing_components", "explanations", "explanation_text", "sources", "computed_at"])
     df[cols].to_parquet(OUT / "06_final.parquet", index=False)
@@ -211,7 +240,7 @@ def write_doc(df: pd.DataFrame, w: pd.Series):
                  + " | ".join(f"{g[COMP_COLS[k]].median():.0f}" for k in w.index) + " |")
     L.append("\nRayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-grid). Qalanları üçün aşağıdakı cədvəllərdə "
              "hexagona ən yaxın OSM yaşayış məntəqəsi (`place` nöqtəsi) və ona məsafə göstərilir. "
-             "Kəsikdə cəmi 106 belə nöqtə var, mərkəzdə seyrəkdirlər, ona görə ad hexagonun yerləşdiyi məhəllə demək deyil, yalnız istiqamət üçündür.\n")
+             "Mərkəzdə belə nöqtələr seyrəkdir, ona görə bu ad yalnız istiqamət üçündür. Hexagonu əhatə edən məhəllə/qəsəbə `neighbourhood` sütunundadır, izahda ən yaxın metronun adı (`metro_name`) göstərilir, kartdakı dəqiq yer adı isə API-də lokal reverse geocoding ilə seçilir (07-api).\n")
 
     def top_table(sub: pd.DataFrame, title: str):
         L.append(f"### {title}\n")

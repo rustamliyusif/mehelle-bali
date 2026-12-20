@@ -38,6 +38,16 @@ export function round(v?: number | null): string {
   return v === null || v === undefined || !Number.isFinite(v) ? "—" : String(Math.round(v));
 }
 
-export function locationTitle(r: { place?: string; raion?: string; region?: string }): string {
-  return r.raion || r.place || r.region || "Seçilmiş nöqtə";
+type Named = { place?: { title: string; subtitle?: string }; raion?: string; region?: string };
+
+export function locationTitle(r: Named, name?: string | null): string {
+  return name || r.place?.title || r.raion || r.region || "Seçilmiş nöqtə";
+}
+
+export function locationSubtitle(r: Named): string {
+  return r.place?.subtitle || [r.raion, r.region].filter(Boolean).join(" · ");
+}
+
+export function placeKey(p: { lat: number; lon: number }): string {
+  return `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 }

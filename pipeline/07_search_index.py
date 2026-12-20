@@ -170,7 +170,7 @@ def main():
     gdf["lat"] = gdf.geometry.y.round(6)
     gdf["lon"] = gdf.geometry.x.round(6)
     gdf["h3_id"] = [h3.latlng_to_cell(la, lo, 9) for la, lo in zip(gdf["lat"], gdf["lon"])]
-    grid = pd.read_parquet(OUT / "06_final.parquet", columns=["h3_id", "region", "raion", "place"])
+    grid = pd.read_parquet(OUT / "06_final.parquet", columns=["h3_id", "region", "raion", "place", "neighbourhood"])
     gdf = gdf.merge(grid.rename(columns={"place": "near_place"}), on="h3_id", how="left")
     gdf["in_coverage"] = gdf["region"].notna()
     gdf = gdf[gdf["in_coverage"]]
@@ -179,7 +179,7 @@ def main():
     long["norm"] = long["alt"].map(normalize)
     long = long[long["norm"].str.len() > 0]
     long = long.drop_duplicates(subset=["norm", "kind", "lat", "lon"])
-    cols = ["label", "alt", "norm", "kind", "subtype", "lat", "lon", "h3_id", "region", "raion", "near_place", "length_m"]
+    cols = ["label", "alt", "norm", "kind", "subtype", "lat", "lon", "h3_id", "region", "raion", "near_place", "neighbourhood", "length_m"]
     long = long.reindex(columns=cols).reset_index(drop=True)
     long.to_parquet(OUT / "search_index.parquet", index=False)
     print(long["kind"].value_counts().to_string())

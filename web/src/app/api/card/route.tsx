@@ -3,7 +3,8 @@ import { fetchScoreServer, renderCard } from "@/lib/cardImage";
 
 export async function GET(req: NextRequest) {
   const data = await fetchScoreServer(req.nextUrl.searchParams);
-  const img = await renderCard(data);
+  const name = req.nextUrl.searchParams.get("ad")?.slice(0, 120) || null;
+  const img = await renderCard(data, name);
   const headers = new Headers(img.headers);
   headers.set("Cache-Control", data ? "public, max-age=3600, s-maxage=86400" : "public, max-age=300");
   if (req.nextUrl.searchParams.get("download") === "1") {

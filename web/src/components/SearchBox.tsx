@@ -12,8 +12,9 @@ const DEBOUNCE_MS = 250;
 
 function subtitle(r: SearchResult): string {
   const parts: string[] = [KIND_LABELS[kindOf(r)]];
-  const where = r.near_place && r.near_place !== r.label ? r.near_place : r.raion || r.region;
-  if (where) parts.push(where);
+  const hood = r.neighbourhood && r.neighbourhood !== r.label ? r.neighbourhood : null;
+  const area = r.raion && r.raion !== r.label ? r.raion : r.region && r.region !== r.label ? r.region : null;
+  for (const w of [hood, area]) if (w && !parts.includes(w)) parts.push(w);
   return parts.join(" · ");
 }
 

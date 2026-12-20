@@ -1,12 +1,13 @@
 # 07 — API
 
-FastAPI, PostGIS-siz. Startup-da `06_final.parquet` və `search_index.parquet` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 6,893-ü yaşayış hexagonudur (9-cu mərhələdə maska gücləndirilib). Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
+FastAPI, PostGIS-siz. Startup-da `06_final.parquet`, `search_index.parquet` və `reverse_index.parquet` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 6,893-ü yaşayış hexagonudur (9-cu mərhələdə maska gücləndirilib). Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
 
 ## İşə salma
 
 ```bash
 uv sync
 uv run python pipeline/07_search_index.py
+uv run python pipeline/08_reverse_index.py
 uv run uvicorn api.main:app --reload
 ```
 
@@ -24,6 +25,7 @@ Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (de
 - **Hexagon konturu.** `/score`, `/hex` və `/compare` cavabında `geometry` (GeoJSON Polygon) var. Frontend hexagon qatı söndürüləndə seçilmiş hexagonu bununla çəkir.
 - **Yaşayış olmayan hexagon** 404 deyil, `200` qaytarır: `{"is_residential": false, "in_coverage": true, ...}`.
 - **Əhatədən kənar nöqtə** üçün `in_coverage=false` qaytarılır, çünki grid hazırda BBBike kəsiyi ilə məhdudlaşır (02-h3-grid).
+- **Yer adı.** `/score`, `/hex` və `/compare` cavabında `place` obyekti var: `{title, subtitle, kind, distance_m}`. Ad lokal reverse geocoding ilə seçilir (aşağıda). `near_place` hexagon mərkəzinə ən yaxın `place=*` obyektidir (əvvəlki `place` sətri), `neighbourhood` isə nöqtəni əhatə edən məhəllə/qəsəbədir.
 - `null` sahələr cavablardan çıxarılır. Komponentin `score`-u `null`-dursa, o da cavabda görünmür, `available=false` qalır.
 - **Sıxılma.** 1 KB-dan böyük cavablar `Accept-Encoding: gzip` olanda gzip ilə qaytarılır (`GZipMiddleware`); `/hexes` cavabı ~8 dəfə kiçilir (867 KB → 105 KB).
 - Atribusiya `GET /`-dadır: © OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0).
@@ -64,6 +66,60 @@ Status `200`
       "min": 0.0,
       "max": 100.0
     },
+    "profiles": [
+      {
+        "id": "balanced",
+        "label": "Balanslı",
+        "description": "Default çəkilər, bütün komponentlər tarazlı",
+        "weights": {
+          "transport": 25.0,
+          "education": 20.0,
+          "daily": 20.0,
+          "green": 15.0,
+          "noise": 10.0,
+          "heat": 10.0
+        }
+      },
+      {
+        "id": "family",
+        "label": "Ailə",
+        "description": "Təhsil və yaşıllıq önə çıxır",
+        "weights": {
+          "transport": 15.0,
+          "education": 30.0,
+          "daily": 15.0,
+          "green": 25.0,
+          "noise": 10.0,
+          "heat": 5.0
+        }
+      },
+      {
+        "id": "carfree",
+        "label": "Avtomobilsiz",
+        "description": "Metro, avtobus və piyada əlçatan gündəlik ehtiyac",
+        "weights": {
+          "transport": 40.0,
+          "education": 10.0,
+          "daily": 25.0,
+          "green": 10.0,
+          "noise": 10.0,
+          "heat": 5.0
+        }
+      },
+      {
+        "id": "quiet",
+        "label": "Sakit həyat",
+        "description": "Səs-küydən uzaq, yaşıl məhəllə",
+        "weights": {
+          "transport": 10.0,
+          "education": 10.0,
+          "daily": 10.0,
+          "green": 30.0,
+          "noise": 30.0,
+          "heat": 10.0
+        }
+      }
+    ],
     "weakest": {
       "enabled": true,
       "n": 2,
@@ -155,7 +211,7 @@ Status `200`
     }
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:37:41+00:00",
+  "computed_at": "2026-12-20T11:30:08+00:00",
   "attribution": "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
 }
 ```
@@ -174,6 +230,24 @@ Status `200`
 ## GET /score?lat=&lon=
 
 Nöqtənin düşdüyü res 9 hexagonun balı. `center` hexagonun mərkəzi, `query` göndərilən nöqtədir.
+
+### Yer adı (`place`)
+
+Xarici servis yoxdur. İndeks `pipeline/08_reverse_index.py` ilə BBBike .pbf-dən qurulur (`data/processed/reverse_index.parquet`, ~364k sətir, 6.4 MB): adlı bina, yaşayış kompleksi, POI, metro, ünvan (`addr:street` + `addr:housenumber`), adlı küçə (hər 15 m-dən bir nöqtə) və `place=*` obyektləri. Sahələr təmsilçi nöqtə və ekvivalent radiusla (`√(sahə/π)`, max 250 m) saxlanılır, məsafə `max(0, d − radius)` kimi ölçülür. Ad `name:az`, yoxdursa `name` götürülür, yazılış olduğu kimi qalır. Axtarış nöqtənin H3 hücrəsi və 2 halqa qonşusu üzrə aparılır (~0.3 ms).
+
+Başlıq bu prioritetlə seçilir (`config.yaml` → `reverse`):
+
+| Addım | Şərt | `kind` | Nümunə |
+|---|---|---|---|
+| a | 40 m daxilində adlı metro, POI (məktəb, ticarət mərkəzi, park və s.), bina və ya yaşayış kompleksi; bərabər məsafədə metro > POI > bina > kompleks | `metro`, `poi`, `building`, `complex` | `28 May` |
+| b | 60 m daxilində ən yaxın ünvan | `address` | `Ağa Nemətulla küç. 78 yaxınlığı` |
+| c | 100 m daxilində ən yaxın adlı küçə | `street` | `Rafael Cəfərov küç. yaxınlığı` |
+| d | nöqtəni əhatə edən məhəllə/qəsəbə (`neighbourhood`, `quarter`, `suburb`, `village`, `town`) | `place` | `4-cü mikrorayon` |
+| — | heç nə tapılmasa | `raion` | `Yasamal rayonu` |
+
+`a` və `b` addımlarında məsafə 30 m-dən çoxdursa, başlığa ` yaxınlığı` əlavə olunur və `distance_m` frontend-də `~N m` kimi göstərilir. `subtitle` mövcud olanlardan yığılır: `məhəllə/qəsəbə · rayon · Bakı`. Yaşayış olmayan hexagonda da `place` qaytarılır.
+
+Ən yaxın metronun adı izahda qalır: `Nəriman Nərimanov metrosuna 3 dəq piyada` (`pipeline/03_access.py` Dijkstra-nın sələf massivindən stansiyanı tapır).
 
 ```
 GET /score?lat=40.4028&lon=49.8706
@@ -231,7 +305,14 @@ Status `200`
   },
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
-  "place": "Dərnəgül",
+  "near_place": "Montin Qəsəbəsi",
+  "neighbourhood": "Montin Qəsəbəsi",
+  "place": {
+    "title": "Nəriman Nərimanov",
+    "subtitle": "Montin Qəsəbəsi · Nərimanov rayonu · Bakı",
+    "kind": "metro",
+    "distance_m": 0
+  },
   "final_score": 77.0,
   "weighted_mean": 78.9,
   "weakest_penalty": 1.9,
@@ -287,7 +368,7 @@ Status `200`
   ],
   "missing_components": [],
   "explanations": [
-    "Metroya 3 dəq piyada",
+    "Nəriman Nərimanov metrosuna 3 dəq piyada",
     "Avtobus dayanacağına 2 dəq",
     "15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 6 dəq",
     "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
@@ -305,7 +386,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:37:41+00:00"
+  "computed_at": "2026-12-20T11:30:08+00:00"
 }
 ```
 
@@ -367,7 +448,14 @@ Status `200`
   },
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
-  "place": "Dərnəgül",
+  "near_place": "Montin Qəsəbəsi",
+  "neighbourhood": "Montin Qəsəbəsi",
+  "place": {
+    "title": "Nəriman Nərimanov",
+    "subtitle": "Montin Qəsəbəsi · Nərimanov rayonu · Bakı",
+    "kind": "metro",
+    "distance_m": 0
+  },
   "final_score": 82.4,
   "weighted_mean": 82.1,
   "weakest_penalty": 0.0,
@@ -423,7 +511,7 @@ Status `200`
   ],
   "missing_components": [],
   "explanations": [
-    "Metroya 3 dəq piyada",
+    "Nəriman Nərimanov metrosuna 3 dəq piyada",
     "Avtobus dayanacağına 2 dəq",
     "15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 6 dəq",
     "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
@@ -441,7 +529,7 @@ Status `200`
     "heat": 0.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:37:41+00:00"
+  "computed_at": "2026-12-20T11:30:08+00:00"
 }
 ```
 
@@ -502,7 +590,11 @@ Status `200`
     ]
   },
   "region": "Abşeron rayonu",
-  "place": "Çaylı",
+  "near_place": "Çaylı",
+  "place": {
+    "title": "Abşeron rayonu",
+    "kind": "raion"
+  },
   "final_score": 9.7,
   "weighted_mean": 12.2,
   "weakest_penalty": 2.4,
@@ -577,7 +669,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:37:41+00:00"
+  "computed_at": "2026-12-20T11:30:08+00:00"
 }
 ```
 
@@ -691,6 +783,13 @@ Status `200`
       ]
     ]
   },
+  "region": "Abşeron rayonu",
+  "place": {
+    "title": "Çaylı yolu yaxınlığı",
+    "subtitle": "Abşeron rayonu",
+    "kind": "street",
+    "distance_m": 38
+  },
   "message": "Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir"
 }
 ```
@@ -756,7 +855,14 @@ Status `200`
     },
     "region": "Bakı",
     "raion": "Nərimanov rayonu",
-    "place": "Dərnəgül",
+    "near_place": "Montin Qəsəbəsi",
+    "neighbourhood": "Montin Qəsəbəsi",
+    "place": {
+      "title": "Nəriman Nərimanov",
+      "subtitle": "Montin Qəsəbəsi · Nərimanov rayonu · Bakı",
+      "kind": "metro",
+      "distance_m": 0
+    },
     "final_score": 77.0,
     "weighted_mean": 78.9,
     "weakest_penalty": 1.9,
@@ -812,7 +918,7 @@ Status `200`
     ],
     "missing_components": [],
     "explanations": [
-      "Metroya 3 dəq piyada",
+      "Nəriman Nərimanov metrosuna 3 dəq piyada",
       "Avtobus dayanacağına 2 dəq",
       "15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 6 dəq",
       "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
@@ -830,7 +936,7 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T17:37:41+00:00"
+    "computed_at": "2026-12-20T11:30:08+00:00"
   },
   "b": {
     "h3_id": "892ce5821b3ffff",
@@ -880,7 +986,14 @@ Status `200`
       ]
     },
     "region": "Abşeron rayonu",
-    "place": "Masazır",
+    "near_place": "Masazır",
+    "neighbourhood": "Masazır",
+    "place": {
+      "title": "Rza Talıbov küç. yaxınlığı",
+      "subtitle": "Masazır · Abşeron rayonu",
+      "kind": "street",
+      "distance_m": 69
+    },
     "final_score": 32.4,
     "weighted_mean": 37.3,
     "weakest_penalty": 4.9,
@@ -955,7 +1068,7 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T17:37:41+00:00"
+    "computed_at": "2026-12-20T11:30:08+00:00"
   },
   "diff_a_minus_b": {
     "final_score": 44.6,
@@ -1081,6 +1194,7 @@ Status `200`
       "region": "Bakı",
       "raion": "Nərimanov rayonu",
       "near_place": "Dərnəgül",
+      "neighbourhood": "Dərnəgül",
       "match_score": 100.0,
       "is_residential": true,
       "final_score": 52.0
@@ -1095,7 +1209,8 @@ Status `200`
       "h3_id": "892ce580a53ffff",
       "region": "Bakı",
       "raion": "Nərimanov rayonu",
-      "near_place": "Dərnəgül",
+      "near_place": "Montin Qəsəbəsi",
+      "neighbourhood": "Montin Qəsəbəsi",
       "match_score": 98.0,
       "is_residential": true,
       "final_score": 77.0
@@ -1109,7 +1224,8 @@ Status `200`
       "lon": 49.761227,
       "h3_id": "892ce582317ffff",
       "region": "Bakı",
-      "near_place": "Çiçək qəsəbəsi",
+      "near_place": "Villa Butik Paradis",
+      "neighbourhood": "Villa Butik Paradis",
       "match_score": 100.0,
       "is_residential": true,
       "final_score": 45.2
@@ -1137,7 +1253,8 @@ Status `200`
       "lon": 49.831647,
       "h3_id": "892ce581e97ffff",
       "region": "Bakı",
-      "near_place": "Bakı",
+      "near_place": "İçəri Şəhər",
+      "neighbourhood": "İçəri Şəhər",
       "match_score": 95.7,
       "is_residential": true,
       "final_score": 65.9
@@ -1151,7 +1268,8 @@ Status `200`
       "lon": 49.834707,
       "h3_id": "892ce581c4bffff",
       "region": "Bakı",
-      "near_place": "Bakı",
+      "near_place": "İçəri Şəhər",
+      "neighbourhood": "İçəri Şəhər",
       "match_score": 90.9,
       "is_residential": true,
       "final_score": 52.7
@@ -1168,17 +1286,18 @@ Status `200`
 - `railway.json`: Dockerfile builder, healthcheck `/health`.
 - `GET /health` yüngül yoxlamadır: `{"status":"ok","hexagons":…,"residential":…,"computed_at":…}`.
 - `CORS_ORIGINS`: vergüllə ayrılmış origin siyahısıdır, boş və ya `*` olarsa, hamısına icazə verilir.
-- **API data faylları repodadır:** `data/processed/06_final.parquet` və `data/processed/search_index.parquet` (~3.3 MB). Pipeline yenidən işlədiləndə bu iki faylı da commit etmək lazımdır.
+- **API data faylları repodadır:** `data/processed/06_final.parquet`, `search_index.parquet` və `reverse_index.parquet` (~9.7 MB). Pipeline yenidən işlədiləndə bu üç faylı da commit etmək lazımdır.
 - Deploy edilməyib.
 
 ## Testlər
 
-`api/tests/test_api.py`: 40 test, `api/tests/test_sanity.py`: 14 test, cəmi 54, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 48 test, `api/tests/test_sanity.py`: 14 test, cəmi 62, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;
 - çatışmayan komponentin çəkisinin paylanması;
 - API balının pipeline balı ilə eyni çıxması;
 - azərbaycan hərfləri və kiril yazılışı ilə axtarış;
+- yer adı: metro yanında klik → stansiya adı (Avtovağzal, 28 May, Gənclik), yaşayış məhəlləsində ünvan/küçə/məhəllə, məsafə limitləri və `yaxınlığı` qaydası grid üzrə, heç nə tapılmasa rayon adı, `/hex` və `/compare`-də `place`;
 - `/hexes` `best`/`worst` sahələri, çəki profilləri, gzip;
 - CORS. Testlər real data fayllarından istifadə edir, fayllar yoxdursa skip olunur.

@@ -1,0 +1,32 @@
+import math
+
+import numpy as np
+
+M_PER_DEG = 111_320.0
+
+
+def meters(lat0: float, lon0: float, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    k = math.cos(math.radians(lat0))
+    return np.hypot((lat - lat0) * M_PER_DEG, (lon - lon0) * M_PER_DEG * k)
+
+
+class PlaceFinder:
+    def __init__(self, labels: list[str], types: list[str], lat: np.ndarray, lon: np.ndarray, order: list[str], radius: dict[str, float]):
+        keep = [i for i, t in enumerate(types) if t in order]
+        self.labels = [labels[i] for i in keep]
+        self.types = [types[i] for i in keep]
+        self.lat = np.asarray(lat, dtype=float)[keep]
+        self.lon = np.asarray(lon, dtype=float)[keep]
+        self.rank = np.array([order.index(t) for t in self.types], dtype=float)
+        self.radius = np.array([float(radius[t]) for t in self.types], dtype=float)
+
+    def nearest(self, lat: float, lon: float) -> tuple[str, str, float] | None:
+        if not len(self.labels):
+            return None
+        d = meters(lat, lon, self.lat, self.lon)
+        ok = d <= self.radius
+        if not ok.any():
+            return None
+        key = np.where(ok, self.rank * 1e6 + d, np.inf)
+        i = int(key.argmin())
+        return self.labels[i], self.types[i], float(d[i])
