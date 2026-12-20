@@ -18,9 +18,12 @@ export interface MapMarker {
   point: LatLon;
 }
 
+const HEX_LAYERS = ["hex-fill", "hex-hatch"] as const;
+
 interface Props {
   hexes: HexFeatureCollection | null;
-  selectedHex: string | null;
+  showHexes: boolean;
+  selected: GeoJSON.Polygon | null;
   markers: MapMarker[];
   flyTo: { point: LatLon; seq: number } | null;
   onBoundsChange: (bbox: [number, number, number, number]) => void;
@@ -56,6 +59,10 @@ function withColors(fc: HexFeatureCollection | null): GeoJSON.FeatureCollection 
   };
 }
 
+function selectedData(g: GeoJSON.Polygon | null): GeoJSON.FeatureCollection {
+  return { type: "FeatureCollection", features: g ? [{ type: "Feature", geometry: g, properties: {} }] : [] };
+}
+
 function localizeLabels(map: MLMap) {
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.type !== "symbol") continue;
@@ -65,14 +72,15 @@ function localizeLabels(map: MLMap) {
   }
 }
 
-export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsChange, onMapClick }: Props) {
+export default function MapView({ hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const readyRef = useRef(false);
   const markerObjs = useRef<Map<string, maplibregl.Marker>>(new Map());
   const cbRef = useRef({ onBoundsChange, onMapClick });
   const hexRef = useRef(hexes);
-  const selRef = useRef(selectedHex);
+  const selRef = useRef(selected);
+  const showRef = useRef(showHexes);
 
   useEffect(() => {
     cbRef.current = { onBoundsChange, onMapClick };
@@ -111,6 +119,7 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
       localizeLabels(map);
       map.addImage("hatch", hatchImage());
       map.addSource("hexes", { type: "geojson", data: withColors(hexRef.current) });
+      map.addSource("selected", { type: "geojson", data: selectedData(selRef.current) });
       const before = map.getLayer("waterway_line_label") ? "waterway_line_label" : undefined;
       map.addLayer(
         {
@@ -134,12 +143,22 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
         },
         before,
       );
+      for (const id of HEX_LAYERS) map.setLayoutProperty(id, "visibility", showRef.current ? "visible" : "none");
+      containerRef.current?.setAttribute("data-hex-visibility", String(map.getLayoutProperty("hex-fill", "visibility")));
+      map.addLayer(
+        {
+          id: "hex-selected-halo",
+          type: "line",
+          source: "selected",
+          paint: { "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.9 },
+        },
+        before,
+      );
       map.addLayer(
         {
           id: "hex-selected",
           type: "line",
-          source: "hexes",
-          filter: ["==", ["get", "h3_id"], selRef.current ?? ""],
+          source: "selected",
           paint: { "line-color": "#111827", "line-width": 3 },
         },
         before,
@@ -173,11 +192,23 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
   }, [hexes]);
 
   useEffect(() => {
-    selRef.current = selectedHex;
+    selRef.current = selected;
+    containerRef.current?.setAttribute("data-selected", selected ? "1" : "0");
     const map = mapRef.current;
-    if (!map || !readyRef.current || !map.getLayer("hex-selected")) return;
-    map.setFilter("hex-selected", ["==", ["get", "h3_id"], selectedHex ?? ""]);
-  }, [selectedHex]);
+    if (!map || !readyRef.current) return;
+    (map.getSource("selected") as GeoJSONSource | undefined)?.setData(selectedData(selected));
+  }, [selected]);
+
+  useEffect(() => {
+    showRef.current = showHexes;
+    containerRef.current?.setAttribute("data-hexes", showHexes ? "1" : "0");
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    for (const id of HEX_LAYERS) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", showHexes ? "visible" : "none");
+    }
+    containerRef.current?.setAttribute("data-hex-visibility", String(map.getLayoutProperty("hex-fill", "visibility")));
+  }, [showHexes]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -225,7 +256,7 @@ export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsCh
 
   return (
     <div className="absolute inset-0">
-      <div ref={containerRef} className="h-full w-full" data-testid="map" />
+      <div ref={containerRef} className="h-full w-full" data-testid="map" data-hexes={showHexes ? "1" : "0"} />
     </div>
   );
 }

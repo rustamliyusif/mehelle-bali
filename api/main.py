@@ -64,15 +64,22 @@ def clean(v):
     return v
 
 
+def cell_polygon(h3_id: str) -> dict:
+    ring = [[round(lon, 6), round(lat, 6)] for lat, lon in h3.cell_to_boundary(h3_id)]
+    ring.append(ring[0])
+    return {"type": "Polygon", "coordinates": [ring]}
+
+
 def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location | None = None) -> ScoreResponse:
     i = store.row(h3_id)
     if i is None:
-        return ScoreResponse(h3_id=h3_id, in_coverage=False, is_residential=False, query=query,
+        return ScoreResponse(h3_id=h3_id, in_coverage=False, is_residential=False, query=query, geometry=cell_polygon(h3_id),
                              message="Bu nöqtə hazırkı data əhatəsindən kənardadır")
     r = store.df.iloc[i]
     center = Location(lat=float(r["lat"]), lon=float(r["lon"]))
     if not bool(r["is_residential"]):
         return ScoreResponse(h3_id=h3_id, in_coverage=True, is_residential=False, query=query, center=center,
+                             geometry=cell_polygon(h3_id),
                              message="Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir")
     final, eff = store.final_scores(np.array([i]), w)
     comps = []
@@ -83,7 +90,7 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
     total = sum(w.values())
     mean, fin, weak = store.breakdown(i, w)
     return ScoreResponse(
-        h3_id=h3_id, in_coverage=True, is_residential=True, query=query, center=center,
+        h3_id=h3_id, in_coverage=True, is_residential=True, query=query, center=center, geometry=cell_polygon(h3_id),
         region=clean(r["region"]), raion=clean(r["raion"]), place=clean(r["place"]),
         final_score=round(float(final[0]), 1), weighted_mean=round(mean, 1),
         weakest_penalty=round(max(mean - fin, 0.0), 1), weakest_components=weak, is_estimate=bool(r["is_estimate"]), reliability=r["reliability"],
@@ -175,9 +182,7 @@ def hexes(bbox: str = Query(..., examples=["49.80,40.36,49.90,40.42"], descripti
     rel = store.df["reliability"].to_numpy()[rows]
     feats = []
     for h, f, r in zip(ids, final, rel):
-        ring = [[round(lon, 6), round(lat, 6)] for lat, lon in h3.cell_to_boundary(h)]
-        ring.append(ring[0])
-        feats.append(Feature(geometry={"type": "Polygon", "coordinates": [ring]},
+        feats.append(Feature(geometry=cell_polygon(h),
                              properties=HexProperties(h3_id=h, final_score=round(float(f), 1), reliability=r)))
     total = sum(w.values())
     return FeatureCollection(features=feats, count=len(feats), weights={k: round(v / total * 100, 1) for k, v in w.items()})

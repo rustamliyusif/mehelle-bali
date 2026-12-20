@@ -226,3 +226,13 @@ def test_cors_origins_parsing():
     assert cors_origins("") == ["*"]
     assert cors_origins("https://a.vercel.app, https://b.az/ ,") == ["https://a.vercel.app", "https://b.az"]
     assert cors_origins("https://a.vercel.app,*") == ["*"]
+
+
+def test_score_has_hex_geometry(client):
+    j = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1]}).json()
+    g = j["geometry"]
+    assert g["type"] == "Polygon" and len(g["coordinates"][0]) == 7
+    assert g["coordinates"][0][0] == g["coordinates"][0][-1]
+    lons = [p[0] for p in g["coordinates"][0]]
+    lats = [p[1] for p in g["coordinates"][0]]
+    assert min(lons) <= j["center"]["lon"] <= max(lons) and min(lats) <= j["center"]["lat"] <= max(lats)

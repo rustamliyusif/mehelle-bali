@@ -23,6 +23,7 @@ export interface ScoreResponse {
   is_residential: boolean;
   query?: LatLon;
   center?: LatLon;
+  geometry?: GeoJSON.Polygon;
   region?: string;
   raion?: string;
   place?: string;

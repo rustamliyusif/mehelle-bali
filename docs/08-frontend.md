@@ -33,7 +33,8 @@ web/
 | Hexagon qatı | `moveend` → bbox → 300 ms debounce → `/hexes?bbox=…&w_*=…`; köhnə sorğu `AbortController` ilə ləğv olunur |
 | Rəng | viridis (0 `#440154` → 100 `#fde725`), rəng korluğuna uyğun və boz tonda da monoton. Hexagon, bal nişanı, komponent zolaqları, axtarış nişanları və leqenda eyni `scoreColor()` funksiyasından gəlir: hexagon rəngi JS-də hesablanıb feature-a `color` kimi yazılır |
 | `low` etibarlılıq | dolğu şəffaflığı 0.25 (digərləri 0.62) + diaqonal ştrix pattern |
-| Leqenda | sol aşağıda; mobil panel açıq olanda gizlənir |
+| Hexagon qatı (açıb-bağlama) | yuxarıdakı "Hexagonlar" düyməsi və ya `H` qısayolu (input fokusda deyilkən). Aktiv olanda düymə doludur, söndürüləndə yalnız konturu qalır (`aria-pressed`). Söndürüləndə `hex-fill` və `hex-hatch` qatları `setLayoutProperty(…, "visibility", "none")` ilə gizlənir, fon xəritəsi açıq qalır, leqenda gizlənir və `/hexes` sorğusu göndərilmir. Yenidən açılanda görünən ərazi üçün yüklənir. Klik və axtarış işləməyə davam edir: seçilmiş nöqtənin hexagonu `/score` cavabındakı `geometry` ilə ayrıca `selected` mənbəyindən kontur kimi çəkilir, bal kartı açılır. Vəziyyət URL-də (`?hex=0`) və `localStorage`-də (`mehelle-bali:hexes`) saxlanır, URL parametri üstündür. Mobil görünüşdə düymə digər düymələrlə bir sırada, 40 px hündürlükdədir |
+| Leqenda | sol aşağıda; mobil panel açıq olanda və hexagon qatı söndürüləndə gizlənir |
 | Axtarış | `/search`, nəticədə növ (rayon/metro stansiyası/yer/küçə/obyekt/ünvan), yaxın yer və default bal; seçiləndə `flyTo` + kart |
 | Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi (çəkisi 0 olan komponent `opacity: 0.4`), azərbaycanca izah, "təxmini" nişanı, "Zəif komponentlərə görə −X bal" sətri (`weakest_penalty` > 0 olanda), "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
 | Yaşayış olmayan / əhatədən kənar | API-nin `message` mətni göstərilir |
@@ -81,7 +82,7 @@ API (8000) və `npm run start` (3000) işləyərkən:
 cd web && npm run e2e
 ```
 
-Ssenari (Playwright, Chromium) 28 yoxlama edir (o cümlədən düstur mətni, slayder hədləri və default çəkilərin `GET /` config-i ilə eyniliyi):
+Ssenari (Playwright, Chromium) 45 yoxlama edir. Bunlara düstur mətni, slayder hədləri və default çəkilərin `GET /` config-i ilə eyniliyi, eləcə də hexagon qatının açıb-bağlanması daxildir: visibility, leqenda, söndürülü halda `/hexes` sorğusunun olmaması, klik və axtarış, URL/localStorage, səhifənin yenilənməsi, `H` qısayolu və mobil düymə:
 
 1. Səhifə açılır, `/hexes` yüklənir, atribusiya və leqenda görünür.
 2. "Nerimanov" (diakritiksiz) yazılır → autocomplete "Nərimanov rayonu" qaytarır → seçilir → `/score` → kart açılır, 6 komponent, mənbə və tarix var.
@@ -97,6 +98,7 @@ Screenshot-lar:
 
 - [01-desktop-card-weights.png](08-frontend/01-desktop-card-weights.png) — desktop: Nərimanov kartı, dəyişdirilmiş çəkilər (nəqliyyat 0, yaşıllıq 60), seçilmiş hexagon
 - [02-mobile-bottom-sheet.png](08-frontend/02-mobile-bottom-sheet.png) — mobil: Yasamal, aşağıdan çıxan bal kartı
+- [03-hexes-off.png](08-frontend/03-hexes-off.png) — hexagon qatı söndürülüb: fon xəritəsi, seçilmiş hexagonun konturu və bal kartı
 
 ## Qeydlər və məhdudiyyətlər
 

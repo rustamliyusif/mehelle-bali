@@ -22,6 +22,7 @@ class ScoreResponse(BaseModel):
     is_residential: bool
     query: Location | None = None
     center: Location | None = None
+    geometry: dict[str, Any] | None = Field(None, description="Hexagonun GeoJSON Polygon konturu")
     region: str | None = None
     raion: str | None = None
     place: str | None = None

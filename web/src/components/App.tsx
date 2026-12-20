@@ -29,6 +29,24 @@ import CompareCard from "./CompareCard";
 import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
 
+const HEX_STORAGE_KEY = "mehelle-bali:hexes";
+
+function initialHexVisible(params: URLSearchParams): boolean {
+  const q = params.get("hex");
+  if (q === "0") return false;
+  if (q === "1") return true;
+  try {
+    return window.localStorage.getItem(HEX_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function isTypingTarget(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  return t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
+}
+
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
   useEffect(() => {
@@ -83,6 +101,7 @@ function MapApp({ info }: { info: Info }) {
   const [weights, setWeights] = useState<Weights>(() =>
     weightsFromParams(new URLSearchParams(searchParams.toString()), info.config.weights),
   );
+  const [hexVisible, setHexVisible] = useState<boolean>(() => initialHexVisible(new URLSearchParams(searchParams.toString())));
   const effWeights = useDebounced(weights, 350);
   const validWeights = weightsSum(effWeights) > 0;
 
@@ -112,15 +131,40 @@ function MapApp({ info }: { info: Info }) {
 
   useEffect(() => {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
+    if (hexVisible) p.delete("hex");
+    else p.set("hex", "0");
     const qs = p.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults]);
+  }, [effWeights, defaults, hexVisible]);
 
   useEffect(() => {
-    if (!debBbox || !validWeights) return;
+    try {
+      window.localStorage.setItem(HEX_STORAGE_KEY, hexVisible ? "1" : "0");
+    } catch {}
+  }, [hexVisible]);
+
+  const toggleHexes = useCallback(() => {
+    if (hexVisible) setHexes(null);
+    setHexVisible(!hexVisible);
+  }, [hexVisible]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.code === "KeyH" || e.key === "h" || e.key === "H") {
+        e.preventDefault();
+        toggleHexes();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [toggleHexes]);
+
+  useEffect(() => {
+    if (!hexVisible || !debBbox || !validWeights) return;
     const ctrl = new AbortController();
     fetchHexes(debBbox, effWeights, ctrl.signal)
       .then((fc) => {
@@ -131,7 +175,7 @@ function MapApp({ info }: { info: Info }) {
         if (e.name !== "AbortError") setApiError(true);
       });
     return () => ctrl.abort();
-  }, [debBbox, effWeights, validWeights]);
+  }, [debBbox, effWeights, validWeights, hexVisible]);
 
   useEffect(() => {
     if (compareMode || !point || !validWeights) return;
@@ -219,7 +263,7 @@ function MapApp({ info }: { info: Info }) {
     return point ? [{ id: "P", label: "•", point }] : [];
   }, [compareMode, point, pointA, pointB]);
 
-  const selectedHex = compareMode ? null : score?.h3_id ?? null;
+  const selectedGeom = compareMode ? null : score?.geometry ?? null;
 
   const setWeight = (k: ComponentKey, v: number) => setWeights((w) => ({ ...w, [k]: v }));
 
@@ -229,7 +273,8 @@ function MapApp({ info }: { info: Info }) {
     <div className="relative h-dvh w-full overflow-hidden bg-gray-100">
       <MapView
         hexes={hexes}
-        selectedHex={selectedHex}
+        showHexes={hexVisible}
+        selected={selectedGeom}
         markers={markers}
         flyTo={flyTo}
         onBoundsChange={setBbox}
@@ -243,7 +288,7 @@ function MapApp({ info }: { info: Info }) {
           </div>
           <SearchBox onSelect={onSearchSelect} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
@@ -254,6 +299,26 @@ function MapApp({ info }: { info: Info }) {
             data-testid="toggle-weights"
           >
             Çəkilər
+          </button>
+          <button
+            type="button"
+            onClick={toggleHexes}
+            aria-pressed={hexVisible}
+            aria-keyshortcuts="h"
+            title={hexVisible ? "Hexagon qatını gizlət (H)" : "Hexagon qatını göstər (H)"}
+            className={`flex h-10 items-center gap-1.5 rounded-xl border-2 border-gray-900 px-3 text-sm font-medium shadow-md ${hexVisible ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+            data-testid="toggle-hexes"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+              <path
+                d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5z"
+                fill={hexVisible ? "currentColor" : "none"}
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Hexagonlar
           </button>
           <button
             type="button"
@@ -309,9 +374,11 @@ function MapApp({ info }: { info: Info }) {
         </aside>
       )}
 
-      <div className={`absolute bottom-8 left-3 z-10 md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
-        <Legend />
-      </div>
+      {hexVisible && (
+        <div className={`absolute bottom-8 left-3 z-10 md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
+          <Legend />
+        </div>
+      )}
     </div>
   );
 }

@@ -21,6 +21,7 @@ Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (de
 - **Çəkilər.** Bütün bal endpointləri (`/score`, `/hex`, `/compare`, `/hexes`, `/search`) isteğe bağlı `w_transport`, `w_education`, `w_daily`, `w_green`, `w_noise`, `w_heat` parametrlərini qəbul edir (0–100). Verilməyən çəki `config.yaml`-dakı default-u saxlayır. Çəkilər nisbidir və cəmi 100 olmaq məcburiyyətində deyil: cavabda `weights` faizlə normallaşdırılmış qiymətləri göstərir. Çəkilərin cəmi 0 olarsa, 422 qaytarılır.
 - **Yekun bal.** `0.8 × çəkili ortalama + 0.2 × ən zəif iki komponentin ortalaması` (`final.weakest` config-də, `enabled: false` ilə adi çəkili ortalama qayıdır). Ən zəif komponentlər yalnız mövcud və çəkisi > 0 olan komponentlərdən seçilir. `weight_pct` çəkili ortalamadakı faktiki çəkini göstərir. `/score`, `/hex` və `/compare` cavabında `weighted_mean` (əlavədən əvvəlki çəkili ortalama), `weakest_penalty` (`weighted_mean − final_score`, ≥ 0) və `weakest_components` (ən zəif komponentlərin açarları) sahələri var. Bunlar istifadəçinin çəkiləri ilə hesablanır.
 - **Data yoxdursa.** Komponent `null`-dursa, onun çəkisi qalanlara mütənasib paylanır. Bu halda `components[].available=false`, `weight_pct=0` olur və komponentin adı `missing_components`-ə yazılır.
+- **Hexagon konturu.** `/score`, `/hex` və `/compare` cavabında `geometry` (GeoJSON Polygon) var. Frontend hexagon qatı söndürüləndə seçilmiş hexagonu bununla çəkir.
 - **Yaşayış olmayan hexagon** 404 deyil, `200` qaytarır: `{"is_residential": false, "in_coverage": true, ...}`.
 - **Əhatədən kənar nöqtə** üçün `in_coverage=false` qaytarılır, çünki grid hazırda BBBike kəsiyi ilə məhdudlaşır (02-h3-grid).
 - `null` sahələr cavablardan çıxarılır. Komponentin `score`-u `null`-dursa, o da cavabda görünmür, `available=false` qalır.
@@ -181,6 +182,41 @@ Status `200`
     "lat": 40.40187929510428,
     "lon": 49.870937409412456
   },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          49.868582,
+          40.401517
+        ],
+        [
+          49.870233,
+          40.400092
+        ],
+        [
+          49.872589,
+          40.400455
+        ],
+        [
+          49.873293,
+          40.402242
+        ],
+        [
+          49.871642,
+          40.403666
+        ],
+        [
+          49.869286,
+          40.403304
+        ],
+        [
+          49.868582,
+          40.401517
+        ]
+      ]
+    ]
+  },
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
   "place": "Dərnəgül",
@@ -281,6 +317,41 @@ Status `200`
   "center": {
     "lat": 40.40187929510428,
     "lon": 49.870937409412456
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          49.868582,
+          40.401517
+        ],
+        [
+          49.870233,
+          40.400092
+        ],
+        [
+          49.872589,
+          40.400455
+        ],
+        [
+          49.873293,
+          40.402242
+        ],
+        [
+          49.871642,
+          40.403666
+        ],
+        [
+          49.869286,
+          40.403304
+        ],
+        [
+          49.868582,
+          40.401517
+        ]
+      ]
+    ]
   },
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
@@ -383,6 +454,41 @@ Status `200`
     "lat": 40.53195236678533,
     "lon": 49.48848901082024
   },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          49.486137,
+          40.531581
+        ],
+        [
+          49.487796,
+          40.530164
+        ],
+        [
+          49.490149,
+          40.530535
+        ],
+        [
+          49.490841,
+          40.532324
+        ],
+        [
+          49.489182,
+          40.53374
+        ],
+        [
+          49.486829,
+          40.533369
+        ],
+        [
+          49.486137,
+          40.531581
+        ]
+      ]
+    ]
+  },
   "region": "Abşeron rayonu",
   "place": "Çaylı",
   "final_score": 9.7,
@@ -480,6 +586,41 @@ Status `200`
     "lat": 41.5,
     "lon": 48.0
   },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          47.998027,
+          41.498877
+        ],
+        [
+          47.999733,
+          41.49749
+        ],
+        [
+          48.002089,
+          41.497899
+        ],
+        [
+          48.002739,
+          41.499696
+        ],
+        [
+          48.001033,
+          41.501084
+        ],
+        [
+          47.998677,
+          41.500674
+        ],
+        [
+          47.998027,
+          41.498877
+        ]
+      ]
+    ]
+  },
   "message": "Bu nöqtə hazırkı data əhatəsindən kənardadır"
 }
 ```
@@ -502,6 +643,41 @@ Status `200`
   "center": {
     "lat": 40.53508884001602,
     "lon": 49.476453121494394
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          49.474101,
+          40.534717
+        ],
+        [
+          49.475761,
+          40.533301
+        ],
+        [
+          49.478113,
+          40.533672
+        ],
+        [
+          49.478805,
+          40.53546
+        ],
+        [
+          49.477145,
+          40.536877
+        ],
+        [
+          49.474793,
+          40.536506
+        ],
+        [
+          49.474101,
+          40.534717
+        ]
+      ]
+    ]
   },
   "message": "Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir"
 }
@@ -530,6 +706,41 @@ Status `200`
     "center": {
       "lat": 40.40187929510428,
       "lon": 49.870937409412456
+    },
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            49.868582,
+            40.401517
+          ],
+          [
+            49.870233,
+            40.400092
+          ],
+          [
+            49.872589,
+            40.400455
+          ],
+          [
+            49.873293,
+            40.402242
+          ],
+          [
+            49.871642,
+            40.403666
+          ],
+          [
+            49.869286,
+            40.403304
+          ],
+          [
+            49.868582,
+            40.401517
+          ]
+        ]
+      ]
     },
     "region": "Bakı",
     "raion": "Nərimanov rayonu",
@@ -620,6 +831,41 @@ Status `200`
     "center": {
       "lat": 40.4711489962215,
       "lon": 49.75436201202949
+    },
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            49.752006,
+            40.470783
+          ],
+          [
+            49.753661,
+            40.469361
+          ],
+          [
+            49.756017,
+            40.469727
+          ],
+          [
+            49.756718,
+            40.471514
+          ],
+          [
+            49.755063,
+            40.472937
+          ],
+          [
+            49.752707,
+            40.472571
+          ],
+          [
+            49.752006,
+            40.470783
+          ]
+        ]
+      ]
     },
     "region": "Abşeron rayonu",
     "place": "Masazır",
@@ -913,7 +1159,7 @@ Status `200`
 
 ## Testlər
 
-`api/tests/test_api.py`: 34 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 35 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;
