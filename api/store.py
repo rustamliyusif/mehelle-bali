@@ -25,18 +25,26 @@ COMPONENTS = {
 MAX_SAME_LABEL = 3
 
 
-def blend(S: np.ndarray, W: np.ndarray, weakest: dict) -> np.ndarray:
+def blend_parts(S: np.ndarray, W: np.ndarray, weakest: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     wsum = W.sum(axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
         mean = np.nansum(np.nan_to_num(S) * W, axis=1) / wsum
-    if not weakest.get("enabled"):
-        return mean
-    n, share = int(weakest["n"]), float(weakest["share"])
+    n = int(weakest.get("n", 0)) if weakest.get("enabled") else 0
+    if n == 0:
+        return mean, mean, np.full((len(S), 0), -1)
+    share = float(weakest["share"])
     use = (W > 0) & ~np.isnan(S)
-    srt = np.sort(np.where(use, S, np.inf), axis=1)[:, :n]
-    cnt = np.minimum(use.sum(axis=1), n)
-    low = np.where(np.isfinite(srt), srt, 0.0).sum(axis=1) / np.where(cnt > 0, cnt, 1)
-    return np.where(cnt > 0, (1 - share) * mean + share * low, mean)
+    order = np.argsort(np.where(use, S, np.inf), axis=1, kind="stable")[:, :n]
+    picked = np.take_along_axis(use, order, axis=1)
+    vals = np.take_along_axis(np.nan_to_num(S), order, axis=1)
+    cnt = picked.sum(axis=1)
+    low = np.where(picked, vals, 0.0).sum(axis=1) / np.where(cnt > 0, cnt, 1)
+    final = np.where(cnt > 0, (1 - share) * mean + share * low, mean)
+    return mean, final, np.where(picked, order, -1)
+
+
+def blend(S: np.ndarray, W: np.ndarray, weakest: dict) -> np.ndarray:
+    return blend_parts(S, W, weakest)[1]
 
 
 class Store:
@@ -83,6 +91,14 @@ class Store:
             eff = W / wsum[:, None] * 100
         final = np.where(self.residential[rows] & (wsum > 0), final, np.nan)
         return final, eff
+
+    def breakdown(self, i: int, w: dict[str, float]) -> tuple[float, float, list[str]]:
+        S = self.S[[i]]
+        wv = np.array([w[k] for k in COMPONENTS])
+        W = np.where(np.isnan(S), 0.0, wv)
+        mean, final, idx = blend_parts(S, W, self.weakest)
+        keys = list(COMPONENTS)
+        return float(mean[0]), float(final[0]), [keys[j] for j in idx[0] if j >= 0]
 
     @staticmethod
     def cell(lat: float, lon: float) -> str:

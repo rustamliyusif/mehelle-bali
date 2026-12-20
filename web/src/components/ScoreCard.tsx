@@ -43,6 +43,24 @@ export function EstimateBadge({ data }: { data: ScoreResponse }) {
   );
 }
 
+export function WeakestLine({ data }: { data: ScoreResponse }) {
+  if (data.weakest_penalty === undefined || data.weakest_penalty === null || data.weakest_penalty <= 0) return null;
+  const names = (data.weakest_components ?? []).map((k) => COMPONENT_LABELS[k] ?? k);
+  return (
+    <p
+      className="flex items-baseline justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-800"
+      data-testid="weakest-penalty"
+      title={`Çəkili ortalama ${data.weighted_mean?.toFixed(1)}; yekun bala ən zəif iki komponentin ortalaması da ayrıca qatılır`}
+    >
+      <span>
+        Zəif komponentlərə görə
+        {names.length > 0 && <span className="text-xs text-gray-600"> ({names.join(", ")})</span>}
+      </span>
+      <span className="font-semibold tabular-nums">−{data.weakest_penalty.toFixed(1).replace(".", ",")} bal</span>
+    </p>
+  );
+}
+
 export function SourceFooter({ data }: { data: ScoreResponse }) {
   return (
     <div className="border-t border-gray-200 pt-3 text-[11px] leading-snug text-gray-600">
@@ -124,6 +142,7 @@ export default function ScoreCard({ data, loading }: { data: ScoreResponse | nul
           ))}
         </ul>
       )}
+      {data.is_residential && <WeakestLine data={data} />}
       {data.missing_components && data.missing_components.length > 0 && (
         <p className="text-xs text-gray-600">
           Data olmayan komponentlərin çəkisi qalanlara mütənasib paylanıb: {data.missing_components.join(", ")}.

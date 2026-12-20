@@ -19,7 +19,7 @@ Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (de
 ## Ümumi qaydalar
 
 - **Çəkilər.** Bütün bal endpointləri (`/score`, `/hex`, `/compare`, `/hexes`, `/search`) isteğe bağlı `w_transport`, `w_education`, `w_daily`, `w_green`, `w_noise`, `w_heat` parametrlərini qəbul edir (0–100). Verilməyən çəki `config.yaml`-dakı default-u saxlayır. Çəkilər nisbidir və cəmi 100 olmaq məcburiyyətində deyil: cavabda `weights` faizlə normallaşdırılmış qiymətləri göstərir. Çəkilərin cəmi 0 olarsa, 422 qaytarılır.
-- **Yekun bal.** `0.7 × çəkili ortalama + 0.3 × ən zəif iki komponentin ortalaması` (`final.weakest` config-də, `enabled: false` ilə adi çəkili ortalama qayıdır). Ən zəif komponentlər yalnız mövcud və çəkisi > 0 olan komponentlərdən seçilir. `weight_pct` çəkili ortalamadakı faktiki çəkini göstərir.
+- **Yekun bal.** `0.8 × çəkili ortalama + 0.2 × ən zəif iki komponentin ortalaması` (`final.weakest` config-də, `enabled: false` ilə adi çəkili ortalama qayıdır). Ən zəif komponentlər yalnız mövcud və çəkisi > 0 olan komponentlərdən seçilir. `weight_pct` çəkili ortalamadakı faktiki çəkini göstərir. `/score`, `/hex` və `/compare` cavabında `weighted_mean` (əlavədən əvvəlki çəkili ortalama), `weakest_penalty` (`weighted_mean − final_score`, ≥ 0) və `weakest_components` (ən zəif komponentlərin açarları) sahələri var. Bunlar istifadəçinin çəkiləri ilə hesablanır.
 - **Data yoxdursa.** Komponent `null`-dursa, onun çəkisi qalanlara mütənasib paylanır. Bu halda `components[].available=false`, `weight_pct=0` olur və komponentin adı `missing_components`-ə yazılır.
 - **Yaşayış olmayan hexagon** 404 deyil, `200` qaytarır: `{"is_residential": false, "in_coverage": true, ...}`.
 - **Əhatədən kənar nöqtə** üçün `in_coverage=false` qaytarılır, çünki grid hazırda BBBike kəsiyi ilə məhdudlaşır (02-h3-grid).
@@ -50,7 +50,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:22:16+00:00",
+  "computed_at": "2026-12-19T17:37:41+00:00",
   "attribution": "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
 }
 ```
@@ -81,7 +81,13 @@ Status `200`
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
   "place": "Dərnəgül",
-  "final_score": 76.4,
+  "final_score": 77.0,
+  "weighted_mean": 78.9,
+  "weakest_penalty": 1.9,
+  "weakest_components": [
+    "education",
+    "daily"
+  ],
   "is_estimate": false,
   "reliability": "high",
   "components": [
@@ -116,7 +122,7 @@ Status `200`
     {
       "key": "noise",
       "label": "Səs-küy",
-      "score": 100.0,
+      "score": 95.9,
       "weight_pct": 10.0,
       "available": true
     },
@@ -136,7 +142,7 @@ Status `200`
     "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
     "Ən yaxın böyük park (≥0.5 ha) 1 dəq",
     "Yaşıllıq indeksi (NDVI) 0.34",
-    "Magistral yola və ya dəmiryoluna 440 m",
+    "Ən yaxın səs-küy mənbəyi: magistral yol, 480 m",
     "Yay səth temperaturu 40.4°C"
   ],
   "weights": {
@@ -148,7 +154,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:22:16+00:00"
+  "computed_at": "2026-12-19T17:37:41+00:00"
 }
 ```
 
@@ -176,7 +182,13 @@ Status `200`
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
   "place": "Dərnəgül",
-  "final_score": 82.5,
+  "final_score": 82.4,
+  "weighted_mean": 82.1,
+  "weakest_penalty": 0.0,
+  "weakest_components": [
+    "transport",
+    "green"
+  ],
   "is_estimate": false,
   "reliability": "high",
   "components": [
@@ -211,7 +223,7 @@ Status `200`
     {
       "key": "noise",
       "label": "Səs-küy",
-      "score": 100.0,
+      "score": 95.9,
       "weight_pct": 0.0,
       "available": true
     },
@@ -231,7 +243,7 @@ Status `200`
     "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
     "Ən yaxın böyük park (≥0.5 ha) 1 dəq",
     "Yaşıllıq indeksi (NDVI) 0.34",
-    "Magistral yola və ya dəmiryoluna 440 m",
+    "Ən yaxın səs-küy mənbəyi: magistral yol, 480 m",
     "Yay səth temperaturu 40.4°C"
   ],
   "weights": {
@@ -243,7 +255,7 @@ Status `200`
     "heat": 0.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:22:16+00:00"
+  "computed_at": "2026-12-19T17:37:41+00:00"
 }
 ```
 
@@ -270,7 +282,13 @@ Status `200`
   },
   "region": "Abşeron rayonu",
   "place": "Çaylı",
-  "final_score": 8.5,
+  "final_score": 9.7,
+  "weighted_mean": 12.2,
+  "weakest_penalty": 2.4,
+  "weakest_components": [
+    "transport",
+    "education"
+  ],
   "is_estimate": true,
   "reliability": "low",
   "components": [
@@ -326,7 +344,7 @@ Status `200`
     "15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq",
     "Ən yaxın böyük park (≥0.5 ha) 60+ dəq",
     "Yaşıllıq indeksi (NDVI) 0.11",
-    "Magistral yola və ya dəmiryoluna 4200 m",
+    "Ən yaxın səs-küy mənbəyi: magistral yol, 4200 m",
     "Səth temperaturu: data yoxdur"
   ],
   "weights": {
@@ -338,7 +356,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:22:16+00:00"
+  "computed_at": "2026-12-19T17:37:41+00:00"
 }
 ```
 
@@ -413,7 +431,13 @@ Status `200`
     "region": "Bakı",
     "raion": "Nərimanov rayonu",
     "place": "Dərnəgül",
-    "final_score": 76.4,
+    "final_score": 77.0,
+    "weighted_mean": 78.9,
+    "weakest_penalty": 1.9,
+    "weakest_components": [
+      "education",
+      "daily"
+    ],
     "is_estimate": false,
     "reliability": "high",
     "components": [
@@ -448,7 +472,7 @@ Status `200`
       {
         "key": "noise",
         "label": "Səs-küy",
-        "score": 100.0,
+        "score": 95.9,
         "weight_pct": 10.0,
         "available": true
       },
@@ -468,7 +492,7 @@ Status `200`
       "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
       "Ən yaxın böyük park (≥0.5 ha) 1 dəq",
       "Yaşıllıq indeksi (NDVI) 0.34",
-      "Magistral yola və ya dəmiryoluna 440 m",
+      "Ən yaxın səs-küy mənbəyi: magistral yol, 480 m",
       "Yay səth temperaturu 40.4°C"
     ],
     "weights": {
@@ -480,7 +504,7 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T17:22:16+00:00"
+    "computed_at": "2026-12-19T17:37:41+00:00"
   },
   "b": {
     "h3_id": "892ce5821b3ffff",
@@ -496,7 +520,13 @@ Status `200`
     },
     "region": "Abşeron rayonu",
     "place": "Masazır",
-    "final_score": 30.0,
+    "final_score": 32.4,
+    "weighted_mean": 37.3,
+    "weakest_penalty": 4.9,
+    "weakest_components": [
+      "transport",
+      "green"
+    ],
     "is_estimate": false,
     "reliability": "medium",
     "components": [
@@ -531,7 +561,7 @@ Status `200`
       {
         "key": "noise",
         "label": "Səs-küy",
-        "score": 100.0,
+        "score": 99.9,
         "weight_pct": 11.1,
         "available": true
       },
@@ -552,7 +582,7 @@ Status `200`
       "15 dəqiqədə 33 market, 1 aptek; poliklinikaya 7 dəq",
       "Ən yaxın böyük park (≥0.5 ha) 24 dəq",
       "Yaşıllıq indeksi (NDVI) 0.20",
-      "Magistral yola və ya dəmiryoluna 1010 m",
+      "Ən yaxın səs-küy mənbəyi: magistral yol, 1010 m",
       "Səth temperaturu: data yoxdur"
     ],
     "weights": {
@@ -564,15 +594,15 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T17:22:16+00:00"
+    "computed_at": "2026-12-19T17:37:41+00:00"
   },
   "diff_a_minus_b": {
-    "final_score": 46.4,
+    "final_score": 44.6,
     "transport": 70.8,
     "education": 21.6,
     "daily": 22.0,
     "green": 70.2,
-    "noise": 0.0,
+    "noise": -4.0,
     "heat": null
   }
 }
@@ -631,7 +661,7 @@ Status `200`
       },
       "properties": {
         "h3_id": "892ce580a03ffff",
-        "final_score": 25.6,
+        "final_score": 30.6,
         "reliability": "high"
       }
     }
@@ -690,7 +720,7 @@ Status `200`
       "near_place": "Dərnəgül",
       "match_score": 100.0,
       "is_residential": true,
-      "final_score": 50.5
+      "final_score": 52.0
     },
     {
       "label": "Nəriman Nərimanov",
@@ -705,7 +735,7 @@ Status `200`
       "near_place": "Dərnəgül",
       "match_score": 98.0,
       "is_residential": true,
-      "final_score": 76.4
+      "final_score": 77.0
     },
     {
       "label": "Nərimanov küç.",
@@ -719,7 +749,7 @@ Status `200`
       "near_place": "Çiçək qəsəbəsi",
       "match_score": 100.0,
       "is_residential": true,
-      "final_score": 43.0
+      "final_score": 45.2
     }
   ]
 }
@@ -747,7 +777,7 @@ Status `200`
       "near_place": "Bakı",
       "match_score": 95.7,
       "is_residential": true,
-      "final_score": 54.8
+      "final_score": 65.9
     },
     {
       "label": "İçəri Şəhər",
@@ -761,7 +791,7 @@ Status `200`
       "near_place": "Bakı",
       "match_score": 90.9,
       "is_residential": true,
-      "final_score": 44.3
+      "final_score": 52.7
     }
   ]
 }
@@ -777,7 +807,7 @@ Status `200`
 
 ## Testlər
 
-`api/tests/test_api.py`: 31 test, `api/tests/test_sanity.py`: 11 test, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 31 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;

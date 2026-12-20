@@ -11,7 +11,7 @@ import pandas as pd
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from api.store import blend
+from api.store import blend_parts
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -33,6 +33,7 @@ COMP_COLS = {"transport": "transport_score", "education": "education_score", "da
              "green": "green_score", "noise": "noise_score", "heat": "heat_score"}
 COMP_LABELS = {"transport": "Nəqliyyat", "education": "Təhsil", "daily": "Gündəlik ehtiyac",
                "green": "Yaşıllıq", "noise": "Səs-küy", "heat": "İstilik"}
+NOISE_AZ = {"motorway_trunk": "magistral yol", "primary": "əsas küçə", "railway": "dəmiryolu"}
 RELIABILITY_AZ = {"high": "yüksək", "medium": "orta", "low": "aşağı"}
 
 
@@ -94,8 +95,9 @@ def explain(r) -> list[str]:
     out.append(f"Ən yaxın böyük park (≥{CFG['park']['min_area_ha']} ha) {fmt_min(r['park_large_min'])}")
     if pd.notna(r["ndvi_mean"]):
         out.append(f"Yaşıllıq indeksi (NDVI) {r['ndvi_mean']:.2f}")
-    if pd.notna(r["noise_dist_m"]):
-        out.append(f"Magistral yola və ya dəmiryoluna {int(round(r['noise_dist_m'], -1))} m")
+    if pd.notna(r.get("noise_source")):
+        d = r[f"noise_{r['noise_source']}_m"]
+        out.append(f"Ən yaxın səs-küy mənbəyi: {NOISE_AZ.get(r['noise_source'], r['noise_source'])}, {int(round(d, -1))} m")
     out.append(f"Yay səth temperaturu {r['lst_c_mean']:.1f}°C" if pd.notna(r["lst_c_mean"]) else "Səth temperaturu: data yoxdur")
     return out
 
@@ -118,10 +120,11 @@ def main():
     avail = ~np.isnan(S)
     W = np.where(avail, w.to_numpy(), 0.0)
     wsum = W.sum(axis=1)
-    final = blend(S, W, FC.get("weakest", {"enabled": False}))
+    mean, final, _ = blend_parts(S, W, FC.get("weakest", {"enabled": False}))
     res = df["is_residential"].to_numpy()
     final = np.where(res & (wsum > 0), final, np.nan)
     df["final_score"] = np.round(final, 1)
+    df["weakest_penalty"] = np.where(res & (wsum > 0), np.round(np.maximum(mean - final, 0), 1), np.nan)
     for i, k in enumerate(w.index):
         df[f"w_{k}"] = np.where(res, np.round(np.where(wsum > 0, W[:, i] / np.where(wsum > 0, wsum, 1) * 100, 0), 1), np.nan)
     df["missing_components"] = [[COMP_LABELS[k] for k, a in zip(w.index, row) if not a] if r else []
@@ -136,7 +139,7 @@ def main():
                      f"({period}, Microsoft Planetary Computer); sərhəd {meta['boundary']['name']}")
     df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "is_residential", "final_score", "is_estimate", "reliability",
+    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "is_residential", "final_score", "weakest_penalty", "is_estimate", "reliability",
              "buildings_ring", "poi_ring"] + [COMP_COLS[k] for k in w.index] + [f"w_{k}" for k in w.index]
             + ["missing_components", "explanations", "explanation_text", "sources", "computed_at"])
     df[cols].to_parquet(OUT / "06_final.parquet", index=False)

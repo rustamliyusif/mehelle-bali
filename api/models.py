@@ -26,6 +26,9 @@ class ScoreResponse(BaseModel):
     raion: str | None = None
     place: str | None = None
     final_score: float | None = None
+    weighted_mean: float | None = Field(None, description="Ən zəif komponent əlavəsindən əvvəlki çəkili ortalama")
+    weakest_penalty: float | None = Field(None, description="Ən zəif komponentlərə görə itirilən bal: weighted_mean − final_score (≥ 0)")
+    weakest_components: list[str] | None = Field(None, description="Ən zəif komponentlərin açarları")
     is_estimate: bool | None = None
     reliability: Literal["high", "medium", "low"] | None = None
     components: list[Component] | None = None

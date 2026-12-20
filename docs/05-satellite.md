@@ -1,6 +1,6 @@
 # 05 — Peyk qatları: NDVI və LST
 
-- Hesablama tarixi (UTC): 2026-12-19T17:22:09+00:00
+- Hesablama tarixi (UTC): 2026-12-19T17:32:31+00:00
 - Mənbə: Microsoft Planetary Computer STAC API (`https://planetarycomputer.microsoft.com/api/stac/v1`), `pystac-client` + `planetary-computer` (anonim SAS token), yükləmə `odc-stac`
 - Dövr: son 2 yay, 2025-06-01 – 2025-08-31, 2026-06-01 – 2026-08-31; səhnə buludluluğu ≤10%
 - Ara rasterlər: `data/interim/ndvi_median.tif`, `data/interim/lst_median.tif` (EPSG:32639)

@@ -33,7 +33,7 @@ web/
 | `low` etibarlılıq | dolğu şəffaflığı 0.25 (digərləri 0.62) + diaqonal ştrix pattern |
 | Leqenda | sol aşağıda; mobil panel açıq olanda gizlənir |
 | Axtarış | `/search`, nəticədə növ (rayon/metro stansiyası/yer/küçə/obyekt/ünvan), yaxın yer və default bal; seçiləndə `flyTo` + kart |
-| Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi (çəkisi 0 olan komponent `opacity: 0.4`), azərbaycanca izah, "təxmini" nişanı, "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
+| Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi (çəkisi 0 olan komponent `opacity: 0.4`), azərbaycanca izah, "təxmini" nişanı, "Zəif komponentlərə görə −X bal" sətri (`weakest_penalty` > 0 olanda), "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
 | Yaşayış olmayan / əhatədən kənar | API-nin `message` mətni göstərilir |
 | Çəkilər | slayder dərhal dəyişir, sorğular 350 ms debounce ilə; kart və xəritə rəngləri yenilənir; cəm 0 olsa sorğu getmir, xəbərdarlıq çıxır |
 | Paylaşma | çəkilər default-dan fərqlidirsə URL-də `?w_transport=…&w_green=…` (`history.replaceState`); link açılanda bərpa olunur; "Default-a qaytar" URL-i təmizləyir |

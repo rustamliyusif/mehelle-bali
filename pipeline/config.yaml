@@ -39,11 +39,20 @@ scores:
   daily:
     categories: [market, pharmacy, clinic]
   noise:
-    highway: [motorway, trunk, primary]
-    railway: [rail, light_rail]
     exclude_tunnel: true
-    zero_m: 50
-    full_m: 300
+    sources:
+      motorway_trunk:
+        tag: highway
+        values: [motorway, trunk]
+        tau_m: 150
+      primary:
+        tag: highway
+        values: [primary]
+        tau_m: 100
+      railway:
+        tag: railway
+        values: [rail, light_rail]
+        tau_m: 120
 
 satellite:
   stac_url: https://planetarycomputer.microsoft.com/api/stac/v1
@@ -91,7 +100,7 @@ final:
   weakest:
     enabled: true
     n: 2
-    share: 0.3
+    share: 0.2
   targets:
     population: {reliability: [high]}
     p90_max: 85

@@ -27,6 +27,9 @@ export interface ScoreResponse {
   raion?: string;
   place?: string;
   final_score?: number;
+  weighted_mean?: number;
+  weakest_penalty?: number;
+  weakest_components?: ComponentKey[];
   is_estimate?: boolean;
   reliability?: Reliability;
   components?: Component[];

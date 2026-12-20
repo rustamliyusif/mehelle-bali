@@ -6,7 +6,7 @@ const RULES: [ComponentKey, RegExp][] = [
   ["education", /məktəb|bağça/i],
   ["daily", /market|aptek|poliklinika/i],
   ["green", /park|ndvi|yaşıllıq/i],
-  ["noise", /magistral|dəmiryol/i],
+  ["noise", /səs-küy|magistral|dəmiryol/i],
   ["heat", /temperatur/i],
 ];
 

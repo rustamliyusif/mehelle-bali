@@ -147,7 +147,7 @@ def test_one_bad_component_pulls_final_down():
     pen = blend(bad, W, on)[0]
     assert plain == pytest.approx(90 * (1 - w[list(COMPONENTS).index("noise")] / w.sum()))
     assert pen == pytest.approx((1 - wk["share"]) * plain + wk["share"] * 45.0)
-    assert plain - pen >= 10
+    assert plain - pen >= 5
 
 
 def test_weakest_ignores_zero_weight_and_null():
@@ -166,3 +166,37 @@ def test_distribution_targets(final):
     assert r.quantile(0.9) <= t["p90_max"]
     assert t["median_min"] <= r.median() <= t["median_max"]
     assert (r >= t["top_score"]).mean() * 100 < t["top_max_pct"]
+
+
+@need_final
+def test_weakest_penalty_matches_blend(final, store):
+    r = final[final["is_residential"]]
+    assert (r["weakest_penalty"] >= 0).all()
+    i = store.row(r["h3_id"].iloc[0])
+    mean, fin, weak = store.breakdown(i, store.default_weights)
+    assert len(weak) == CFG["final"]["weakest"]["n"]
+    assert abs((mean - fin) - r["weakest_penalty"].iloc[0]) < 0.06
+
+
+@need_final
+def test_noise_score_takes_worst_source():
+    mod = load_scores_module()
+    cfg = SC["noise"]
+    d = pd.DataFrame({k: [400.0, 50.0] for k in cfg["sources"]})
+    first = next(iter(cfg["sources"]))
+    d.loc[0, first] = 30.0
+    s, src = mod.noise_scores(d, cfg)
+    assert src.iloc[0] == first
+    assert s.iloc[0] == pytest.approx(100 * (1 - np.exp(-30 / cfg["sources"][first]["tau_m"])))
+    assert s.iloc[1] == pytest.approx(min(100 * (1 - np.exp(-50 / v["tau_m"])) for v in cfg["sources"].values()))
+    assert (mod.proximity_score(pd.Series(np.linspace(0, 1000, 101)), 100).diff().dropna() > 0).all()
+
+
+@need_final
+def test_validation_group_order(store):
+    spec = importlib.util.spec_from_file_location("val09", ROOT / "pipeline" / "09_validation.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    oc = mod.order_check(mod.validate(store))
+    assert oc["ordered"], oc["median"]
+    assert oc["spearman"] > 0

@@ -54,6 +54,8 @@ async function waitTiles(page) {
     assert(await card.getByTestId(`comp-${k}`).isVisible(), `komponent ${k} kartda`);
   }
   assert((await card.innerText()).includes("Mənbə:"), "data mənbəyi və tarix kartda");
+  const wp = card.getByTestId("weakest-penalty");
+  assert((await wp.isVisible()) && /Zəif komponentlərə görə[\s\S]*−\d+,\d bal/.test(await wp.innerText()), `zəif komponent sətri: ${(await wp.innerText()).replace(/\s+/g, " ")}`);
 
   await page.getByTestId("toggle-weights").click();
   const rescored = page.waitForResponse((r) => r.url().includes("/score?") && r.url().includes("w_transport=0"));

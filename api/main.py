@@ -75,10 +75,12 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
         comps.append(Component(key=k, label=label, score=None if s is None else round(float(s), 1),
                                weight_pct=round(float(eff[0, j]), 1), available=s is not None))
     total = sum(w.values())
+    mean, fin, weak = store.breakdown(i, w)
     return ScoreResponse(
         h3_id=h3_id, in_coverage=True, is_residential=True, query=query, center=center,
         region=clean(r["region"]), raion=clean(r["raion"]), place=clean(r["place"]),
-        final_score=round(float(final[0]), 1), is_estimate=bool(r["is_estimate"]), reliability=r["reliability"],
+        final_score=round(float(final[0]), 1), weighted_mean=round(mean, 1),
+        weakest_penalty=round(max(mean - fin, 0.0), 1), weakest_components=weak, is_estimate=bool(r["is_estimate"]), reliability=r["reliability"],
         components=comps, missing_components=[c.label for c in comps if not c.available],
         explanations=list(r["explanations"]), weights={k: round(v / total * 100, 1) for k, v in w.items()},
         sources=r["sources"], computed_at=r["computed_at"],

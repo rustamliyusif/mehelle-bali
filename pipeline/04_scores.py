@@ -54,8 +54,9 @@ def mixed_score(df: pd.DataFrame, c: str, sc: dict) -> pd.Series:
     return (t * mx["time"] + n * mx["count"]) / (mx["time"] + mx["count"])
 
 
-def dist_score(d: pd.Series, zero: float, full: float) -> pd.Series:
-    return ((d - zero) / (full - zero)).clip(0, 1) * 100
+def proximity_score(d, tau_m: float) -> pd.Series:
+    d = pd.Series(d, dtype=float)
+    return (100 * (1 - np.exp(-d.clip(lower=0) / tau_m))).fillna(100.0)
 
 
 def landuse_share(grid_utm: gpd.GeoDataFrame, path: Path, values: list[str]) -> np.ndarray:
@@ -92,19 +93,28 @@ def residential_mask(grid: gpd.GeoDataFrame, cfg: dict) -> pd.DataFrame:
     return m
 
 
-def noise_distance(grid: gpd.GeoDataFrame, cfg: dict) -> pd.Series:
-    roads = gpd.read_parquet(RAW / "road.parquet")
-    rail = gpd.read_parquet(RAW / "railway.parquet")
-    roads = roads[roads["highway"].isin(cfg["highway"])]
-    rail = rail[rail["railway"].isin(cfg["railway"])]
-    if cfg.get("exclude_tunnel"):
-        roads = roads[roads.get("tunnel", pd.Series(index=roads.index)).ne("yes")]
-        rail = rail[rail.get("tunnel", pd.Series(index=rail.index)).ne("yes")]
-    src = pd.concat([roads[["geometry"]], rail[["geometry"]]]).to_crs(UTM)
+def noise_distance(grid: gpd.GeoDataFrame, cfg: dict) -> tuple[pd.DataFrame, dict[str, int]]:
+    layers = {"highway": gpd.read_parquet(RAW / "road.parquet"), "railway": gpd.read_parquet(RAW / "railway.parquet")}
     centers = gpd.GeoDataFrame({"h3_id": grid["h3_id"]},
                                geometry=gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
-    j = gpd.sjoin_nearest(centers, src, distance_col="d")
-    return j.groupby(level=0)["d"].min().reindex(centers.index), len(roads), len(rail)
+    out, counts = pd.DataFrame(index=centers.index), {}
+    for name, src in cfg["sources"].items():
+        g = layers[src["tag"]]
+        g = g[g[src["tag"]].isin(src["values"])]
+        if cfg.get("exclude_tunnel"):
+            g = g[g.get("tunnel", pd.Series(index=g.index)).ne("yes")]
+        counts[name] = len(g)
+        if g.empty:
+            out[name] = np.nan
+            continue
+        j = gpd.sjoin_nearest(centers, g[["geometry"]].to_crs(UTM), distance_col="d")
+        out[name] = j.groupby(level=0)["d"].min().reindex(centers.index)
+    return out, counts
+
+
+def noise_scores(dist: pd.DataFrame, cfg: dict) -> tuple[pd.Series, pd.Series]:
+    per = pd.DataFrame({k: proximity_score(dist[k], v["tau_m"]) for k, v in cfg["sources"].items()})
+    return per.min(axis=1), per.idxmin(axis=1)
 
 
 def main():
@@ -116,8 +126,11 @@ def main():
 
     mask = residential_mask(grid, cfg["residential"])
     df = df.merge(mask, on="h3_id")
-    nd, n_roads, n_rail = noise_distance(grid, sc["noise"])
-    df["noise_dist_m"] = nd.round(1).to_numpy()
+    nd, n_src = noise_distance(grid, sc["noise"])
+    for k in sc["noise"]["sources"]:
+        df[f"noise_{k}_m"] = nd[k].round(1).to_numpy()
+    df["noise_dist_m"] = nd.min(axis=1).round(1).to_numpy()
+    nscore, nsrc = noise_scores(nd, sc["noise"])
 
     out = pd.DataFrame({"h3_id": df["h3_id"], "is_residential": df["is_residential"],
                         "n_buildings": df["n_buildings"], "n_res_buildings": df["n_res_buildings"],
@@ -137,14 +150,18 @@ def main():
         out[f"{group}_score"] = out[[f"{c}_score" for c in cats]].mean(axis=1)
 
     out["green_score"] = time_score(df["park_large_min"], tau["park"])
-    out["noise_dist_m"] = df["noise_dist_m"]
-    out["noise_score"] = dist_score(df["noise_dist_m"], sc["noise"]["zero_m"], sc["noise"]["full_m"])
+    noise_cols = [f"noise_{k}_m" for k in sc["noise"]["sources"]] + ["noise_dist_m"]
+    for c in noise_cols:
+        out[c] = df[c]
+    out["noise_score"] = nscore.to_numpy()
+    out["noise_source"] = nsrc.to_numpy()
 
     score_cols = [c for c in out.columns if c.endswith("_score")]
-    out.loc[~out["is_residential"], score_cols + ["noise_dist_m"]] = np.nan
+    out.loc[~out["is_residential"], score_cols + noise_cols] = np.nan
+    out.loc[~out["is_residential"], "noise_source"] = None
     out[score_cols] = out[score_cols].round(1)
     out.to_parquet(OUT / "04_scores.parquet", index=False)
-    write_doc(cfg, df, out, n_roads, n_rail, grid)
+    write_doc(cfg, df, out, n_src, grid)
 
 
 def dist_table(out: pd.DataFrame, cols: dict) -> list[str]:
@@ -161,7 +178,7 @@ def dist_table(out: pd.DataFrame, cols: dict) -> list[str]:
     return L
 
 
-def write_doc(cfg, df, out, n_roads, n_rail, grid):
+def write_doc(cfg, df, out, n_src, grid):
     sc = cfg["scores"]
     res = out[out["is_residential"]]
     L = ["# 04 — Komponent balları\n"]
@@ -199,7 +216,7 @@ def write_doc(cfg, df, out, n_roads, n_rail, grid):
              "say balı  = 100 × (1 − exp(−n / k))   n: " + f"{cn['window_min']}" + " dəqiqədə əlçatan obyekt sayı\n"
              f"qarışıq   = vaxt × {mx['time']} + say × {mx['count']}\n```\n")
     ed, dl, nz, bf = sc["education"], sc["daily"], sc["noise"], sc["transport"]["bus_factor"]
-    L.append("| Komponent | Giriş | τ, dəq | k | Qayda |")
+    L.append("| Komponent | Giriş | τ | k | Qayda |")
     L.append("|---|---|---:|---:|---|")
     L.append(f"| Metro | `metro_min` | {tau['metro']} | — | vaxt balı |")
     L.append(f"| Avtobus | `bus_stop_min` | {tau['bus_stop']} | — | vaxt balı |")
@@ -211,10 +228,14 @@ def write_doc(cfg, df, out, n_roads, n_rail, grid):
     L.append(f"| **Təhsil** | {', '.join(ed['categories'])} | | | ortalama |")
     L.append(f"| **Gündəlik ehtiyac** | {', '.join(dl['categories'])} | | | ortalama |")
     L.append(f"| **Yaşıllıq (park)** | `park_large_min` | {tau['park']} | — | yalnız ≥{cfg['park']['min_area_ha']} ha parklar, vaxt balı |")
-    L.append(f"| **Səs-küy** | `noise_dist_m` | — | — | hexagon mərkəzindən `highway={'|'.join(nz['highway'])}` və `railway={'|'.join(nz['railway'])}` xəttinə ən qısa düz məsafə; ≤{nz['zero_m']} m → 0, ≥{nz['full_m']} m → 100, xətti (dəyişməyib) |")
+    for i, (k, v) in enumerate(nz["sources"].items()):
+        L.append(f"| {'**Səs-küy**' if i == 0 else ''} | `noise_{k}_m` | {v['tau_m']} m | — | `{v['tag']}={' / '.join(v['values'])}` xəttinə düz məsafə, `100 × (1 − exp(−d / τ))` |")
+    L.append("| | | | | səs-küy = mənbələr üzrə ən aşağı bal; `noise_source` — həmin mənbə |")
     L.append("\nNümunə: metro 5 dəq → " + f"{100 * np.exp(-5 / tau['metro']):.0f}, 12 dəq → {100 * np.exp(-12 / tau['metro']):.0f}, 30 dəq → {100 * np.exp(-30 / tau['metro']):.0f}; "
              f"market sayı 8 → {100 * (1 - np.exp(-8 / cn['k']['market'])):.0f}, 24 → {100 * (1 - np.exp(-24 / cn['k']['market'])):.0f}.\n")
-    L.append(f"\nSəs-küy üçün {n_roads:,} yol seqmenti və {n_rail:,} rels seqmenti istifadə olunub"
+    L.append("Nümunə (səs-küy): " + "; ".join(f"{k} 50 m → {100 * (1 - np.exp(-50 / v['tau_m'])):.0f}, 150 m → {100 * (1 - np.exp(-150 / v['tau_m'])):.0f}, 300 m → {100 * (1 - np.exp(-300 / v['tau_m'])):.0f}"
+                                         for k, v in nz["sources"].items()) + ".\n")
+    L.append("\nSəs-küy mənbələri: " + ", ".join(f"{k} {n:,} seqment" for k, n in n_src.items())
              + (", `tunnel=yes` olanlar çıxarılıb." if nz.get("exclude_tunnel") else "."))
     L.append(f"Nəqliyyat: metrosu olmayan ərazilər avtobusla ən çox {bf * 100:.0f} bal ala bilər. Əmsal `config.yaml`-da `scores.transport.bus_factor`-dadır.")
     L.append("İstilik (LST) və NDVI 5-ci mərhələdədir.\n")

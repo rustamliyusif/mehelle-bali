@@ -1,6 +1,6 @@
 # 04 — Komponent balları
 
-- Hesablama tarixi (UTC): 2026-12-19T17:22:02+00:00
+- Hesablama tarixi (UTC): 2026-12-19T17:31:52+00:00
 - Giriş: `data/processed/h3_grid.parquet`, `data/processed/03_access.parquet`, `data/raw/*.parquet`
 - Hədlər: `pipeline/config.yaml`
 - Çıxış: `data/processed/04_scores.parquet` (`h3_id` ilə birləşir)
@@ -34,7 +34,7 @@ say balı  = 100 × (1 − exp(−n / k))   n: 15 dəqiqədə əlçatan obyekt s
 qarışıq   = vaxt × 0.6 + say × 0.4
 ```
 
-| Komponent | Giriş | τ, dəq | k | Qayda |
+| Komponent | Giriş | τ | k | Qayda |
 |---|---|---:|---:|---|
 | Metro | `metro_min` | 12 | — | vaxt balı |
 | Avtobus | `bus_stop_min` | 6 | — | vaxt balı |
@@ -47,12 +47,17 @@ qarışıq   = vaxt × 0.6 + say × 0.4
 | **Təhsil** | school, kindergarten | | | ortalama |
 | **Gündəlik ehtiyac** | market, pharmacy, clinic | | | ortalama |
 | **Yaşıllıq (park)** | `park_large_min` | 8 | — | yalnız ≥0.5 ha parklar, vaxt balı |
-| **Səs-küy** | `noise_dist_m` | — | — | hexagon mərkəzindən `highway=motorway|trunk|primary` və `railway=rail|light_rail` xəttinə ən qısa düz məsafə; ≤50 m → 0, ≥300 m → 100, xətti (dəyişməyib) |
+| **Səs-küy** | `noise_motorway_trunk_m` | 150 m | — | `highway=motorway / trunk` xəttinə düz məsafə, `100 × (1 − exp(−d / τ))` |
+|  | `noise_primary_m` | 100 m | — | `highway=primary` xəttinə düz məsafə, `100 × (1 − exp(−d / τ))` |
+|  | `noise_railway_m` | 120 m | — | `railway=rail / light_rail` xəttinə düz məsafə, `100 × (1 − exp(−d / τ))` |
+| | | | | səs-küy = mənbələr üzrə ən aşağı bal; `noise_source` — həmin mənbə |
 
 Nümunə: metro 5 dəq → 66, 12 dəq → 37, 30 dəq → 8; market sayı 8 → 63, 24 → 95.
 
+Nümunə (səs-küy): motorway_trunk 50 m → 28, 150 m → 63, 300 m → 86; primary 50 m → 39, 150 m → 78, 300 m → 95; railway 50 m → 34, 150 m → 71, 300 m → 92.
 
-Səs-küy üçün 3,065 yol seqmenti və 767 rels seqmenti istifadə olunub, `tunnel=yes` olanlar çıxarılıb.
+
+Səs-küy mənbələri: motorway_trunk 809 seqment, primary 2,256 seqment, railway 767 seqment, `tunnel=yes` olanlar çıxarılıb.
 Nəqliyyat: metrosu olmayan ərazilər avtobusla ən çox 80 bal ala bilər. Əmsal `config.yaml`-da `scores.transport.bus_factor`-dadır.
 İstilik (LST) və NDVI 5-ci mərhələdədir.
 
@@ -66,7 +71,7 @@ Yaşayış hexagonu: 6,893. Son beş sütun hər bal aralığına düşən hexag
 | Təhsil | 21.2 | 0 | 2 | 14 | 35 | 55 | 1.8 | 0.0 | 58% | 22% | 13% | 6% | 1% |
 | Gündəlik ehtiyac | 25.9 | 2 | 7 | 21 | 40 | 59 | 1.4 | 0.0 | 49% | 26% | 16% | 8% | 1% |
 | Yaşıllıq (park) | 20.6 | 0 | 2 | 10 | 31 | 58 | 2.3 | 0.0 | 64% | 16% | 10% | 6% | 4% |
-| Səs-küy | 82.4 | 15 | 86 | 100 | 100 | 100 | 6.4 | 72.4 | 11% | 5% | 4% | 4% | 76% |
+| Səs-küy | 87.9 | 51 | 89 | 100 | 100 | 100 | 0.0 | 39.8 | 4% | 4% | 5% | 7% | 81% |
 
 ### Alt ballar
 
@@ -84,11 +89,11 @@ Yaşayış hexagonu: 6,893. Son beş sütun hər bal aralığına düşən hexag
 
 | Rayon | Hexagon | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy |
 |---|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 562 | 20 | 22 | 30 | 7 | 100 |
-| Nizami rayonu | 110 | 43 | 56 | 53 | 46 | 97 |
-| Nərimanov rayonu | 106 | 45 | 50 | 59 | 48 | 52 |
-| Nəsimi rayonu | 88 | 53 | 57 | 71 | 56 | 44 |
-| Yasamal rayonu | 117 | 54 | 48 | 62 | 42 | 53 |
+| Binəqədi rayonu | 562 | 20 | 22 | 30 | 7 | 97 |
+| Nizami rayonu | 110 | 43 | 56 | 53 | 46 | 94 |
+| Nərimanov rayonu | 106 | 45 | 50 | 59 | 48 | 81 |
+| Nəsimi rayonu | 88 | 53 | 57 | 71 | 56 | 75 |
+| Yasamal rayonu | 117 | 54 | 48 | 62 | 42 | 82 |
 | *Abşeron rayonu (bütün)* | 1,095 | 7 | 14 | 19 | 4 | 100 |
 | *Bakı (bütün)* | 5,798 | 5 | 15 | 21 | 13 | 100 |
 
@@ -98,11 +103,11 @@ Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexag
 
 | Yer | Koordinat | h3_id | Yaşayış | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy | İzah |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
-| 28 May m/st | 40.3799, 49.8486 | `892ce581893ffff` | bəli | 70 | 60 | 77 | 70 | 0 | metro 4 dəq, avtobus 2 dəq, park ≥0.5 ha 3 dəq, magistral/rels 34 m |
-| Nəriman Nərimanov m/st | 40.4028, 49.8706 | `892ce580a53ffff` | bəli | 77 | 66 | 73 | 96 | 100 | metro 3 dəq, avtobus 2 dəq, park ≥0.5 ha 0 dəq, magistral/rels 437 m |
-| Əhmədli m/st | 40.3856, 49.9539 | `892ce58e3c7ffff` | bəli | 66 | 62 | 52 | 71 | 8 | metro 5 dəq, avtobus 3 dəq, park ≥0.5 ha 3 dəq, magistral/rels 69 m |
+| 28 May m/st | 40.3799, 49.8486 | `892ce581893ffff` | bəli | 70 | 60 | 77 | 70 | 29 | metro 4 dəq, avtobus 2 dəq, park ≥0.5 ha 3 dəq, magistral/rels 34 m |
+| Nəriman Nərimanov m/st | 40.4028, 49.8706 | `892ce580a53ffff` | bəli | 77 | 66 | 73 | 96 | 96 | metro 3 dəq, avtobus 2 dəq, park ≥0.5 ha 0 dəq, magistral/rels 437 m |
+| Əhmədli m/st | 40.3856, 49.9539 | `892ce58e3c7ffff` | bəli | 66 | 62 | 52 | 71 | 50 | metro 5 dəq, avtobus 3 dəq, park ≥0.5 ha 3 dəq, magistral/rels 69 m |
 | Binəqədi qəs. | 40.4679, 49.8280 | `892ce582b87ffff` | bəli | 59 | 56 | 61 | 37 | 100 | metro 60+ dəq, avtobus 2 dəq, park ≥0.5 ha 8 dəq, magistral/rels 691 m |
-| Mərdəkan qəs. | 40.4936, 50.1495 | `892ce5baacbffff` | bəli | 11 | 52 | 65 | 78 | 100 | metro 60+ dəq, avtobus 12 dəq, park ≥0.5 ha 2 dəq, magistral/rels 359 m |
+| Mərdəkan qəs. | 40.4936, 50.1495 | `892ce5baacbffff` | bəli | 11 | 52 | 65 | 78 | 97 | metro 60+ dəq, avtobus 12 dəq, park ≥0.5 ha 2 dəq, magistral/rels 359 m |
 | Masazır qəs. | 40.4719, 49.7552 | `892ce5821b3ffff` | bəli | 6 | 45 | 51 | 5 | 100 | metro 60+ dəq, avtobus 16 dəq, park ≥0.5 ha 24 dəq, magistral/rels 1008 m |
 
 ## 5. Məhdudiyyətlər

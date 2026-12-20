@@ -182,6 +182,20 @@ def bus_whatif(store: Store, val: pd.DataFrame, factors=(0.8, 0.6, 0.5, 0.0)) ->
     return pd.DataFrame(rows)
 
 
+def order_check(val: pd.DataFrame) -> dict:
+    ok = val[val["final"].notna()]
+    med = {g: float(ok.loc[ok["expected"] == g, "final"].median()) for g in reversed(GROUP_ORDER)}
+    ring = {g: float(ok.loc[ok["expected"] == g, "ring"].median()) for g in reversed(GROUP_ORDER)}
+    ordinal = ok["expected"].map(GROUP_ORDER.index)
+    sp = spearmanr(ordinal, ok["final"])
+    spr = spearmanr(ordinal, ok["ring"])
+    return {"median": med, "ring_median": ring,
+            "ordered": med["yüksək"] > med["orta"] > med["aşağı"],
+            "ring_ordered": ring["yüksək"] > ring["orta"] > ring["aşağı"],
+            "spearman": float(sp.statistic), "spearman_p": float(sp.pvalue),
+            "ring_spearman": float(spr.statistic), "ring_spearman_p": float(spr.pvalue)}
+
+
 def md_table(df: pd.DataFrame, cols: list[tuple[str, str]]) -> list[str]:
     L = ["| " + " | ".join(h for _, h in cols) + " |", "|" + "|".join("---" for _ in cols) + "|"]
     for _, r in df.iterrows():
@@ -202,6 +216,8 @@ HAND_HEAD = "## 9. Nəticələr və bilinən məhdudiyyətlər\n"
 OLD_HAND_HEADS = ["## 8. Nəticələr və bilinən məhdudiyyətlər\n"]
 DECAY_HEAD = "## 6. Doyma düzəlişi: əvvəl və sonra\n"
 BEFORE = OUT / "06_final_before_decay.parquet"
+MID = OUT / "06_final_before_noise.parquet"
+FOCUS = ["28 May", "Gənclik", "Nərimanov metro", "Nizami metro"]
 COMP_COLS = [c for c, _ in COMPONENTS.values()]
 
 
@@ -221,7 +237,7 @@ def bar(pct: float, scale: float = 1.0) -> str:
     return "█" * int(round(pct * scale))
 
 
-def decay_section(store: Store, cfg: dict) -> list[str]:
+def decay_section(store: Store, cfg: dict, val: pd.DataFrame) -> list[str]:
     old_doc = (DOCS / "09-validation.md").read_text() if (DOCS / "09-validation.md").exists() else ""
     if not BEFORE.exists():
         if DECAY_HEAD in old_doc:
@@ -244,24 +260,51 @@ def decay_section(store: Store, cfg: dict) -> list[str]:
     wk = fc["weakest"]
     L.append(f"3. Yekun bal = çəkili ortalama {(1 - wk['share']) * 100:.0f}% + ən zəif {wk['n']} komponentin ortalaması {wk['share'] * 100:.0f}% "
              f"(`final.weakest.enabled: {str(wk['enabled']).lower()}`).")
-    L.append(f"4. `bus_factor` {sc['transport']['bus_factor']} qalıb.\n")
+    L.append(f"4. `bus_factor` {sc['transport']['bus_factor']} qalıb.")
+    L.append("5. Səs-küy xətti 50–300 m əvəzinə `bal = 100 × (1 − exp(−d / τ))`, hər mənbə üçün ayrıca, sonra ən aşağısı götürülür. τ: "
+             + ", ".join(f"{k} ({v['tag']}={'/'.join(v['values'])}) {v['tau_m']} m" for k, v in sc["noise"]["sources"].items())
+             + ". Ən zəif komponent payı 30%-dən 20%-ə endirilib.\n")
+    L.append("Cədvəllərdə üç model var: **əvvəl** — xətti plato (9-cu mərhələnin ilk versiyası); **ara** — məsafə azalması, xətti səs-küy, zəif pay 30%; **sonra** — hazırkı model.\n")
     L.append("τ və k sizin verdiyiniz dəyərlərdir, tənzimlənməyib. Hədəf paylanma (p90 ≤ "
              f"{t['p90_max']}, median {t['median_min']}–{t['median_max']}, {t['top_score']}+ alan < {t['top_max_pct']}%) "
              f"`reliability ∈ {{{', '.join(pop)}}}` olan hexagonlarda, yəni OSM-in yaxşı xəritələndiyi şəhər hissəsində yoxlanır "
              "(`final.targets`, testi `test_distribution_targets`). Bütün yaşayış hexagonlarında median hədəfdən aşağıdır: "
              "onların çoxu metrodan 60+ dəqiqə uzaq qəsəbə və bağ massivləridir və bu, doğru nəticədir. Bütün yaşayış hexagonlarında "
              "median 40-a çatmaq üçün τ-nu təxminən 3.5 dəfə artırmaq lazım idi, bu da mərkəzdə doymanı qaytarardı.\n")
-    L.append("### 6.1. Paylanma və hədəflər\n")
+    mid = pd.read_parquet(MID) if MID.exists() else None
+    if mid is not None:
+        mid = mid[mid["is_residential"]].set_index("h3_id")
+    L.append("### 6.1. Seçilmiş ünvanlar\n")
+    L.append("| Ünvan | h3_id | Əvvəl | Ara | Sonra | Səs-küy (ara → sonra) | Zəif cərimə | Ən zəif iki komponent |")
+    L.append("|---|---|---:|---:|---:|---|---:|---|")
+    for name in FOCUS:
+        r = val[val["name"] == name]
+        if r.empty or pd.isna(r["h3_id"].iloc[0]):
+            continue
+        h = r["h3_id"].iloc[0]
+        b = before["final_score"].get(h, np.nan)
+        m = mid["final_score"].get(h, np.nan) if mid is not None else np.nan
+        a = after.loc[h]
+        nm = mid["noise_score"].get(h, np.nan) if mid is not None else np.nan
+        _, _, weak = store.breakdown(store.row(h), store.default_weights)
+        L.append(f"| {name} | `{h}` | {b:.1f} | {m:.1f} | {a['final_score']:.1f} | {nm:.0f} → {a['noise_score']:.0f} | "
+                 f"−{a['weakest_penalty']:.1f} | {', '.join(COMPONENTS[k][1] for k in weak)} |")
+    L.append("")
+    L.append("### 6.2. Paylanma və hədəflər\n")
     L.append("| Model / hissə | n | p10 | p25 | median | p75 | p90 | max | ≥95 | Hədəf |")
     L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|")
     hb = before["reliability"].isin(pop)
     ha = after["reliability"].isin(pop)
     L.append(dist_row("Əvvəl, yaşayış (hamısı)", before["final_score"]))
+    if mid is not None:
+        L.append(dist_row("Ara, yaşayış (hamısı)", mid["final_score"]))
     L.append(dist_row("Sonra, yaşayış (hamısı)", after["final_score"]))
     L.append(dist_row(f"Əvvəl, reliability {'/'.join(pop)}", before.loc[hb, "final_score"], t))
+    if mid is not None:
+        L.append(dist_row(f"Ara, reliability {'/'.join(pop)}", mid.loc[mid["reliability"].isin(pop), "final_score"], t))
     L.append(dist_row(f"Sonra, reliability {'/'.join(pop)}", after.loc[ha, "final_score"], t))
     L.append("")
-    L.append("### 6.2. Histogram (yaşayış hexagonları, 10 ballıq intervallar)\n")
+    L.append("### 6.3. Histogram (yaşayış hexagonları, 10 ballıq intervallar)\n")
     bins = list(range(0, 101, 10))
     def hist(s):
         return pd.cut(s, bins, right=False, include_lowest=True).value_counts(sort=False, normalize=True).to_numpy() * 100
@@ -272,14 +315,14 @@ def decay_section(store: Store, cfg: dict) -> list[str]:
     for i in range(len(bins) - 1):
         L.append(f"| {bins[i]}–{bins[i + 1]} | {hb_all[i]:.1f} | {bar(hb_all[i], 0.5)} | {ha_all[i]:.1f} | {bar(ha_all[i], 0.5)} | {hb_h[i]:.1f} | {ha_h[i]:.1f} |")
     L.append("\nHər █ yaşayış hexagonlarının 2%-idir.\n")
-    L.append("### 6.3. Komponentlər: median və 95+ payı\n")
+    L.append("### 6.4. Komponentlər: median və 95+ payı\n")
     L.append("| Komponent | Median əvvəl | Median sonra | ≥95 əvvəl | ≥95 sonra |")
     L.append("|---|---:|---:|---:|---:|")
     for k, (c, label) in COMPONENTS.items():
         b, a = before[c].dropna(), after[c].dropna()
         L.append(f"| {label} | {b.median():.1f} | {a.median():.1f} | {(b >= 95).mean() * 100:.1f}% | {(a >= 95).mean() * 100:.1f}% |")
-    L.append("\nSəs-küy və istilik dəyişməyib. Yaşıllıq parka məsafə hissəsində dəyişib (NDVI hissəsi eynidir).\n")
-    L.append("### 6.4. Rayonlar üzrə median\n")
+    L.append("\nİstilik dəyişməyib. Yaşıllıq parka məsafə hissəsində dəyişib (NDVI hissəsi eynidir). Səs-küydə ara dəyərlər (10–95) artıb, <10 alan hexagonlar azalıb; yollardan uzaq hexagonlar isə yenə 95+ alır.\n")
+    L.append("### 6.5. Rayonlar üzrə median\n")
     L.append("| Rayon / region | Yaşayış hexagonu | Median əvvəl | Median sonra | Fərq | Yer əvvəl | Yer sonra |")
     L.append("|---|---:|---:|---:|---:|---:|---:|")
     mb = before.groupby("raion")["final_score"].median()
@@ -305,12 +348,12 @@ def decay_section(store: Store, cfg: dict) -> list[str]:
             prev = before["final_score"].get(h, np.nan)
             T.append(f"| {i} | `{h}` | {r['raion'] if pd.notna(r['raion']) else r['region']} | {r['place'] or '—'} | {prev:.1f} | {r['final_score']:.1f} | {r['reliability']} | {comps} |")
         return T
-    L.append("### 6.5. Ən yüksək 10 hexagon (sonra)\n")
+    L.append("### 6.6. Ən yüksək 10 hexagon (sonra)\n")
     L += top_table(after.sort_values("final_score", ascending=False).head(10))
-    L.append("\n### 6.6. Ən aşağı 10 hexagon (sonra)\n")
+    L.append("\n### 6.7. Ən aşağı 10 hexagon (sonra)\n")
     L += top_table(after.sort_values("final_score").head(10))
     L.append(f"\nSütunlar: Nəq — nəqliyyat, Təh — təhsil, Gün — gündəlik ehtiyac, Yaş — yaşıllıq, Səs — səs-küy, İst — istilik. "
-             f"Əvvəlki model fayl kimi `{BEFORE.relative_to(ROOT)}`-da saxlanılıb (git-də deyil).\n")
+             f"Əvvəlki modellər `{BEFORE.relative_to(ROOT)}` və `{MID.relative_to(ROOT)}`-da saxlanılıb (git-də deyil).\n")
     return L
 
 
@@ -380,6 +423,19 @@ def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
                           ("noise", "Səs"), ("heat", "İstilik"), ("reliability", "Etib.")]))
     L.append(f"\nUyğunluq: **{int(val['match'].sum())}/{len(val)}** (halqa ortalaması ilə {int((val['ring_group'] == val['expected']).sum())}/{len(val)}). "
              f"Gözlənilən qrupun sırası ilə bal arasında Spearman ρ = {rho:.2f}.\n")
+    oc = order_check(val)
+    L.append("### 3.1. Sıralama yoxlaması\n")
+    L.append("Qrup hədləri dəyişdirilmir. Əsas yoxlama sıralamadır: \"yüksək\" qrupun median balı \"orta\"dan, \"orta\" isə \"aşağı\"dan yuxarı olmalıdır.\n")
+    L.append("| Gözlənilən qrup | Ünvan | Median bal | Median halqa | Min | Maks |")
+    L.append("|---|---:|---:|---:|---:|---:|")
+    for g in reversed(GROUP_ORDER):
+        x = val[(val["expected"] == g) & val["final"].notna()]
+        L.append(f"| {g} | {len(x)} | {oc['median'][g]:.1f} | {oc['ring_median'][g]:.1f} | {x['final'].min():.1f} | {x['final'].max():.1f} |")
+    L.append(f"\n- Hexagon balı: yüksək > orta > aşağı — **{'keçdi ✓' if oc['ordered'] else 'keçmədi ✗'}**; "
+             f"Spearman ρ = {oc['spearman']:.2f} (p = {oc['spearman_p']:.3f}, n = {int(val['final'].notna().sum())})")
+    L.append(f"- Halqa ortalaması: yüksək > orta > aşağı — **{'keçdi ✓' if oc['ring_ordered'] else 'keçmədi ✗'}**; "
+             f"Spearman ρ = {oc['ring_spearman']:.2f} (p = {oc['ring_spearman_p']:.3f})\n")
+    L.append("Qrup üzrə uyğunluq (yuxarıdakı ✓/✗) yalnız məlumat üçündür: hədlər köhnə paylanmaya görə yazılıb.\n")
     mm = val[~val["match"].astype(bool)]
     L.append("Uyğunsuzluqlar (avtomatik, ən güclü 3 komponent):\n")
     for _, r in mm.iterrows():
@@ -406,13 +462,13 @@ def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
     L.extend(sens_table(sens_s, with_order=False))
     L.append("")
 
-    L += decay_section(store, yaml_cfg())
+    L += decay_section(store, yaml_cfg(), val)
     L.append("## 7. Sanity testləri\n")
     L.append("`api/tests/test_sanity.py` (pytest):\n")
     L.append("- `time_score = 100 × exp(-t/τ)` hər kateqoriya üçün ciddi azalır, t = τ-da 100/e-dir, null vaxt 0 verir; `count_score` 0-dan başlayır, artır və hər əlavə obyektin töhfəsi azalır;")
     L.append("- metro yaxınlaşdıqca `transport = max(metro, avtobus × bus_factor)` azalmır (sintetik və real 03/04 datası üzrə);")
     L.append("- null komponent yekun balı 0-a çəkmir: yekun bal mövcud komponentlərdən hesablanır (ən zəif iki komponent də yalnız mövcud və çəkisi > 0 olanlardan seçilir), mövcud komponentlərin min–max aralığındadır və null-u 0 saymaqdan yüksəkdir; istilik çəkisi 100 olsa belə, LST-siz hexagonların balı dəyişmir;")
-    L.append("- bir pis komponent (səs-küy 0, qalanları 90) yekun balı adi ortalamadan ən azı 10 bal aşağı salır; `weakest.enabled: false` ilə adi ortalama qayıdır;")
+    L.append("- bir pis komponent (səs-küy 0, qalanları 90) yekun balı adi ortalamadan ən azı 5 bal aşağı salır (20% payda 7.2); `weakest_penalty` = çəkili ortalama − yekun bal; səs-küy mənbələr üzrə ən pis balı götürür; 20 ünvanda qrup medianları yüksək > orta > aşağı sırasındadır; `weakest.enabled: false` ilə adi ortalama qayıdır;")
     L.append("- yüksək etibarlı hexagonlarda paylanma hədəfləri (`final.targets`) ödənir;")
     L.append("- 06-dakı bütün komponent və yekun ballar, həmçinin 25 təsadüfi çəki dəsti ilə hesablanan ballar 0–100 aralığındadır, effektiv çəkilərin cəmi 100%-dir;")
     L.append("- yaşayış olmayan hexagonun balı yoxdur, hər yaşayış hexagonunun balı var.\n")
@@ -474,6 +530,7 @@ def main():
         "ring_match": int((val["ring_group"] == val["expected"]).sum()),
         "raions": base_r.round(1).to_dict(),
         "raion_sensitivity": sens_r.to_dict("records"),
+        "order_check": order_check(val),
         "settlements_n": len(st),
         "settlement_sensitivity": sens_s.drop(columns=["order"]).to_dict("records"),
     }

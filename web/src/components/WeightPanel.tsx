@@ -52,7 +52,7 @@ export default function WeightPanel({
       {sum === 0 ? (
         <p className="text-xs font-medium text-orange-700">Ən azı bir komponentin çəkisi 0-dan böyük olmalıdır.</p>
       ) : (
-        <p className="text-xs text-gray-600">Çəkilər nisbidir: bal Σ(bal × çəki) / Σ çəki ilə hesablanır. Link çəkiləri saxlayır.</p>
+        <p className="text-xs text-gray-600">Çəkilər nisbidir: bal çəkili ortalama (80%) və ən zəif iki komponentin ortalamasından (20%) hesablanır. Link çəkiləri saxlayır.</p>
       )}
     </div>
   );
