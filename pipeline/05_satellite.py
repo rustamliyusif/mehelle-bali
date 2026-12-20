@@ -181,7 +181,8 @@ def write_doc(grid, out, nm, lm):
     L.append(f"- NDVI balı: NDVI ≤{sc['ndvi']['zero']} → 0, ≥{sc['ndvi']['full']} → 100, aralıqda xətti.")
     L.append(f"- Yaşıllıq balı (`green_score`): park balı × {gw['park']} + NDVI balı × {gw['ndvi']}. Park balı 4-cü mərhələdən (`04_scores.green_score`) gəlir və burada `park_score` adlanır. "
              "Yekun bal üçün `05_satellite.green_score` istifadə olunmalıdır.")
-    L.append(f"- İstilik balı (`heat_score`): LST ≤{sc['lst']['full_c']}°C → 100, ≥{sc['lst']['zero_c']}°C → 0, aralıqda xətti.")
+    L.append(f"- İstilik balı (`heat_score`): LST ≤{sc['lst']['full_c']}°C → 100, ≥{sc['lst']['zero_c']}°C → 0, aralıqda xətti. "
+             f"Hədlərin mənbəyi: {sc['lst'].get('basis', 'config.yaml')}. Hədlər sabitdir və yenidən hesablamada dəyişmir.")
     L.append("- Hədlər `pipeline/config.yaml`-da `satellite.scores` bölməsindədir.\n")
 
     r = out[out["is_residential"]]

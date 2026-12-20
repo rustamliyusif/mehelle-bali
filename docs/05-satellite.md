@@ -1,6 +1,6 @@
 # 05 — Peyk qatları: NDVI və LST
 
-- Hesablama tarixi (UTC): 2026-12-19T14:46:28+00:00
+- Hesablama tarixi (UTC): 2026-12-19T14:48:24+00:00
 - Mənbə: Microsoft Planetary Computer STAC API (`https://planetarycomputer.microsoft.com/api/stac/v1`), `pystac-client` + `planetary-computer` (anonim SAS token), yükləmə `odc-stac`
 - Dövr: son 2 yay, 2025-06-01 – 2025-08-31, 2026-06-01 – 2026-08-31; səhnə buludluluğu ≤10%
 - Ara rasterlər: `data/interim/ndvi_median.tif`, `data/interim/lst_median.tif` (EPSG:32639)
@@ -18,7 +18,7 @@
 
 - NDVI balı: NDVI ≤0.05 → 0, ≥0.4 → 100, aralıqda xətti.
 - Yaşıllıq balı (`green_score`): park balı × 0.6 + NDVI balı × 0.4. Park balı 4-cü mərhələdən (`04_scores.green_score`) gəlir və burada `park_score` adlanır. Yekun bal üçün `05_satellite.green_score` istifadə olunmalıdır.
-- İstilik balı (`heat_score`): LST ≤30°C → 100, ≥45°C → 0, aralıqda xətti.
+- İstilik balı (`heat_score`): LST ≤39.6°C → 100, ≥46.13°C → 0, aralıqda xətti. Hədlərin mənbəyi: yaşayış hexagonlarında LST p5 (100) və p95 (0), 2025–2026 yayları, n=6763, 2026-12-19 tarixində sabitlənib. Hədlər sabitdir və yenidən hesablamada dəyişmir.
 - Hədlər `pipeline/config.yaml`-da `satellite.scores` bölməsindədir.
 
 ## 2. Paylanma
@@ -31,7 +31,7 @@
 | LST, °C | yaşayış | 42.7 | 40.6 | 41.6 | 42.7 | 43.8 | 45.2 |
 | NDVI balı | yaşayış | 46.4 | 21.7 | 34.0 | 45.4 | 58.0 | 71.7 |
 | Yaşıllıq balı (park + NDVI) | yaşayış | 38.5 | 12.1 | 17.6 | 30.4 | 60.5 | 77.1 |
-| İstilik balı | yaşayış | 16.4 | 0.0 | 7.7 | 15.4 | 22.7 | 29.4 |
+| İstilik balı | yaşayış | 51.6 | 13.8 | 35.1 | 52.7 | 69.5 | 84.8 |
 
 NDVI-si olmayan hexagon: 0, LST-si olmayan: 6141. Bir hexagona orta hesabla 1117 NDVI pikseli və 76 LST pikseli düşür.
 
@@ -43,13 +43,13 @@ Rayonlar 02-h3-grid-də olduğu kimidir: OSM-də poliqonu tam olan 5 rayon, üst
 
 | Ərazi | Hexagon | Yaşayış hexagonu | NDVI orta (hamısı) | NDVI orta (yaşayış) | LST orta °C (hamısı) | LST orta °C (yaşayış) | LST p90 °C (yaşayış) | Yaşıllıq balı median | İstilik balı median |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 910 | 614 | 0.188 | 0.194 | 41.9 | 43.0 | 44.9 | 21 | 13 |
-| Nizami rayonu | 178 | 144 | 0.191 | 0.202 | 42.6 | 42.4 | 44.5 | 68 | 19 |
-| Nərimanov rayonu | 192 | 140 | 0.184 | 0.188 | 41.8 | 42.2 | 44.6 | 65 | 20 |
-| Nəsimi rayonu | 96 | 92 | 0.203 | 0.208 | 41.3 | 41.6 | 44.0 | 74 | 23 |
-| Yasamal rayonu | 141 | 128 | 0.202 | 0.198 | 41.8 | 41.9 | 44.0 | 68 | 20 |
-| *Abşeron rayonu (bütün)* | 4,018 | 1,203 | 0.153 | 0.200 | 40.5 | 42.3 | 45.2 | 20 | 17 |
-| *Bakı (bütün)* | 14,103 | 6,435 | 0.172 | 0.215 | 42.5 | 42.7 | 45.2 | 34 | 15 |
+| Binəqədi rayonu | 910 | 614 | 0.188 | 0.194 | 41.9 | 43.0 | 44.9 | 21 | 46 |
+| Nizami rayonu | 178 | 144 | 0.191 | 0.202 | 42.6 | 42.4 | 44.5 | 68 | 61 |
+| Nərimanov rayonu | 192 | 140 | 0.184 | 0.188 | 41.8 | 42.2 | 44.6 | 65 | 63 |
+| Nəsimi rayonu | 96 | 92 | 0.203 | 0.208 | 41.3 | 41.6 | 44.0 | 74 | 71 |
+| Yasamal rayonu | 141 | 128 | 0.202 | 0.198 | 41.8 | 41.9 | 44.0 | 68 | 63 |
+| *Abşeron rayonu (bütün)* | 4,018 | 1,203 | 0.153 | 0.200 | 40.5 | 42.3 | 45.2 | 20 | 55 |
+| *Bakı (bütün)* | 14,103 | 6,435 | 0.172 | 0.215 | 42.5 | 42.7 | 45.2 | 34 | 52 |
 
 ## 4. Məhdudiyyətlər
 

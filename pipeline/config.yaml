@@ -59,8 +59,29 @@ satellite:
       zero: 0.05
       full: 0.4
     lst:
-      full_c: 30
-      zero_c: 45
+      full_c: 39.6
+      zero_c: 46.13
+      basis: "yaşayış hexagonlarında LST p5 (100) və p95 (0), 2025–2026 yayları, n=6763, 2026-12-19 tarixində sabitlənib"
     green_weights:
       park: 0.6
       ndvi: 0.4
+
+final:
+  weights:
+    transport: 25
+    education: 20
+    daily: 20
+    green: 15
+    noise: 10
+    heat: 10
+  reliability:
+    ring_k: 1
+    poi_categories: [metro, bus_stop, school, kindergarten, market, pharmacy, clinic, park]
+    high:
+      min_buildings: 30
+      min_poi: 10
+    medium:
+      min_buildings: 7
+      min_poi: 3
+    estimate_levels: [low]
+  place_types: [city, town, village, suburb, quarter, neighbourhood, hamlet]

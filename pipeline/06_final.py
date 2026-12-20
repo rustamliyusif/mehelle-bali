@@ -1,0 +1,227 @@
+import importlib.util
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import geopandas as gpd
+import h3
+import numpy as np
+import pandas as pd
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW = ROOT / "data" / "raw"
+OUT = ROOT / "data" / "processed"
+DOCS = ROOT / "docs"
+UTM = 32639
+
+CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
+FC = CFG["final"]
+
+spec = importlib.util.spec_from_file_location("fetch", ROOT / "pipeline" / "01_fetch_osm.py")
+fetch = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fetch)
+spec = importlib.util.spec_from_file_location("sat", ROOT / "pipeline" / "05_satellite.py")
+sat = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sat)
+
+COMP_COLS = {"transport": "transport_score", "education": "education_score", "daily": "daily_score",
+             "green": "green_score", "noise": "noise_score", "heat": "heat_score"}
+COMP_LABELS = {"transport": "Nəqliyyat", "education": "Təhsil", "daily": "Gündəlik ehtiyac",
+               "green": "Yaşıllıq", "noise": "Səs-küy", "heat": "İstilik"}
+RELIABILITY_AZ = {"high": "yüksək", "medium": "orta", "low": "aşağı"}
+
+
+def place_names(grid: gpd.GeoDataFrame, meta: dict) -> pd.Series:
+    if meta["source"]["kind"] != "pbf":
+        empty = pd.Series(None, index=grid.index, dtype=object)
+        return empty, empty
+    import osmium
+
+    rows = []
+    types = set(FC["place_types"])
+
+    class P(osmium.SimpleHandler):
+        def node(self, n):
+            t = n.tags.get("place")
+            nm = n.tags.get("name:az") or n.tags.get("name")
+            if t in types and nm:
+                rows.append({"place": nm, "place_type": t, "lon": n.location.lon, "lat": n.location.lat})
+
+    P().apply_file(str(fetch.PBF_DIR / meta["source"]["url"].rsplit("/", 1)[1]))
+    pl = gpd.GeoDataFrame(rows, geometry=gpd.points_from_xy([r["lon"] for r in rows], [r["lat"] for r in rows]), crs=4326).to_crs(UTM)
+    centers = gpd.GeoDataFrame(geometry=gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
+    j = gpd.sjoin_nearest(centers, pl[["place", "geometry"]], distance_col="place_dist_m")
+    j = j[~j.index.duplicated()]
+    return j["place"].reindex(centers.index), j["place_dist_m"].reindex(centers.index)
+
+
+def reliability(grid: pd.DataFrame, n_buildings: pd.Series) -> pd.DataFrame:
+    rc = FC["reliability"]
+    cells = []
+    for c in rc["poi_categories"]:
+        g = gpd.read_parquet(RAW / f"{c}.parquet")
+        pts = g.to_crs(UTM).geometry.representative_point().to_crs(4326)
+        cells += [h3.latlng_to_cell(p.y, p.x, 9) for p in pts]
+    poi = pd.Series(cells).value_counts()
+    b = pd.Series(n_buildings.to_numpy(), index=grid["h3_id"])
+    ring = [h3.grid_disk(c, rc["ring_k"]) for c in grid["h3_id"]]
+    b_ring = np.array([sum(b.get(x, 0) for x in r) for r in ring])
+    p_ring = np.array([sum(poi.get(x, 0) for x in r) for r in ring])
+    hi, md = rc["high"], rc["medium"]
+    level = np.where((b_ring >= hi["min_buildings"]) & (p_ring >= hi["min_poi"]), "high",
+                     np.where((b_ring >= md["min_buildings"]) | (p_ring >= md["min_poi"]), "medium", "low"))
+    return pd.DataFrame({"h3_id": grid["h3_id"], "buildings_ring": b_ring, "poi_ring": p_ring, "reliability": level})
+
+
+def fmt_min(v: float) -> str:
+    return "60+ dəq" if pd.isna(v) or v > 60 else f"{max(1, round(v))} dəq"
+
+
+def explain(r) -> list[str]:
+    ed_w = CFG["scores"]["education"]["count"]["window_min"]
+    out = []
+    out.append(f"Metroya {fmt_min(r['metro_min'])} piyada" if pd.notna(r["metro_min"]) else "Metroya piyada 60 dəqiqədən çox")
+    out.append(f"Avtobus dayanacağına {fmt_min(r['bus_stop_min'])}")
+    out.append(f"{ed_w} dəqiqədə {int(r[f'school_n{ed_w}'])} məktəb, {int(r[f'kindergarten_n{ed_w}'])} bağça; "
+               f"ən yaxın məktəb {fmt_min(r['school_min'])}")
+    out.append(f"{ed_w} dəqiqədə {int(r[f'market_n{ed_w}'])} market, {int(r[f'pharmacy_n{ed_w}'])} aptek; "
+               f"poliklinikaya {fmt_min(r['clinic_min'])}")
+    out.append(f"Ən yaxın böyük park (≥{CFG['park']['min_area_ha']} ha) {fmt_min(r['park_large_min'])}")
+    if pd.notna(r["ndvi_mean"]):
+        out.append(f"Yaşıllıq indeksi (NDVI) {r['ndvi_mean']:.2f}")
+    if pd.notna(r["noise_dist_m"]):
+        out.append(f"Magistral yola və ya dəmiryoluna {int(round(r['noise_dist_m'], -1))} m")
+    out.append(f"Yay səth temperaturu {r['lst_c_mean']:.1f}°C" if pd.notna(r["lst_c_mean"]) else "Səth temperaturu: data yoxdur")
+    return out
+
+
+def main():
+    meta = json.loads((RAW / "meta.json").read_text())
+    grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    acc = pd.read_parquet(OUT / "03_access.parquet")
+    s4 = pd.read_parquet(OUT / "04_scores.parquet")
+    s5 = pd.read_parquet(OUT / "05_satellite.parquet")
+
+    df = grid[["h3_id", "lat", "lon", "region", "raion"]].merge(acc, on="h3_id")
+    df = df.merge(s4.drop(columns=["green_score"]), on="h3_id")
+    df = df.merge(s5[["h3_id", "ndvi_mean", "lst_c_mean", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
+    df["place"], df["place_dist_m"] = place_names(grid, meta)
+    df = df.merge(reliability(grid, s4["n_buildings"]), on="h3_id")
+
+    w = pd.Series(FC["weights"], dtype=float)
+    S = df[[COMP_COLS[k] for k in w.index]].to_numpy()
+    avail = ~np.isnan(S)
+    W = np.where(avail, w.to_numpy(), 0.0)
+    wsum = W.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        final = np.nansum(S * W, axis=1) / wsum
+    res = df["is_residential"].to_numpy()
+    final = np.where(res & (wsum > 0), final, np.nan)
+    df["final_score"] = np.round(final, 1)
+    for i, k in enumerate(w.index):
+        df[f"w_{k}"] = np.where(res, np.round(np.where(wsum > 0, W[:, i] / np.where(wsum > 0, wsum, 1) * 100, 0), 1), np.nan)
+    df["missing_components"] = [[COMP_LABELS[k] for k, a in zip(w.index, row) if not a] if r else []
+                                for row, r in zip(avail, res)]
+    df["is_estimate"] = res & df["reliability"].isin(FC["reliability"]["estimate_levels"]).to_numpy()
+    df["explanations"] = [explain(r) if r["is_residential"] else [] for _, r in df.iterrows()]
+    df["explanation_text"] = [" · ".join(e) for e in df["explanations"]]
+
+    osm_date = meta["source"].get("data_timestamp") or meta["fetched_at"]
+    period = ", ".join(f"{a}–{b}" for a, b in sat.summers())
+    df["sources"] = (f"OSM ({meta['source']['name']}, {osm_date}); Sentinel-2 L2A NDVI və Landsat C2 L2 LST "
+                     f"({period}, Microsoft Planetary Computer); sərhəd {meta['boundary']['name']}")
+    df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "is_residential", "final_score", "is_estimate", "reliability",
+             "buildings_ring", "poi_ring"] + [COMP_COLS[k] for k in w.index] + [f"w_{k}" for k in w.index]
+            + ["missing_components", "explanations", "explanation_text", "sources", "computed_at"])
+    df[cols].to_parquet(OUT / "06_final.parquet", index=False)
+    write_doc(df, w)
+
+
+def write_doc(df: pd.DataFrame, w: pd.Series):
+    r = df[df["is_residential"]].copy()
+    r["where"] = r["raion"].fillna("—")
+    L = ["# 06 — Yekun bal və izahlar\n"]
+    L.append(f"- Hesablama tarixi (UTC): {df['computed_at'].iloc[0]}")
+    L.append(f"- Mənbələr: {df['sources'].iloc[0]}")
+    L.append("- Çıxış: `data/processed/06_final.parquet`; çəkilər və hədlər `pipeline/config.yaml`-da\n")
+
+    L.append("## 1. Düstur\n")
+    L.append("Bal yalnız yaşayış hexagonlarına verilir (04-scores). Default çəkilər:\n")
+    L.append("| Komponent | Sütun | Çəki |")
+    L.append("|---|---|---:|")
+    for k, v in w.items():
+        src = "`05_satellite`" if k in ("green", "heat") else "`04_scores`"
+        L.append(f"| {COMP_LABELS[k]} | {src}.`{COMP_COLS[k]}` | {v:.0f} |")
+    L.append("\n```\nyekun = Σ (bal_i × çəki_i) / Σ çəki_i,   cəm yalnız bal_i null olmayan komponentlər üzrə\n```\n")
+    L.append("Bir komponent `null`-dursa (məsələn, LST yoxdur), onun çəkisi qalan komponentlərə öz çəkilərinə mütənasib paylanır. "
+             "Komponent `missing_components` sütununda \"data yoxdur\" kimi göstərilir. `w_*` sütunları hər hexagonda faktiki istifadə olunan çəkiləri faizlə saxlayır. "
+             "Çəkiləri istifadəçi dəyişəndə eyni düstur API və ya frontend-də tətbiq olunur.\n")
+    miss = r["missing_components"].map(len) > 0
+    L.append(f"Ən azı bir komponenti olmayan yaşayış hexagonu: {int(miss.sum()):,} ("
+             + ", ".join(f"{k}: {v:,}" for k, v in pd.Series([x for m in r['missing_components'] for x in m]).value_counts().items())
+             + "). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.\n")
+
+    rc = FC["reliability"]
+    L.append("## 2. Etibarlılıq\n")
+    L.append(f"Hexagon və onun {rc['ring_k']}-halqalı qonşuları (cəmi 7 hexagon, təxminən 0.8 km²) üzrə OSM bina sayı və POI sayı "
+             f"(POI: {', '.join(rc['poi_categories'])}):\n")
+    L.append(f"- **high**: ≥{rc['high']['min_buildings']} bina **və** ≥{rc['high']['min_poi']} POI")
+    L.append(f"- **medium**: ≥{rc['medium']['min_buildings']} bina **və ya** ≥{rc['medium']['min_poi']} POI")
+    L.append("- **low**: qalanları")
+    L.append(f"\nHəddlər yaşayış hexagonlarındakı paylanmaya görə seçilib: median 7 bina və 3 POI, p75 isə 30 bina və 10 POI-dir. "
+             f"`{', '.join(rc['estimate_levels'])}` səviyyəli hexagonlarda `is_estimate=true` yazılır və bal \"təxmini\" kimi göstərilməlidir. "
+             "Aşağı etibarlılıq yerin pis olduğunu yox, OSM-də az xəritələndiyini göstərir.\n")
+    t = r.groupby("reliability").agg(n=("h3_id", "size"), med=("final_score", "median"))
+    L.append("| Etibarlılıq | Yaşayış hexagonu | % | Yekun bal median |")
+    L.append("|---|---:|---:|---:|")
+    for lvl in ["high", "medium", "low"]:
+        if lvl in t.index:
+            L.append(f"| {lvl} ({RELIABILITY_AZ[lvl]}) | {int(t.loc[lvl, 'n']):,} | {t.loc[lvl, 'n'] / len(r) * 100:.1f} | {t.loc[lvl, 'med']:.0f} |")
+
+    L.append("\n## 3. Paylanma və rayonlar\n")
+    q = r["final_score"].quantile([0.1, 0.25, 0.5, 0.75, 0.9])
+    L.append(f"Yaşayış hexagonları ({len(r):,}): orta {r['final_score'].mean():.1f}, p10 {q[0.1]:.0f}, p25 {q[0.25]:.0f}, "
+             f"median {q[0.5]:.0f}, p75 {q[0.75]:.0f}, p90 {q[0.9]:.0f}.\n")
+    L.append("| Rayon | Yaşayış hexagonu | Yekun bal median | p25 | p75 | Təxmini % | " + " | ".join(COMP_LABELS[k] for k in w.index) + " |")
+    L.append("|---|---:|---:|---:|---:|---:|" + "---:|" * len(w))
+    groups = list(r[r["raion"].notna()].groupby("raion")) + [(f"*{k} (bütün)*", v) for k, v in r.groupby("region")]
+    for name, g in sorted(groups[:-2], key=lambda x: -x[1]["final_score"].median()) + groups[-2:]:
+        L.append(f"| {name} | {len(g):,} | {g['final_score'].median():.0f} | {g['final_score'].quantile(0.25):.0f} | "
+                 f"{g['final_score'].quantile(0.75):.0f} | {g['is_estimate'].mean() * 100:.0f} | "
+                 + " | ".join(f"{g[COMP_COLS[k]].median():.0f}" for k in w.index) + " |")
+    L.append("\nRayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-grid). Qalanları üçün aşağıdakı cədvəllərdə "
+             "hexagona ən yaxın OSM yaşayış məntəqəsi (`place` nöqtəsi) və ona məsafə göstərilir. "
+             "Kəsikdə cəmi 106 belə nöqtə var, mərkəzdə seyrəkdirlər, ona görə ad hexagonun yerləşdiyi məhəllə demək deyil, yalnız istiqamət üçündür.\n")
+
+    def top_table(sub: pd.DataFrame, title: str):
+        L.append(f"### {title}\n")
+        L.append("| # | h3_id | Rayon | Ərazi | Ən yaxın OSM məntəqəsi | Yekun | Etibarlılıq | " + " | ".join(COMP_LABELS[k] for k in w.index) + " | İzah |")
+        L.append("|---:|---|---|---|---|---:|---|" + "---:|" * len(w) + "---|")
+        for i, (_, x) in enumerate(sub.iterrows(), 1):
+            comps = " | ".join("—" if pd.isna(x[COMP_COLS[k]]) else f"{x[COMP_COLS[k]]:.0f}" for k in w.index)
+            est = " (təxmini)" if x["is_estimate"] else ""
+            L.append(f"| {i} | `{x['h3_id']}` | {x['where']} | {x['region']} | {x['place'] or '—'} ({x['place_dist_m'] / 1000:.1f} km) | {x['final_score']:.1f}{est} | "
+                     f"{x['reliability']} | {comps} | {'; '.join(x['explanations'])} |")
+        L.append("")
+
+    top_table(r.sort_values("final_score", ascending=False).head(10), "Ən yüksək 10 yaşayış hexagonu")
+    low = r.sort_values("final_score", ascending=True).head(10)
+    top_table(low, "Ən aşağı 10 yaşayış hexagonu")
+    n_lu = int((low["residential_landuse"] & (low["n_buildings"] < CFG["residential"]["min_buildings"])).sum())
+    L.append(f"Ən aşağı 10 hexagonun {n_lu}-i yaşayış maskasına yalnız `landuse=residential` poliqonunun kənarına toxunduğu üçün düşüb, "
+             f"qalanlarında {CFG['residential']['min_buildings']} və daha çox bina var (bunlar şose kənarındakı sənaye və ya bağ tikililəri ola bilər). "
+             "Maskanın bu zəif yeri 9-cu mərhələdə (validasiya) yoxlanmalıdır: məsələn, `landuse` poliqonu ilə kəsişmə sahəsinə minimum hədd qoymaqla.\n")
+
+    L.append("## 4. Qeydlər\n")
+    L.append("- İzahlar hər hexagon üçün `explanations` (siyahı) və `explanation_text` sütunlarındadır. Dəqiqələr yuvarlaqlaşdırılıb, 60 dəqiqədən uzaq olanlar \"60+ dəq\" yazılır.")
+    L.append("- Hər sətirdə `sources` (data mənbəyi və tarixi) və `computed_at` var. Bunlar CLAUDE.md-dəki \"hər balın yanında mənbə və tarix\" tələbi üçündür.")
+    L.append("- Data BBBike kəsiyi ilə məhdudlaşır (02-h3-grid). Kəsik kənarındakı hexagonlarda ballar aşağı çıxa bilər.")
+    (DOCS / "06-final.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L))
+
+
+if __name__ == "__main__":
+    main()
