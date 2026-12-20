@@ -8,6 +8,53 @@ import type { HexFeatureCollection, LatLon } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
 import { cssNumber, cssVar, MAP_STYLES, parseHex } from "@/styles/tokens";
 import type { ResolvedTheme } from "@/lib/theme";
+import { COMPONENT_LABELS } from "@/lib/weights";
+
+const MAP_LOCALE = {
+  "NavigationControl.ZoomIn": "Yaxınlaşdır",
+  "NavigationControl.ZoomOut": "Uzaqlaşdır",
+  "NavigationControl.ResetBearing": "Şimala çevir",
+  "AttributionControl.ToggleAttribution": "Atribusiyanı göstər",
+  "AttributionControl.MapFeedback": "Xəritə haqqında rəy",
+  "ScaleControl.Meters": "m",
+  "ScaleControl.Kilometers": "km",
+  "Map.Title": "Xəritə",
+  "Marker.Title": "Seçilmiş nöqtə",
+};
+
+const LOCATE_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>';
+
+class LocateControl implements maplibregl.IControl {
+  private el?: HTMLDivElement;
+  constructor(private onClick: () => void) {}
+  onAdd() {
+    const el = document.createElement("div");
+    el.className = "maplibregl-ctrl maplibregl-ctrl-group";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "locate-btn";
+    b.setAttribute("aria-label", "Mənim yerim");
+    b.title = "Mənim yerim";
+    b.dataset.testid = "locate";
+    b.innerHTML = LOCATE_ICON;
+    b.addEventListener("click", this.onClick);
+    el.appendChild(b);
+    this.el = el;
+    return el;
+  }
+  onRemove() {
+    this.el?.remove();
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function canHover(): boolean {
+  return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+}
 
 export const BAKU_CENTER: [number, number] = [49.8671, 40.4093];
 if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
@@ -19,7 +66,7 @@ export interface MapMarker {
   point: LatLon;
 }
 
-const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline"] as const;
+const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline", "hex-hover"] as const;
 
 interface Props {
   theme: ResolvedTheme;
@@ -30,6 +77,8 @@ interface Props {
   flyTo: { point: LatLon; seq: number } | null;
   onBoundsChange: (bbox: [number, number, number, number]) => void;
   onMapClick: (p: LatLon) => void;
+  onLocate: () => void;
+  locating: boolean;
 }
 
 function hatchImage(): { width: number; height: number; data: Uint8Array } {
@@ -78,7 +127,7 @@ function localizeLabels(map: MLMap) {
 function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean) {
   localizeLabels(map);
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage());
-  map.addSource("hexes", { type: "geojson", data: withColors(hexes) });
+  map.addSource("hexes", { type: "geojson", data: withColors(hexes), promoteId: "h3_id" });
   map.addSource("selected", { type: "geojson", data: selectedData(selected) });
   const before = (map.getStyle().layers ?? []).find((l) => l.type === "symbol")?.id;
   const fillOpacity = cssNumber("--map-hex-opacity", 0.62);
@@ -119,6 +168,19 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
     },
     before,
   );
+  map.addLayer(
+    {
+      id: "hex-hover",
+      type: "line",
+      source: "hexes",
+      paint: {
+        "line-color": cssVar("--c-hex-line"),
+        "line-width": 2,
+        "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0],
+      },
+    },
+    before,
+  );
   for (const id of HEX_LAYERS) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
   map.addLayer(
     {
@@ -140,20 +202,28 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
   );
 }
 
-export default function MapView({ theme, hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick }: Props) {
+export default function MapView({ theme, hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick, onLocate, locating }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const readyRef = useRef(false);
   const markerObjs = useRef<Map<string, maplibregl.Marker>>(new Map());
-  const cbRef = useRef({ onBoundsChange, onMapClick });
+  const cbRef = useRef({ onBoundsChange, onMapClick, onLocate });
+  const tipRef = useRef<HTMLDivElement>(null);
   const hexRef = useRef(hexes);
   const selRef = useRef(selected);
   const showRef = useRef(showHexes);
   const themeRef = useRef(theme);
 
   useEffect(() => {
-    cbRef.current = { onBoundsChange, onMapClick };
-  }, [onBoundsChange, onMapClick]);
+    cbRef.current = { onBoundsChange, onMapClick, onLocate };
+  }, [onBoundsChange, onMapClick, onLocate]);
+
+  useEffect(() => {
+    const b = containerRef.current?.querySelector<HTMLButtonElement>(".locate-btn");
+    if (!b) return;
+    b.setAttribute("aria-busy", String(locating));
+    b.classList.toggle("is-busy", locating);
+  }, [locating]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -165,6 +235,8 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
       minZoom: 9,
       maxZoom: 17,
       attributionControl: false,
+      locale: MAP_LOCALE,
+      fadeDuration: prefersReducedMotion() ? 0 : 300,
     });
     mapRef.current = map;
     map.addControl(
@@ -172,12 +244,13 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
         compact: false,
         customAttribution: [
           '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
-          '<a href="https://openfreemap.org" target="_blank" rel="noopener">© OpenFreeMap</a>',
         ],
       }),
       "bottom-right",
     );
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 100 }), "bottom-right");
+    map.addControl(new LocateControl(() => cbRef.current.onLocate()), "bottom-right");
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-right");
 
     const emitBounds = () => {
       const b = map.getBounds();
@@ -198,8 +271,47 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
     map.on("movestart", () => containerRef.current?.setAttribute("data-idle", "0"));
     map.on("idle", () => containerRef.current?.setAttribute("data-idle", "1"));
     map.on("click", (e: MapMouseEvent) => cbRef.current.onMapClick({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
-    map.on("mouseenter", "hex-fill", () => (map.getCanvas().style.cursor = "pointer"));
-    map.on("mouseleave", "hex-fill", () => (map.getCanvas().style.cursor = ""));
+    let hovered: string | number | undefined;
+    const clearHover = () => {
+      if (hovered !== undefined && map.getSource("hexes")) map.setFeatureState({ source: "hexes", id: hovered }, { hover: false });
+      hovered = undefined;
+      const tip = tipRef.current;
+      if (tip) tip.hidden = true;
+    };
+    map.on("mousemove", "hex-fill", (e) => {
+      map.getCanvas().style.cursor = "pointer";
+      if (!canHover()) return;
+      const f = e.features?.[0];
+      if (!f) return;
+      if (hovered !== f.id) {
+        clearHover();
+        hovered = f.id;
+        if (hovered !== undefined) map.setFeatureState({ source: "hexes", id: hovered }, { hover: true });
+      }
+      const tip = tipRef.current;
+      if (!tip) return;
+      const p = f.properties as { final_score?: number; best?: string; worst?: string; reliability?: string };
+      const score = typeof p.final_score === "number" ? Math.round(p.final_score) : null;
+      const label = (k?: string) => (k && k in COMPONENT_LABELS ? COMPONENT_LABELS[k as keyof typeof COMPONENT_LABELS] : null);
+      const best = label(p.best);
+      const worst = label(p.worst);
+      tip.querySelector("[data-tip=score]")!.textContent = score === null ? "—" : String(score);
+      tip.querySelector("[data-tip=best]")!.textContent = best ?? "—";
+      tip.querySelector("[data-tip=worst]")!.textContent = worst ?? "—";
+      (tip.querySelector("[data-tip=est]") as HTMLElement).hidden = p.reliability !== "low";
+      tip.hidden = false;
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const cw = map.getContainer().clientWidth;
+      const x = Math.min(e.point.x + 14, cw - w - 8);
+      const y = e.point.y - h - 14 < 8 ? e.point.y + 18 : e.point.y - h - 14;
+      tip.style.transform = `translate(${x}px, ${y}px)`;
+    });
+    map.on("mouseleave", "hex-fill", () => {
+      map.getCanvas().style.cursor = "";
+      clearHover();
+    });
+    map.on("movestart", clearHover);
 
     const markersMap = markerObjs.current;
     return () => {
@@ -283,17 +395,48 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
     if (!map || !flyTo) return;
     const mobile = window.matchMedia("(max-width: 767px)").matches;
     const h = map.getContainer().clientHeight;
-    map.flyTo({
-      center: [flyTo.point.lon, flyTo.point.lat],
+    const opts = {
+      center: [flyTo.point.lon, flyTo.point.lat] as [number, number],
       zoom: Math.max(map.getZoom(), mobile ? 14 : 15),
-      speed: 1.4,
-      padding: mobile ? { top: 110, bottom: Math.round(h * 0.55), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 },
-    });
+      padding: mobile ? { top: 110, bottom: Math.round(h * 0.55), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 420 },
+    };
+    if (prefersReducedMotion()) map.jumpTo(opts);
+    else map.flyTo({ ...opts, speed: 1.4, curve: 1.42, essential: false });
   }, [flyTo]);
 
   return (
     <div className="absolute inset-0">
-      <div ref={containerRef} className="h-full w-full" data-testid="map" data-hexes={showHexes ? "1" : "0"} />
+      <div
+        ref={containerRef}
+        className="h-full w-full"
+        data-testid="map"
+        data-hexes={showHexes ? "1" : "0"}
+        role="region"
+        aria-label="Bakı xəritəsi: balı görmək üçün klikləyin. Seçilmiş yerin məlumatı bal kartında oxunur."
+      />
+      <div
+        ref={tipRef}
+        hidden
+        className="pointer-events-none absolute top-0 left-0 z-(--z-popover) min-w-44 rounded-lg border border-border bg-surface px-3 py-2 text-xs text-fg shadow-lg"
+        data-testid="hex-tooltip"
+        aria-hidden="true"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-fg-muted">Bal</span>
+          <span className="tnum text-base font-bold" data-tip="score" />
+        </div>
+        <div className="mt-1 flex justify-between gap-3">
+          <span className="text-fg-muted">Ən güclü</span>
+          <span className="font-medium" data-tip="best" />
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-fg-muted">Ən zəif</span>
+          <span className="font-medium" data-tip="worst" />
+        </div>
+        <div className="mt-1 text-fg-subtle" data-tip="est">
+          təxmini (az data)
+        </div>
+      </div>
     </div>
   );
 }

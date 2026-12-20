@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   fetchHealth,
   isAbort,
@@ -186,6 +187,7 @@ function MapApp({ info }: { info: Info }) {
   const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(null);
   const flySeq = useRef(0);
   const searchRef = useRef<SearchBoxHandle>(null);
+  const [locating, setLocating] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
   const [sampleBusy, setSampleBusy] = useState<string | null>(null);
 
@@ -220,17 +222,21 @@ function MapApp({ info }: { info: Info }) {
     setHexVisible(!hexVisible);
   }, [hexVisible]);
 
+  const keyActions = useRef<Record<string, () => void>>({});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
-      if (e.code === "KeyH" || e.key === "h" || e.key === "H") {
+      if (document.querySelector("dialog[open]")) return;
+      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate" };
+      const action = keyActions.current[map[e.code] ?? ""];
+      if (action) {
         e.preventDefault();
-        toggleHexes();
+        action();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleHexes]);
+  }, []);
 
   useEffect(() => {
     if (!hexVisible || !debBbox || !validWeights) return;
@@ -318,6 +324,34 @@ function MapApp({ info }: { info: Info }) {
     [pick],
   );
 
+  const locate = useCallback(() => {
+    if (!("geolocation" in navigator)) {
+      toast({ kind: "error", text: "Brauzeriniz məkanı təyin etməyi dəstəkləmir. Ünvanı axtarışla tapın." });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const p = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        flySeq.current += 1;
+        setFlyTo({ point: p, seq: flySeq.current });
+        pick(p);
+      },
+      (err) => {
+        setLocating(false);
+        const text =
+          err.code === err.PERMISSION_DENIED
+            ? "Məkan icazəsi verilmədi. Ünvan sətrindəki kilid ikonundan bu sayt üçün «Məkan» icazəsini açın və ya ünvanı axtarın."
+            : err.code === err.TIMEOUT
+              ? "Məkanı təyin etmək çox çəkdi. Yenidən cəhd edin və ya ünvanı axtarın."
+              : "Məkanı təyin etmək alınmadı. GPS və ya Wi-Fi-ı yoxlayın, ya da ünvanı axtarın.";
+        toast({ kind: "error", text, duration: 10000 });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }, [pick, toast]);
+
   const closeOnboarding = useCallback(() => {
     writeFlag(STORAGE.onboarded, "1");
     setOnboardingOpen(false);
@@ -348,6 +382,15 @@ function MapApp({ info }: { info: Info }) {
     setPointA(next ? point : null);
     setPanelOpen(next || point !== null);
   };
+
+  useEffect(() => {
+    keyActions.current = {
+      hex: toggleHexes,
+      weights: () => setWeightsOpen((o) => !o),
+      compare: toggleCompare,
+      locate,
+    };
+  });
 
   const markers = useMemo<MapMarker[]>(() => {
     if (compareMode) {
@@ -380,26 +423,38 @@ function MapApp({ info }: { info: Info }) {
         flyTo={flyTo}
         onBoundsChange={setBbox}
         onMapClick={pick}
+        onLocate={locate}
+        locating={locating}
       />
 
-      <header className="absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
+      <header className="safe-top absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
         <div className="flex items-center gap-2 md:w-[26rem]">
-          <div className="hidden shrink-0 rounded-xl bg-surface px-3 py-2 text-sm font-bold text-fg shadow-md sm:block">
+          <Link
+            href="/haqqinda"
+            className="hidden h-11 shrink-0 items-center gap-2 rounded-xl bg-surface px-3 text-sm font-bold text-fg shadow-md hover:bg-surface-2 sm:flex"
+            title="Haqqında və metodologiya"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent" aria-hidden="true">
+              <path d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor" />
+            </svg>
             Məhəllə Balı
-          </div>
+          </Link>
           <SearchBox ref={searchRef} onSelect={onSearchSelect} />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <nav className="flex items-center gap-2" aria-label="Xəritə alətləri">
           <button
             type="button"
-            onClick={() => {
-              setWeightsOpen((o) => !o);
-            }}
+            onClick={() => setWeightsOpen((o) => !o)}
             aria-pressed={weightsOpen}
-            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${weightsOpen ? "bg-accent text-accent-fg" : "bg-surface text-fg hover:bg-surface-2"}`}
+            aria-keyshortcuts="w"
+            title="Çəkilər (W)"
+            className="tool"
             data-testid="toggle-weights"
           >
-            Çəkilər
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />
+            </svg>
+            <span className="max-md:sr-only">Çəkilər</span>
           </button>
           <button
             type="button"
@@ -407,10 +462,10 @@ function MapApp({ info }: { info: Info }) {
             aria-pressed={hexVisible}
             aria-keyshortcuts="h"
             title={hexVisible ? "Hexagon qatını gizlət (H)" : "Hexagon qatını göstər (H)"}
-            className={`flex h-10 items-center gap-2 rounded-xl border-2 border-accent px-3 text-sm font-medium shadow-md ${hexVisible ? "bg-accent text-accent-fg" : "bg-surface text-fg hover:bg-surface-2"}`}
+            className="tool"
             data-testid="toggle-hexes"
           >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
               <path
                 d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5z"
                 fill={hexVisible ? "currentColor" : "none"}
@@ -419,25 +474,30 @@ function MapApp({ info }: { info: Info }) {
                 strokeLinejoin="round"
               />
             </svg>
-            Hexagonlar
+            <span className="max-md:sr-only">Hexagonlar</span>
           </button>
           <button
             type="button"
             onClick={toggleCompare}
             aria-pressed={compareMode}
-            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${compareMode ? "bg-accent text-accent-fg" : "bg-surface text-fg hover:bg-surface-2"}`}
+            aria-keyshortcuts="c"
+            title="Müqayisə (C)"
+            className="tool"
             data-testid="toggle-compare"
           >
-            {compareMode ? "Müqayisədən çıx" : "Müqayisə et"}
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 4h6v16H4zM14 4h6v16h-6z" />
+            </svg>
+            <span className="max-md:sr-only">Müqayisə</span>
           </button>
-          <ThemeSwitcher />
-        </div>
+          <ThemeSwitcher className="ml-auto md:ml-0" />
+        </nav>
       </header>
 
       {hexVisible && hexLoading && <MapLayerSkeleton />}
 
       {!point && !pointA && !panelOpen && !weightsOpen && (
-        <div className="absolute inset-x-3 bottom-8 z-(--z-overlay) md:inset-x-auto md:top-20 md:bottom-auto md:left-4 md:w-[26rem]">
+        <div className="absolute inset-x-3 top-32 z-(--z-overlay) md:inset-x-auto md:top-20 md:left-4 md:w-[26rem]">
           <SampleSearches onPick={runSample} busy={sampleBusy} />
         </div>
       )}
@@ -487,7 +547,7 @@ function MapApp({ info }: { info: Info }) {
       )}
 
       {hexVisible && (
-        <div className={`absolute bottom-8 left-3 z-(--z-overlay) md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
+        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:bottom-8 md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
           <Legend />
         </div>
       )}

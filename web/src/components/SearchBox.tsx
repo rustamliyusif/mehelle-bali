@@ -175,7 +175,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="Ünvan, küçə, metro və ya məhəllə axtar…"
+        placeholder="Ünvan, metro, məhəllə axtar…"
         aria-label="Ünvan axtarışı"
         aria-keyshortcuts="/"
         role="combobox"

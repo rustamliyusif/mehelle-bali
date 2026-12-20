@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import Dialog from "./Dialog";
 
 const STEPS = [
@@ -41,9 +42,9 @@ export default function Onboarding({ open, onClose }: { open: boolean; onClose: 
             <p className="text-base font-semibold text-fg">{s.title}</p>
             <p className="text-sm text-fg-muted">{s.body}</p>
             {last && (
-              <a href="/haqqinda" className="inline-block pt-1 text-sm font-medium text-fg underline underline-offset-2">
+              <Link href="/haqqinda" className="inline-block pt-1 text-sm font-medium text-fg underline underline-offset-2">
                 Bal necə hesablanır?
-              </a>
+              </Link>
             )}
           </div>
         </div>

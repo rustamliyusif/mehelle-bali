@@ -51,6 +51,8 @@ class HexProperties(BaseModel):
     h3_id: str
     final_score: float | None
     reliability: str
+    best: str | None = None
+    worst: str | None = None
 
 
 class Feature(BaseModel):

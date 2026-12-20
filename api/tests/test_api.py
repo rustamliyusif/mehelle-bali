@@ -148,7 +148,24 @@ def test_hexes_geojson(client):
     assert j["type"] == "FeatureCollection" and j["count"] == len(j["features"]) > 0
     f = j["features"][0]
     assert f["geometry"]["type"] == "Polygon" and len(f["geometry"]["coordinates"][0]) == 7
-    assert set(f["properties"]) == {"h3_id", "final_score", "reliability"}
+    assert set(f["properties"]) == {"h3_id", "final_score", "reliability", "best", "worst"}
+
+
+def test_hexes_best_worst_match_components(client):
+    j = client.get("/hexes", params={"bbox": "49.86,40.40,49.88,40.41"}).json()
+    f = next(x for x in j["features"] if x["properties"]["best"])
+    p = f["properties"]
+    s = client.get(f"/hex/{p['h3_id']}").json()
+    comps = {c["key"]: c["score"] for c in s["components"] if c["available"]}
+    assert comps[p["best"]] == max(comps.values())
+    assert comps[p["worst"]] == min(comps.values())
+
+
+def test_hexes_best_worst_skip_zero_weight(client):
+    j = client.get("/hexes", params={"bbox": "49.86,40.40,49.88,40.41", **ZERO, "w_heat": 1, "w_green": 1}).json()
+    for f in j["features"]:
+        assert f["properties"]["best"] in {"heat", "green", None}
+        assert f["properties"]["worst"] in {"heat", "green", None}
 
 
 def test_hexes_weights_change_scores(client):

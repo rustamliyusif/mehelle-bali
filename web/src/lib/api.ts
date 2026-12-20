@@ -68,7 +68,7 @@ export interface HexFeatureCollection {
   features: {
     type: "Feature";
     geometry: GeoJSON.Polygon;
-    properties: { h3_id: string; final_score: number | null; reliability: Reliability };
+    properties: { h3_id: string; final_score: number | null; reliability: Reliability; best?: ComponentKey | null; worst?: ComponentKey | null };
   }[];
   count: number;
 }

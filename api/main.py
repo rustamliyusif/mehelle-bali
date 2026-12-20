@@ -180,10 +180,12 @@ def hexes(bbox: str = Query(..., examples=["49.80,40.36,49.90,40.42"], descripti
     final, _ = store.final_scores(rows, w)
     ids = store.df["h3_id"].to_numpy()[rows]
     rel = store.df["reliability"].to_numpy()[rows]
+    best, worst = store.extremes(rows, w)
     feats = []
-    for h, f, r in zip(ids, final, rel):
+    for h, f, r, bk, wk in zip(ids, final, rel, best, worst):
         feats.append(Feature(geometry=cell_polygon(h),
-                             properties=HexProperties(h3_id=h, final_score=round(float(f), 1), reliability=r)))
+                             properties=HexProperties(h3_id=h, final_score=round(float(f), 1), reliability=r,
+                                                      best=bk, worst=wk)))
     total = sum(w.values())
     return FeatureCollection(features=feats, count=len(feats), weights={k: round(v / total * 100, 1) for k, v in w.items()})
 

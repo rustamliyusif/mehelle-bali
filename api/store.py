@@ -96,6 +96,18 @@ class Store:
         final = np.where(self.residential[rows] & (wsum > 0), final, np.nan)
         return final, eff
 
+    def extremes(self, rows: np.ndarray, w: dict[str, float]) -> tuple[list[str | None], list[str | None]]:
+        S = self.S[rows]
+        wv = np.array([w[k] for k in COMPONENTS])
+        ok = ~np.isnan(S) & (wv > 0)
+        keys = list(COMPONENTS)
+        hi = np.where(ok, S, -np.inf).argmax(axis=1)
+        lo = np.where(ok, S, np.inf).argmin(axis=1)
+        any_ok = ok.any(axis=1)
+        best = [keys[j] if a else None for j, a in zip(hi, any_ok)]
+        worst = [keys[j] if a else None for j, a in zip(lo, any_ok)]
+        return best, worst
+
     def breakdown(self, i: int, w: dict[str, float]) -> tuple[float, float, list[str]]:
         S = self.S[[i]]
         wv = np.array([w[k] for k in COMPONENTS])
