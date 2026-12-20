@@ -26,7 +26,7 @@ import {
   type Weights,
 } from "@/lib/weights";
 import MapView, { type MapMarker } from "./MapView";
-import SearchBox from "./SearchBox";
+import SearchBox, { type SearchBoxHandle } from "./SearchBox";
 import ScoreCard from "./ScoreCard";
 import CompareCard from "./CompareCard";
 import WeightPanel from "./WeightPanel";
@@ -185,6 +185,7 @@ function MapApp({ info }: { info: Info }) {
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(null);
   const flySeq = useRef(0);
+  const searchRef = useRef<SearchBoxHandle>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
   const [sampleBusy, setSampleBusy] = useState<string | null>(null);
 
@@ -327,7 +328,10 @@ function MapApp({ info }: { info: Info }) {
       setSampleBusy(q);
       fetchSearch(q)
         .then((r) => {
-          if (r.results[0]) onSearchSelect(r.results[0]);
+          if (r.results[0]) {
+            searchRef.current?.setText(r.results[0].label);
+            onSearchSelect(r.results[0]);
+          }
           else toast({ kind: "error", text: `«${q}» tapılmadı` });
         })
         .catch((e) => toast({ kind: "error", text: `${networkMessage(e).title}. Düyməni yenidən sınayın.` }))
@@ -383,7 +387,7 @@ function MapApp({ info }: { info: Info }) {
           <div className="hidden shrink-0 rounded-xl bg-surface px-3 py-2 text-sm font-bold text-fg shadow-md sm:block">
             Məhəllə Balı
           </div>
-          <SearchBox onSelect={onSearchSelect} />
+          <SearchBox ref={searchRef} onSelect={onSearchSelect} />
         </div>
         <div className="flex flex-wrap gap-2">
           <button
