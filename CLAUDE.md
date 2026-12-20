@@ -72,3 +72,4 @@ Hər komponent 0–100, yekun bal çəkili ortalamadır və çəkiləri istifad�
 - Docker yoxdursa, isochrone-u OSMnx şəbəkəsi üzərində Python ilə hesabla.
 - Bu mətni CLAUDE.md faylı kimi layihənin kökünə saxla ki, sonrakı sessiyalarda da oxunsun.
 - GitHub-da rustamliyusif/mehelle-bali adlı private repo yarat və hər mərhələ bitəndə commit edib push et. GitHub icazəsi lazım olsa, dayan və mənə nə etməli olduğumu de.
+- Hər sessiyanın əvvəlində, ilk commit-dən öncə: git config user.name "Yusif Rustamli" && git config user.email "242692119+rustamliyusif@users.noreply.github.com". Commit-dən sonra git log -1 --format='%an' ilə yoxla.
