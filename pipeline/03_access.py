@@ -6,6 +6,7 @@ from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
+import yaml
 import osmnx as ox
 import pandas as pd
 from scipy.sparse import csr_matrix
@@ -24,15 +25,17 @@ fetch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fetch)
 
 UTM = 32639
-SPEED_KMH = 4.8
+CONFIG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
+SPEED_KMH = CONFIG["walk_speed_kmh"]
+PARK_MIN_M2 = CONFIG["park"]["min_area_ha"] * 10_000
 M_PER_MIN = SPEED_KMH * 1000 / 60
 THRESHOLDS = [5, 10, 15]
 NEAREST_LIMIT_MIN = 60
 POLY_BUFFER_M = 20
 MAX_POI_SNAP_M = 500
-CATS = ["metro", "bus_stop", "school", "kindergarten", "market", "pharmacy", "clinic", "park"]
+CATS = ["metro", "bus_stop", "school", "kindergarten", "market", "pharmacy", "clinic", "park", "park_large"]
 LABELS = {"metro": "Metro", "bus_stop": "Avtobus dayanacağı", "school": "Məktəb", "kindergarten": "Bağça",
-          "market": "Market", "pharmacy": "Aptek", "clinic": "Poliklinika / xəstəxana", "park": "Park / bağ"}
+          "market": "Market", "pharmacy": "Aptek", "clinic": "Poliklinika / xəstəxana", "park": "Park / bağ", "park_large": f"Park ≥{CONFIG['park']['min_area_ha']} ha"}
 SAMPLE_PLACES = ["28 May", "Koroğlu", "Əhmədli", "Nəriman Nərimanov", "İçərişəhər", "Avtovağzal"]
 SAMPLE_SETTLEMENTS = ["Binəqədi", "Masazır", "Mərdəkan", "Bilgəh", "Buzovna", "Zabrat"]
 
@@ -137,8 +140,12 @@ def drop_points_in_polygons(gdf):
 
 
 def objects_for(cat: str):
-    gdf = gpd.read_parquet(RAW / f"{cat}.parquet")
+    gdf = gpd.read_parquet(RAW / f"{'park' if cat == 'park_large' else cat}.parquet")
     notes = {"raw": len(gdf)}
+    if cat == "park_large":
+        area = gdf.to_crs(UTM).area
+        notes["too_small"] = int((area < PARK_MIN_M2).sum())
+        gdf = gdf[area >= PARK_MIN_M2]
     if cat == "metro":
         name = gdf.get("name", pd.Series(index=gdf.index, dtype=object)).fillna("")
         constr = gdf["construction"].notna() if "construction" in gdf else pd.Series(False, index=gdf.index)
@@ -296,12 +303,12 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append("6. **Sütunlar:** `h3_id`, `snap_m` (mərkəzdən node-a, m), sonra hər kateqoriya üçün `{cat}_min`, `{cat}_n5`, `{cat}_n10`, `{cat}_n15`.\n")
 
     L.append("## 2. İstifadə olunan obyektlər\n")
-    L.append("| Kateqoriya | Xam | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro) | Şəbəkədən uzaq | İstifadə olunan |")
+    L.append("| Kateqoriya | Xam | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan |")
     L.append("|---|---:|---:|---:|---:|---:|")
     for c in CATS:
         s = cat_stats[c]
-        rem = s.get("construction", 0) + s.get("entrance_mistag", 0)
-        L.append(f"| {LABELS[c]} | {s['raw']:,} | {s.get('point_in_polygon_dup', 0):,} | {rem if c == 'metro' else '—'} | {s['far_from_network']:,} | {s['used']:,} |")
+        rem = s.get("construction", 0) + s.get("entrance_mistag", 0) + s.get("too_small", 0)
+        L.append(f"| {LABELS[c]} | {s['raw']:,} | {s.get('point_in_polygon_dup', 0):,} | {rem if c in ('metro', 'park_large') else '—'} | {s['far_from_network']:,} | {s['used']:,} |")
 
     L.append("\nMetroda 34 xam obyektdən 6-sı `construction=*` (5 tikilən stansiya və Dərnəgül deposu), 1-i səhv işarələnmiş girişdir. "
              "Qalan 27 nöqtədən Memar Əcəminin iki platforması bir obyektə birləşir, nəticədə 26 unikal stansiya qalır.")
@@ -348,7 +355,7 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append("- OSM-də `sidewalk` demək olar ki, yoxdur (99.8% boş). Şəbəkə yol oxları üzərində qurulub, səki və yeraltı keçidlər ayrıca modelləşdirilməyib.")
     L.append("- Obyektin node-a bağlanma məsafəsi vaxta əlavə olunmur, yalnız hexagon tərəfindəki bağlanma məsafəsi əlavə olunur. Şəbəkədən uzaq obyektlərdə vaxt bir qədər az çıxa bilər.")
     L.append("- Metro stansiyası nöqtəsi platformanın mərkəzidir, girişlər istifadə olunmayıb. Ona görə real vaxt bir neçə dəqiqə fərqlənə bilər.")
-    L.append("- Park kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). Sahə həddi 4-cü mərhələdə qoyulacaq.")
+    L.append(f"- `park` kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). `park_large` yalnız sahəsi ≥{CONFIG['park']['min_area_ha']} ha olan poliqonları saxlayır, bal 4-cü mərhələdə buna görə hesablanır.")
     (DOCS / "03-access.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 

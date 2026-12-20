@@ -1,0 +1,218 @@
+import importlib.util
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import geopandas as gpd
+import h3
+import numpy as np
+import pandas as pd
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW = ROOT / "data" / "raw"
+OUT = ROOT / "data" / "processed"
+DOCS = ROOT / "docs"
+CONFIG_PATH = ROOT / "pipeline" / "config.yaml"
+UTM = 32639
+
+spec = importlib.util.spec_from_file_location("access", ROOT / "pipeline" / "03_access.py")
+access = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(access)
+
+COMPONENTS = {
+    "transport_score": "Nəqliyyat",
+    "education_score": "Təhsil",
+    "daily_score": "Gündəlik ehtiyac",
+    "green_score": "Yaşıllıq (park)",
+    "noise_score": "Səs-küy",
+}
+SUBSCORES = {
+    "metro_score": "Metro", "bus_stop_score": "Avtobus", "school_score": "Məktəb", "kindergarten_score": "Bağça",
+    "market_score": "Market", "pharmacy_score": "Aptek", "clinic_score": "Poliklinika",
+}
+SAMPLES = ["28 May m/st", "Nəriman Nərimanov m/st", "Əhmədli m/st", "Binəqədi qəs.", "Mərdəkan qəs.", "Masazır qəs."]
+
+
+def time_score(t: pd.Series, full: float, zero: float) -> pd.Series:
+    s = (zero - t) / (zero - full)
+    return (s.clip(0, 1) * 100).fillna(0.0)
+
+
+def count_score(n: pd.Series, full: float) -> pd.Series:
+    return (n / full).clip(0, 1) * 100
+
+
+def dist_score(d: pd.Series, zero: float, full: float) -> pd.Series:
+    return ((d - zero) / (full - zero)).clip(0, 1) * 100
+
+
+def residential_mask(grid: gpd.GeoDataFrame, cfg: dict) -> pd.DataFrame:
+    b = gpd.read_parquet(RAW / "building.parquet")
+    pts = b.to_crs(UTM).geometry.representative_point().to_crs(4326)
+    cells = pd.Series([h3.latlng_to_cell(p.y, p.x, 9) for p in pts])
+    nb = cells.value_counts().reindex(grid["h3_id"], fill_value=0).to_numpy()
+
+    lu = gpd.read_parquet(RAW / "residential.parquet")
+    lu = lu[lu["landuse"].isin(cfg["landuse"])]
+    hit = gpd.sjoin(grid[["h3_id", "geometry"]], lu[["geometry"]], predicate="intersects")
+    has_lu = grid["h3_id"].isin(hit["h3_id"]).to_numpy()
+
+    m = pd.DataFrame({"h3_id": grid["h3_id"], "n_buildings": nb, "residential_landuse": has_lu})
+    m["is_residential"] = (m["n_buildings"] >= cfg["min_buildings"]) | m["residential_landuse"]
+    return m
+
+
+def noise_distance(grid: gpd.GeoDataFrame, cfg: dict) -> pd.Series:
+    roads = gpd.read_parquet(RAW / "road.parquet")
+    rail = gpd.read_parquet(RAW / "railway.parquet")
+    roads = roads[roads["highway"].isin(cfg["highway"])]
+    rail = rail[rail["railway"].isin(cfg["railway"])]
+    if cfg.get("exclude_tunnel"):
+        roads = roads[roads.get("tunnel", pd.Series(index=roads.index)).ne("yes")]
+        rail = rail[rail.get("tunnel", pd.Series(index=rail.index)).ne("yes")]
+    src = pd.concat([roads[["geometry"]], rail[["geometry"]]]).to_crs(UTM)
+    centers = gpd.GeoDataFrame({"h3_id": grid["h3_id"]},
+                               geometry=gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
+    j = gpd.sjoin_nearest(centers, src, distance_col="d")
+    return j.groupby(level=0)["d"].min().reindex(centers.index), len(roads), len(rail)
+
+
+def main():
+    cfg = yaml.safe_load(CONFIG_PATH.read_text())
+    sc = cfg["scores"]
+    grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    acc = pd.read_parquet(OUT / "03_access.parquet")
+    df = grid[["h3_id", "region", "raion"]].merge(acc, on="h3_id")
+
+    mask = residential_mask(grid, cfg["residential"])
+    df = df.merge(mask, on="h3_id")
+    nd, n_roads, n_rail = noise_distance(grid, sc["noise"])
+    df["noise_dist_m"] = nd.round(1).to_numpy()
+
+    out = pd.DataFrame({"h3_id": df["h3_id"], "is_residential": df["is_residential"],
+                        "n_buildings": df["n_buildings"], "residential_landuse": df["residential_landuse"]})
+    out["metro_score"] = time_score(df["metro_min"], sc["metro"]["full_min"], sc["metro"]["zero_min"])
+    out["bus_stop_score"] = time_score(df["bus_stop_min"], sc["bus_stop"]["full_min"], sc["bus_stop"]["zero_min"])
+    tw = sc["transport"]["weights"]
+    out["transport_score"] = sum(out[f"{k}_score"] * w for k, w in tw.items()) / sum(tw.values())
+
+    ed = sc["education"]
+    for c in ed["categories"]:
+        t = time_score(df[f"{c}_min"], ed["time"]["full_min"], ed["time"]["zero_min"])
+        n = count_score(df[f"{c}_n{ed['count']['window_min']}"], ed["count"]["full_count"])
+        out[f"{c}_score"] = (t * ed["weights"]["time"] + n * ed["weights"]["count"]) / sum(ed["weights"].values())
+    out["education_score"] = out[[f"{c}_score" for c in ed["categories"]]].mean(axis=1)
+
+    dl = sc["daily"]
+    for c in dl["categories"]:
+        out[f"{c}_score"] = time_score(df[f"{c}_min"], dl["full_min"], dl["zero_min"])
+    out["daily_score"] = out[[f"{c}_score" for c in dl["categories"]]].mean(axis=1)
+
+    out["green_score"] = time_score(df["park_large_min"], sc["park"]["full_min"], sc["park"]["zero_min"])
+    out["noise_dist_m"] = df["noise_dist_m"]
+    out["noise_score"] = dist_score(df["noise_dist_m"], sc["noise"]["zero_m"], sc["noise"]["full_m"])
+
+    score_cols = [c for c in out.columns if c.endswith("_score")]
+    out.loc[~out["is_residential"], score_cols + ["noise_dist_m"]] = np.nan
+    out[score_cols] = out[score_cols].round(1)
+    out.to_parquet(OUT / "04_scores.parquet", index=False)
+    write_doc(cfg, df, out, n_roads, n_rail, grid)
+
+
+def dist_table(out: pd.DataFrame, cols: dict) -> list[str]:
+    r = out[out["is_residential"]]
+    L = ["| Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |",
+         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for c, label in cols.items():
+        v = r[c]
+        q = v.quantile([0.1, 0.25, 0.5, 0.75, 0.9])
+        bins = pd.cut(v, [-0.1, 20, 40, 60, 80, 100]).value_counts(sort=False, normalize=True) * 100
+        L.append(f"| {label} | {v.mean():.1f} | " + " | ".join(f"{q[x]:.0f}" for x in q.index)
+                 + f" | {(v == 0).mean() * 100:.1f} | {(v == 100).mean() * 100:.1f} | "
+                 + " | ".join(f"{b:.0f}%" for b in bins) + " |")
+    return L
+
+
+def write_doc(cfg, df, out, n_roads, n_rail, grid):
+    sc = cfg["scores"]
+    res = out[out["is_residential"]]
+    L = ["# 04 — Komponent balları\n"]
+    L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
+    L.append("- Giriş: `data/processed/h3_grid.parquet`, `data/processed/03_access.parquet`, `data/raw/*.parquet`")
+    L.append("- Hədlər: `pipeline/config.yaml`")
+    L.append("- Çıxış: `data/processed/04_scores.parquet` (`h3_id` ilə birləşir)\n")
+
+    L.append("## 1. Yaşayış maskası\n")
+    rc = cfg["residential"]
+    L.append(f"Hexagonun içində ən azı **{rc['min_buildings']} bina** varsa (binanın daxili nöqtəsinə görə) və ya hexagon `landuse={'|'.join(rc['landuse'])}` poliqonu ilə kəsişirsə, o \"yaşayış\" sayılır. "
+             "Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır.\n")
+    by_b = (out["n_buildings"] >= rc["min_buildings"])
+    L.append("| | Hexagon | % |")
+    L.append("|---|---:|---:|")
+    n = len(out)
+    for label, m in [("Bina şərti", by_b), ("landuse şərti", out["residential_landuse"]),
+                     ("Hər iki şərt", by_b & out["residential_landuse"]), ("**Yaşayış (ən azı biri)**", out["is_residential"])]:
+        L.append(f"| {label} | {int(m.sum()):,} | {m.mean() * 100:.1f} |")
+    L.append(f"| Yaşayış deyil | {int((~out['is_residential']).sum()):,} | {(~out['is_residential']).mean() * 100:.1f} |")
+    reg = df.assign(r=out["is_residential"]).groupby("region")["r"].agg(["sum", "count"])
+    L.append("\nƏrazi üzrə: " + "; ".join(f"{k}: {int(v['sum']):,} / {int(v['count']):,} ({v['sum'] / v['count'] * 100:.1f}%)" for k, v in reg.iterrows()) + ".")
+    L.append("OSM-də bina örtüyü zəifdir (01-data-audit), ona görə binası xəritələnməmiş real yaşayış yerləri maskadan kənarda qala bilər.\n")
+
+    L.append("## 2. Normallaşdırma (mütləq hədlər, piecewise linear)\n")
+    L.append("Vaxt balı: `t ≤ tam` → 100, `t ≥ sıfır` → 0, aralıqda xətti. 60 dəqiqədən uzaq (`NaN`) olan hexagon 0 alır.\n")
+    ed, dl, nz, tw = sc["education"], sc["daily"], sc["noise"], sc["transport"]["weights"]
+    L.append("| Komponent | Giriş | Qayda |")
+    L.append("|---|---|---|")
+    L.append(f"| Metro | `metro_min` | ≤{sc['metro']['full_min']} dəq → 100, ≥{sc['metro']['zero_min']} dəq → 0 |")
+    L.append(f"| Avtobus | `bus_stop_min` | ≤{sc['bus_stop']['full_min']} dəq → 100, ≥{sc['bus_stop']['zero_min']} dəq → 0 |")
+    L.append(f"| **Nəqliyyat** | metro, avtobus | çəkili ortalama: " + ", ".join(f"{k} {v}" for k, v in tw.items()) + " |")
+    L.append(f"| Məktəb, bağça (hər biri) | `*_min`, `*_n{ed['count']['window_min']}` | vaxt (≤{ed['time']['full_min']}→100, ≥{ed['time']['zero_min']}→0) × {ed['weights']['time']} + "
+             f"{ed['count']['window_min']} dəqiqədəki say (0→0, ≥{ed['count']['full_count']}→100) × {ed['weights']['count']} |")
+    L.append("| **Təhsil** | məktəb, bağça | ortalama |")
+    L.append(f"| **Gündəlik ehtiyac** | {', '.join(f'`{c}_min`' for c in dl['categories'])} | hər birinin vaxt balı (≤{dl['full_min']}→100, ≥{dl['zero_min']}→0), ortalama |")
+    L.append(f"| **Yaşıllıq (park)** | `park_large_min` | yalnız ≥{cfg['park']['min_area_ha']} ha parklar; ≤{sc['park']['full_min']}→100, ≥{sc['park']['zero_min']}→0 |")
+    L.append(f"| **Səs-küy** | `noise_dist_m` | hexagon mərkəzindən `highway={'|'.join(nz['highway'])}` və `railway={'|'.join(nz['railway'])}` xəttinə ən qısa düz məsafə; ≤{nz['zero_m']} m → 0, ≥{nz['full_m']} m → 100 |")
+    L.append(f"\nSəs-küy üçün {n_roads:,} yol seqmenti və {n_rail:,} rels seqmenti istifadə olunub"
+             + (", `tunnel=yes` olanlar çıxarılıb." if nz.get("exclude_tunnel") else "."))
+    L.append("Nəqliyyat komponentində metro ilə avtobusun necə birləşəcəyi açıq qoyulmuşdu. Bərabər çəkili ortalama seçilib, `config.yaml`-da `scores.transport.weights` ilə dəyişmək olar.")
+    L.append("İstilik (LST) və NDVI 5-ci mərhələdə əlavə olunacaq.\n")
+
+    L.append("## 3. Paylanma (yalnız yaşayış hexagonları)\n")
+    L.append(f"Yaşayış hexagonu: {len(res):,}. Son beş sütun hər bal aralığına düşən hexagonların faizidir.\n")
+    L.extend(dist_table(out, COMPONENTS))
+    L.append("\n### Alt ballar\n")
+    L.extend(dist_table(out, SUBSCORES))
+
+    g = df[["h3_id", "raion", "region"]].merge(out, on="h3_id")
+    g = g[g["is_residential"]]
+    L.append("\n### Rayonlar üzrə median bal (yaşayış hexagonları)\n")
+    L.append("| Rayon | Hexagon | " + " | ".join(COMPONENTS.values()) + " |")
+    L.append("|---|---:|" + "---:|" * len(COMPONENTS))
+    for r, grp in list(g[g["raion"].notna()].groupby("raion")) + [(f"*{k} (bütün)*", v) for k, v in g.groupby("region")]:
+        L.append(f"| {r} | {len(grp):,} | " + " | ".join(f"{grp[c].median():.0f}" for c in COMPONENTS) + " |")
+
+    sp = access.sample_points(grid)
+    sp = sp[sp["place"].isin(SAMPLES)].set_index("place").reindex(SAMPLES).dropna(subset=["h3_id"]).reset_index()
+    s = sp.merge(out, on="h3_id").merge(df[["h3_id", "metro_min", "bus_stop_min", "park_large_min"]], on="h3_id")
+    L.append("\n## 4. Nümunə ünvanlar\n")
+    L.append("Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexagon.\n")
+    L.append("| Yer | Koordinat | h3_id | Yaşayış | " + " | ".join(COMPONENTS.values()) + " | İzah |")
+    L.append("|---|---|---|---|" + "---:|" * len(COMPONENTS) + "---|")
+    for _, r in s.iterrows():
+        vals = " | ".join("—" if pd.isna(r[c]) else f"{r[c]:.0f}" for c in COMPONENTS)
+        fmt = lambda v: "60+ dəq" if pd.isna(v) else f"{v:.0f} dəq"
+        expl = (f"metro {fmt(r['metro_min'])}, avtobus {fmt(r['bus_stop_min'])}, park ≥0.5 ha {fmt(r['park_large_min'])}, "
+                f"magistral/rels {r['noise_dist_m']:.0f} m" if r["is_residential"] else f"{int(r['n_buildings'])} bina")
+        L.append(f"| {r['place']} | {r['lat']:.4f}, {r['lon']:.4f} | `{r['h3_id']}` | {'bəli' if r['is_residential'] else 'xeyr'} | {vals} | {expl} |")
+
+    L.append("\n## 5. Məhdudiyyətlər\n")
+    L.append("- Səs-küy proksisi düz məsafədir: yolun hündürlüyü, tıxac, binaların ekran effekti və hərəkət intensivliyi nəzərə alınmır.")
+    L.append("- Bal BBBike kəsiyi ilə məhdud datadan hesablanıb (02-h3-grid). Kəsik kənarındakı hexagonlarda ballar aşağı çıxa bilər.")
+    L.append("- Yaşıllıq hələlik yalnız parka məsafədir. NDVI ilə 500 m radiusda yaşıllıq faizi 5-ci mərhələdə əlavə olunacaq.")
+    (DOCS / "04-scores.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L))
+
+
+if __name__ == "__main__":
+    main()

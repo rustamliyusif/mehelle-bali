@@ -60,6 +60,7 @@ CATEGORIES = {
                          "primary_link", "secondary_link", "tertiary_link", "pedestrian", "footway",
                          "path", "steps", "cycleway", "track"]},
     "railway": {"railway": ["rail", "light_rail", "subway", "tram"]},
+    "residential": {"landuse": "residential"},
 }
 LINE_CATS = {"road", "railway"}
 
@@ -77,6 +78,7 @@ AUDIT_TAGS = {
     "building": ["building:levels", "height", "addr:street", "addr:housenumber", "name", "start_date"],
     "road": ["name", "maxspeed", "lanes", "surface", "lit", "oneway", "sidewalk"],
     "railway": ["name", "usage", "electrified", "maxspeed"],
+    "residential": ["name", "residential"],
 }
 
 

@@ -2,7 +2,7 @@
 
 - OSM mənbəyi: .pbf extract, BBBike Baku extract (`https://download.bbbike.org/osm/bbbike/Baku/Baku.osm.pbf`), OSMnx 2.2.0
 - OSM data tarixi (fayl Last-Modified): Sat, 12 Dec 2026 16:53:23 GMT
-- Çəkilmə tarixi (UTC): 2026-12-19T13:11:21+00:00
+- Çəkilmə tarixi (UTC): 2026-12-19T14:12:57+00:00
 - Sərhəd mənbəyi: geoBoundaries gbOpen AZE ADM2 (AZE-ADM2-54616110, il 2020, build Dec 12, 2023), vahidlər: Absheron District, Baku City; ilkin mənbə: Wikipedia; lisenziya: Creative Commons Attribution-ShareAlike 3.0 Unported; commit `8ce2700661`, `https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/8ce2700661a28ee944350e2b329bbabb58d2ff83/releaseData/gbOpen/AZE/ADM2/geoBoundaries-AZE-ADM2.geojson`
 - Ərazi: Abşeron rayonu, Bakı — 4,027 km²
 - Lisenziya: OSM datası ODbL, © OpenStreetMap contributors; sərhəd geoBoundaries, CC BY-SA 3.0
@@ -26,6 +26,7 @@
 | Bina | `building=*` | 38,728 | 0 | 38,728 | 0 | 9.62 |
 | Yol seqmenti | `highway=motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|pedestrian|footway|path|steps|cycleway|track` | 94,661 | 0 | 0 | 94,661 | 23.51 |
 | Dəmiryolu / relsli xətt | `railway=rail|light_rail|subway|tram` | 950 | 0 | 0 | 950 | 0.24 |
+| Yaşayış sahəsi (landuse) | `landuse=residential` | 811 | 284 | 525 | 2 | 0.20 |
 
 ### Yol şəbəkəsi `highway` tipinə görə
 
@@ -81,6 +82,8 @@ Hər hüceyrə: həmin kateqoriyada tag-ı boş olan obyektlərin faizi (yüksə
 **Yol seqmenti** (94,661): `name` 83.7%, `maxspeed` 29.6%, `lanes` 96.9%, `surface` 92.5%, `lit` 99.3%, `oneway` 89.5%, `sidewalk` 99.8%
 
 **Dəmiryolu / relsli xətt** (950): `name` 95.5%, `usage` 66.3%, `electrified` 56.0%, `maxspeed` 93.2%
+
+**Yaşayış sahəsi (landuse)** (811): `name` 32.3%, `residential` 61.2%
 
 ## 3. Ərazi üzrə örtük
 

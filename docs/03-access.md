@@ -1,6 +1,6 @@
 # 03 — Piyada əlçatanlığı (multi-source Dijkstra)
 
-- Hesablama tarixi (UTC): 2026-12-19T14:09:33+00:00
+- Hesablama tarixi (UTC): 2026-12-19T14:18:42+00:00
 - OSM mənbəyi: BBBike Baku extract (Sat, 12 Dec 2026 16:53:23 GMT)
 - Grid: `data/processed/h3_grid.parquet`, 18,121 hexagon (res 9)
 - Çıxış: `data/processed/03_access.parquet` (`h3_id` ilə grid-ə birləşir)
@@ -25,7 +25,7 @@
 
 ## 2. İstifadə olunan obyektlər
 
-| Kateqoriya | Xam | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro) | Şəbəkədən uzaq | İstifadə olunan |
+| Kateqoriya | Xam | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan |
 |---|---:|---:|---:|---:|---:|
 | Metro | 34 | 0 | 7 | 0 | 26 |
 | Avtobus dayanacağı | 1,841 | 0 | — | 6 | 1,835 |
@@ -35,6 +35,7 @@
 | Aptek | 579 | 1 | — | 0 | 578 |
 | Poliklinika / xəstəxana | 814 | 87 | — | 3 | 724 |
 | Park / bağ | 1,507 | 1 | — | 5 | 1,501 |
+| Park ≥0.5 ha | 1,507 | 0 | 993 | 0 | 514 |
 
 Metroda 34 xam obyektdən 6-sı `construction=*` (5 tikilən stansiya və Dərnəgül deposu), 1-i səhv işarələnmiş girişdir. Qalan 27 nöqtədən Memar Əcəminin iki platforması bir obyektə birləşir, nəticədə 26 unikal stansiya qalır.
 
@@ -54,37 +55,38 @@ Faizlər bütün hexagonlara görədir, boş torpaq və sahil hexagonları da da
 | Aptek | 26.2 | 14.1 | 40.5 | 52.4 | 3.5 | 10.2 | 16.9 | 0.70 | 37.2 |
 | Poliklinika / xəstəxana | 27.2 | 14.9 | 42.1 | 54.0 | 4.0 | 10.1 | 16.8 | 0.83 | 34.1 |
 | Park / bağ | 19.9 | 9.9 | 34.3 | 50.5 | 9.1 | 19.4 | 29.6 | 1.78 | 23.7 |
+| Park ≥0.5 ha | 24.8 | 13.0 | 40.1 | 53.8 | 5.6 | 12.9 | 20.5 | 0.65 | 31.1 |
 
 ### Rayonlar üzrə median dəqiqə (poliqonu tam olan OSM rayonları)
 
-| Rayon | Hexagon | Metro | Avtobus dayanacağı | Məktəb | Bağça | Market | Aptek | Poliklinika / xəstəxana | Park / bağ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 910 | 32.6 | 12.0 | 15.3 | 20.3 | 7.7 | 17.9 | 19.8 | 15.6 |
-| Nizami rayonu | 178 | 20.8 | 5.1 | 9.7 | 14.8 | 7.3 | 13.1 | 9.5 | 5.4 |
-| Nərimanov rayonu | 192 | 18.6 | 5.0 | 9.8 | 17.2 | 7.4 | 13.3 | 9.8 | 5.7 |
-| Nəsimi rayonu | 96 | 11.9 | 2.8 | 4.9 | 8.8 | 3.5 | 5.0 | 3.7 | 3.1 |
-| Yasamal rayonu | 141 | 15.7 | 3.8 | 7.6 | 11.4 | 4.0 | 7.3 | 5.2 | 4.3 |
-| *Abşeron rayonu (bütün)* | 4,018 | 51.3 | 25.1 | 29.0 | 32.1 | 23.3 | 27.8 | 31.8 | 26.4 |
-| *Bakı (bütün)* | 14,103 | 27.8 | 22.3 | 22.7 | 26.1 | 14.1 | 25.9 | 25.9 | 18.1 |
+| Rayon | Hexagon | Metro | Avtobus dayanacağı | Məktəb | Bağça | Market | Aptek | Poliklinika / xəstəxana | Park / bağ | Park ≥0.5 ha |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Binəqədi rayonu | 910 | 32.6 | 12.0 | 15.3 | 20.3 | 7.7 | 17.9 | 19.8 | 15.6 | 24.7 |
+| Nizami rayonu | 178 | 20.8 | 5.1 | 9.7 | 14.8 | 7.3 | 13.1 | 9.5 | 5.4 | 8.4 |
+| Nərimanov rayonu | 192 | 18.6 | 5.0 | 9.8 | 17.2 | 7.4 | 13.3 | 9.8 | 5.7 | 7.9 |
+| Nəsimi rayonu | 96 | 11.9 | 2.8 | 4.9 | 8.8 | 3.5 | 5.0 | 3.7 | 3.1 | 4.9 |
+| Yasamal rayonu | 141 | 15.7 | 3.8 | 7.6 | 11.4 | 4.0 | 7.3 | 5.2 | 4.3 | 7.7 |
+| *Abşeron rayonu (bütün)* | 4,018 | 51.3 | 25.1 | 29.0 | 32.1 | 23.3 | 27.8 | 31.8 | 26.4 | 32.9 |
+| *Bakı (bütün)* | 14,103 | 27.8 | 22.3 | 22.7 | 26.1 | 14.1 | 25.9 | 25.9 | 18.1 | 22.7 |
 
 ### Nümunə nöqtələr
 
 Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexagon. Hücrələrdə: ən yaxına dəqiqə / 15 dəqiqədə say.
 
-| Yer | h3_id | Metro | Avtobus dayanacağı | Məktəb | Bağça | Market | Aptek | Poliklinika / xəstəxana | Park / bağ |
-|---|---|---|---|---|---|---|---|---|---|
-| 28 May m/st | `892ce581893ffff` | 4.2 / 3 | 2.2 / 47 | 3.9 / 15 | 10.0 / 3 | 2.2 / 56 | 2.2 / 16 | 3.3 / 42 | 2.0 / 36 |
-| Koroğlu m/st | `892ce58e58bffff` | 8.9 / 1 | 2.1 / 23 | 13.6 / 1 | 14.8 / 1 | 6.1 / 3 | 10.1 / 1 | 13.9 / 1 | 1.6 / 5 |
-| Əhmədli m/st | `892ce58e3c7ffff` | 5.0 / 2 | 2.7 / 28 | 7.0 / 9 | 7.1 / 7 | 4.7 / 41 | 7.8 / 1 | 4.4 / 9 | 0.8 / 12 |
-| Nəriman Nərimanov m/st | `892ce580a53ffff` | 3.2 / 1 | 2.4 / 41 | 5.6 / 8 | 5.3 / 6 | 2.3 / 43 | 3.4 / 22 | 4.1 / 35 | 0.3 / 23 |
-| İçərişəhər m/st | `892ce581e97ffff` | 3.7 / 1 | 2.6 / 31 | 2.7 / 10 | 13.8 / 1 | 2.5 / 27 | 2.7 / 9 | 0.6 / 23 | 0.3 / 38 |
-| Avtovağzal m/st | `892ce58054fffff` | 1.5 / 1 | 3.7 / 25 | 5.6 / 1 | 6.9 / 1 | 5.5 / 17 | 5.8 / 7 | 6.3 / 3 | 0.2 / 4 |
-| Binəqədi qəs. | `892ce582b87ffff` | — / 0 | 1.8 / 14 | 3.8 / 5 | 5.4 / 1 | 1.8 / 49 | 3.3 / 7 | 12.2 / 2 | 8.0 / 3 |
-| Masazır qəs. | `892ce5821b3ffff` | — / 0 | 15.7 / 0 | 10.1 / 2 | 6.2 / 3 | 1.7 / 33 | 11.8 / 1 | 6.9 / 1 | 10.1 / 1 |
-| Mərdəkan qəs. | `892ce5baacbffff` | — / 0 | 11.7 / 4 | 3.4 / 4 | 10.6 / 2 | 1.7 / 27 | 7.5 / 5 | 4.3 / 14 | 2.0 / 20 |
-| Bilgəh qəs. | `892ce5b320fffff` | — / 0 | 2.6 / 2 | 16.5 / 0 | 16.0 / 0 | 2.6 / 5 | 4.8 / 1 | 10.6 / 1 | 5.3 / 3 |
-| Buzovna qəs. | `892ce5ba1bbffff` | — / 0 | 3.3 / 8 | 1.3 / 6 | 0.1 / 4 | 2.0 / 35 | 3.5 / 11 | 4.5 / 4 | 1.4 / 13 |
-| Zabrat qəs. | `892ce58425bffff` | — / 0 | 2.5 / 14 | 3.9 / 3 | 7.5 / 1 | 2.1 / 32 | 4.5 / 4 | 7.8 / 2 | 2.4 / 6 |
+| Yer | h3_id | Metro | Avtobus dayanacağı | Məktəb | Bağça | Market | Aptek | Poliklinika / xəstəxana | Park / bağ | Park ≥0.5 ha |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 28 May m/st | `892ce581893ffff` | 4.2 / 3 | 2.2 / 47 | 3.9 / 15 | 10.0 / 3 | 2.2 / 56 | 2.2 / 16 | 3.3 / 42 | 2.0 / 36 | 2.8 / 11 |
+| Koroğlu m/st | `892ce58e58bffff` | 8.9 / 1 | 2.1 / 23 | 13.6 / 1 | 14.8 / 1 | 6.1 / 3 | 10.1 / 1 | 13.9 / 1 | 1.6 / 5 | 1.6 / 2 |
+| Əhmədli m/st | `892ce58e3c7ffff` | 5.0 / 2 | 2.7 / 28 | 7.0 / 9 | 7.1 / 7 | 4.7 / 41 | 7.8 / 1 | 4.4 / 9 | 0.8 / 12 | 2.7 / 4 |
+| Nəriman Nərimanov m/st | `892ce580a53ffff` | 3.2 / 1 | 2.4 / 41 | 5.6 / 8 | 5.3 / 6 | 2.3 / 43 | 3.4 / 22 | 4.1 / 35 | 0.3 / 23 | 0.3 / 7 |
+| İçərişəhər m/st | `892ce581e97ffff` | 3.7 / 1 | 2.6 / 31 | 2.7 / 10 | 13.8 / 1 | 2.5 / 27 | 2.7 / 9 | 0.6 / 23 | 0.3 / 38 | 0.3 / 21 |
+| Avtovağzal m/st | `892ce58054fffff` | 1.5 / 1 | 3.7 / 25 | 5.6 / 1 | 6.9 / 1 | 5.5 / 17 | 5.8 / 7 | 6.3 / 3 | 0.2 / 4 | 0.2 / 2 |
+| Binəqədi qəs. | `892ce582b87ffff` | — / 0 | 1.8 / 14 | 3.8 / 5 | 5.4 / 1 | 1.8 / 49 | 3.3 / 7 | 12.2 / 2 | 8.0 / 3 | 8.0 / 1 |
+| Masazır qəs. | `892ce5821b3ffff` | — / 0 | 15.7 / 0 | 10.1 / 2 | 6.2 / 3 | 1.7 / 33 | 11.8 / 1 | 6.9 / 1 | 10.1 / 1 | 23.8 / 0 |
+| Mərdəkan qəs. | `892ce5baacbffff` | — / 0 | 11.7 / 4 | 3.4 / 4 | 10.6 / 2 | 1.7 / 27 | 7.5 / 5 | 4.3 / 14 | 2.0 / 20 | 2.0 / 5 |
+| Bilgəh qəs. | `892ce5b320fffff` | — / 0 | 2.6 / 2 | 16.5 / 0 | 16.0 / 0 | 2.6 / 5 | 4.8 / 1 | 10.6 / 1 | 5.3 / 3 | 5.3 / 3 |
+| Buzovna qəs. | `892ce5ba1bbffff` | — / 0 | 3.3 / 8 | 1.3 / 6 | 0.1 / 4 | 2.0 / 35 | 3.5 / 11 | 4.5 / 4 | 1.4 / 13 | 1.4 / 11 |
+| Zabrat qəs. | `892ce58425bffff` | — / 0 | 2.5 / 14 | 3.9 / 3 | 7.5 / 1 | 2.1 / 32 | 4.5 / 4 | 7.8 / 2 | 2.4 / 6 | 2.5 / 2 |
 
 ## 4. Məhdudiyyətlər
 
@@ -92,4 +94,4 @@ Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexag
 - OSM-də `sidewalk` demək olar ki, yoxdur (99.8% boş). Şəbəkə yol oxları üzərində qurulub, səki və yeraltı keçidlər ayrıca modelləşdirilməyib.
 - Obyektin node-a bağlanma məsafəsi vaxta əlavə olunmur, yalnız hexagon tərəfindəki bağlanma məsafəsi əlavə olunur. Şəbəkədən uzaq obyektlərdə vaxt bir qədər az çıxa bilər.
 - Metro stansiyası nöqtəsi platformanın mərkəzidir, girişlər istifadə olunmayıb. Ona görə real vaxt bir neçə dəqiqə fərqlənə bilər.
-- Park kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). Sahə həddi 4-cü mərhələdə qoyulacaq.
+- `park` kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). `park_large` yalnız sahəsi ≥0.5 ha olan poliqonları saxlayır, bal 4-cü mərhələdə buna görə hesablanır.

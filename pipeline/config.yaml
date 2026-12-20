@@ -1,0 +1,44 @@
+walk_speed_kmh: 4.8
+
+residential:
+  min_buildings: 5
+  landuse: [residential]
+
+park:
+  min_area_ha: 0.5
+
+scores:
+  metro:
+    full_min: 5
+    zero_min: 30
+  bus_stop:
+    full_min: 3
+    zero_min: 15
+  transport:
+    weights:
+      metro: 0.5
+      bus_stop: 0.5
+  education:
+    categories: [school, kindergarten]
+    time:
+      full_min: 5
+      zero_min: 20
+    count:
+      window_min: 15
+      full_count: 3
+    weights:
+      time: 0.7
+      count: 0.3
+  daily:
+    categories: [market, pharmacy, clinic]
+    full_min: 5
+    zero_min: 20
+  park:
+    full_min: 5
+    zero_min: 20
+  noise:
+    highway: [motorway, trunk, primary]
+    railway: [rail, light_rail]
+    exclude_tunnel: true
+    zero_m: 50
+    full_m: 300
