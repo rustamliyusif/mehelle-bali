@@ -1,0 +1,179 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import app
+from api.store import DATA_DIR
+
+pytestmark = pytest.mark.skipif(
+    not (DATA_DIR / "06_final.parquet").exists() or not (DATA_DIR / "search_index.parquet").exists(),
+    reason="data/processed hazır deyil: pipeline/01–07 skriptlərini işlədin",
+)
+
+NARIMANOV = (40.4028, 49.8706)
+MASAZIR = (40.4719, 49.7552)
+OUTSIDE = (41.5, 48.0)
+ZERO = {f"w_{k}": 0 for k in ["transport", "education", "daily", "green", "noise", "heat"]}
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def test_info(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["hexagons"] > 0 and 0 < j["residential"] <= j["hexagons"]
+    assert sum(j["default_weights"].values()) == 100
+    assert "OpenStreetMap" in j["attribution"]
+
+
+def test_score_residential(client):
+    r = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1]})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["in_coverage"] and j["is_residential"]
+    assert 0 <= j["final_score"] <= 100
+    assert j["reliability"] in {"high", "medium", "low"}
+    assert [c["key"] for c in j["components"]] == ["transport", "education", "daily", "green", "noise", "heat"]
+    assert abs(sum(c["weight_pct"] for c in j["components"]) - 100) < 0.5
+    assert j["explanations"] and any("Metro" in e for e in j["explanations"])
+    assert j["sources"] and j["computed_at"]
+
+
+def test_score_matches_pipeline(client):
+    import pandas as pd
+
+    df = pd.read_parquet(DATA_DIR / "06_final.parquet")
+    row = df[df["is_residential"]].iloc[0]
+    j = client.get(f"/hex/{row['h3_id']}").json()
+    assert j["final_score"] == pytest.approx(row["final_score"], abs=0.1)
+
+
+def test_custom_weights_single_component(client):
+    base = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1]}).json()
+    transport = next(c["score"] for c in base["components"] if c["key"] == "transport")
+    r = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1], **ZERO, "w_transport": 30})
+    j = r.json()
+    assert j["final_score"] == pytest.approx(transport, abs=0.1)
+    assert j["weights"]["transport"] == 100
+
+
+def test_partial_weight_override_keeps_defaults(client):
+    j = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1], "w_transport": 50}).json()
+    assert j["weights"]["transport"] == pytest.approx(50 / 125 * 100, abs=0.1)
+
+
+def test_zero_weights_rejected(client):
+    r = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1], **ZERO})
+    assert r.status_code == 422
+
+
+def test_negative_weight_rejected(client):
+    r = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1], "w_heat": -5})
+    assert r.status_code == 422
+
+
+def test_missing_component_redistributed(client):
+    import pandas as pd
+
+    df = pd.read_parquet(DATA_DIR / "06_final.parquet")
+    row = df[df["is_residential"] & df["heat_score"].isna()].iloc[0]
+    j = client.get(f"/hex/{row['h3_id']}").json()
+    heat = next(c for c in j["components"] if c["key"] == "heat")
+    assert not heat["available"] and heat["weight_pct"] == 0
+    assert "İstilik" in j["missing_components"]
+    assert abs(sum(c["weight_pct"] for c in j["components"]) - 100) < 0.5
+
+
+def test_non_residential_returns_flag(client):
+    import pandas as pd
+
+    df = pd.read_parquet(DATA_DIR / "06_final.parquet")
+    h = df.loc[~df["is_residential"], "h3_id"].iloc[0]
+    r = client.get(f"/hex/{h}")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["is_residential"] is False and j["in_coverage"] is True
+    assert "final_score" not in j
+
+
+def test_outside_coverage(client):
+    r = client.get("/score", params={"lat": OUTSIDE[0], "lon": OUTSIDE[1]})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["in_coverage"] is False and j["is_residential"] is False
+
+
+def test_invalid_hex(client):
+    assert client.get("/hex/notahex").status_code == 422
+    assert client.get("/hex/8a2ce580a537fff").status_code == 422
+
+
+def test_compare(client):
+    r = client.get("/compare", params={"a": f"{NARIMANOV[0]},{NARIMANOV[1]}", "b": f"{MASAZIR[0]},{MASAZIR[1]}"})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["a"]["is_residential"] and j["b"]["is_residential"]
+    assert j["diff_a_minus_b"]["final_score"] == pytest.approx(j["a"]["final_score"] - j["b"]["final_score"], abs=0.11)
+    assert set(j["diff_a_minus_b"]) >= {"final_score", "transport", "heat"}
+
+
+def test_compare_bad_format(client):
+    assert client.get("/compare", params={"a": "40.4", "b": "40.4,49.8"}).status_code == 422
+
+
+def test_hexes_geojson(client):
+    r = client.get("/hexes", params={"bbox": "49.86,40.40,49.88,40.41"})
+    assert r.status_code == 200
+    j = r.json()
+    assert j["type"] == "FeatureCollection" and j["count"] == len(j["features"]) > 0
+    f = j["features"][0]
+    assert f["geometry"]["type"] == "Polygon" and len(f["geometry"]["coordinates"][0]) == 7
+    assert set(f["properties"]) == {"h3_id", "final_score", "reliability"}
+
+
+def test_hexes_weights_change_scores(client):
+    bbox = {"bbox": "49.86,40.40,49.88,40.41"}
+    a = client.get("/hexes", params=bbox).json()
+    b = client.get("/hexes", params={**bbox, **ZERO, "w_heat": 1}).json()
+    assert [f["properties"]["final_score"] for f in a["features"]] != [f["properties"]["final_score"] for f in b["features"]]
+
+
+def test_hexes_bad_bbox(client):
+    assert client.get("/hexes", params={"bbox": "49.9,40.4,49.8,40.5"}).status_code == 422
+    assert client.get("/hexes", params={"bbox": "a,b,c,d"}).status_code == 422
+
+
+@pytest.mark.parametrize("q,expected", [
+    ("nerimanov", "Nərimanov"),
+    ("NƏRİMANOV", "Nərimanov"),
+    ("Нариманов", "Nərimanov"),
+    ("genclik", "Gənclik"),
+    ("masazir", "Masazır"),
+    ("icerisheher", "İçəri"),
+])
+def test_search_fuzzy_az(client, q, expected):
+    r = client.get("/search", params={"q": q})
+    assert r.status_code == 200
+    labels = [x["label"] for x in r.json()["results"]]
+    assert labels and any(expected in lbl for lbl in labels[:5])
+
+
+def test_search_result_has_score(client):
+    j = client.get("/search", params={"q": "yasamal", "limit": 5}).json()
+    top = j["results"][0]
+    assert top["label"] == "Yasamal rayonu"
+    assert {"lat", "lon", "h3_id", "is_residential", "match_score"} <= set(top)
+
+
+def test_search_validation(client):
+    assert client.get("/search", params={"q": "a"}).status_code == 422
+    assert client.get("/search", params={"q": "baki", "limit": 500}).status_code == 422
+
+
+def test_cors(client):
+    r = client.get("/", headers={"Origin": "http://localhost:3000"})
+    assert r.headers.get("access-control-allow-origin") in {"*", "http://localhost:3000"}

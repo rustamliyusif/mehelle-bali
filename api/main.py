@@ -1,0 +1,173 @@
+import math
+import os
+from contextlib import asynccontextmanager
+
+import h3
+import numpy as np
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from api.models import (CompareResponse, Component, Feature, FeatureCollection, HexProperties, Info, Location,
+                        ScoreResponse, SearchResponse, SearchResult)
+from api.store import COMPONENTS, Store
+
+ATTRIBUTION = "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
+MAX_FEATURES = 20000
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.store = Store()
+    yield
+
+
+app = FastAPI(title="Məhəllə Balı API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",")],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
+
+def get_store(request: Request) -> Store:
+    return request.app.state.store
+
+
+def weight_params(
+    w_transport: float | None = Query(None, ge=0, le=100),
+    w_education: float | None = Query(None, ge=0, le=100),
+    w_daily: float | None = Query(None, ge=0, le=100),
+    w_green: float | None = Query(None, ge=0, le=100),
+    w_noise: float | None = Query(None, ge=0, le=100),
+    w_heat: float | None = Query(None, ge=0, le=100),
+    store: Store = Depends(get_store),
+) -> dict[str, float]:
+    w = store.weights({"transport": w_transport, "education": w_education, "daily": w_daily,
+                       "green": w_green, "noise": w_noise, "heat": w_heat})
+    if sum(w.values()) <= 0:
+        raise HTTPException(422, "Çəkilərin cəmi sıfırdan böyük olmalıdır")
+    return w
+
+
+def clean(v):
+    if v is None:
+        return None
+    if isinstance(v, float) and math.isnan(v):
+        return None
+    return v
+
+
+def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location | None = None) -> ScoreResponse:
+    i = store.row(h3_id)
+    if i is None:
+        return ScoreResponse(h3_id=h3_id, in_coverage=False, is_residential=False, query=query,
+                             message="Bu nöqtə hazırkı data əhatəsindən kənardadır")
+    r = store.df.iloc[i]
+    center = Location(lat=float(r["lat"]), lon=float(r["lon"]))
+    if not bool(r["is_residential"]):
+        return ScoreResponse(h3_id=h3_id, in_coverage=True, is_residential=False, query=query, center=center,
+                             message="Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir")
+    final, eff = store.final_scores(np.array([i]), w)
+    comps = []
+    for j, (k, (col, label)) in enumerate(COMPONENTS.items()):
+        s = clean(r[col])
+        comps.append(Component(key=k, label=label, score=None if s is None else round(float(s), 1),
+                               weight_pct=round(float(eff[0, j]), 1), available=s is not None))
+    total = sum(w.values())
+    return ScoreResponse(
+        h3_id=h3_id, in_coverage=True, is_residential=True, query=query, center=center,
+        region=clean(r["region"]), raion=clean(r["raion"]), place=clean(r["place"]),
+        final_score=round(float(final[0]), 1), is_estimate=bool(r["is_estimate"]), reliability=r["reliability"],
+        components=comps, missing_components=[c.label for c in comps if not c.available],
+        explanations=list(r["explanations"]), weights={k: round(v / total * 100, 1) for k, v in w.items()},
+        sources=r["sources"], computed_at=r["computed_at"],
+    )
+
+
+def parse_point(s: str, name: str) -> tuple[float, float]:
+    try:
+        lat, lon = (float(x) for x in s.split(","))
+    except ValueError:
+        raise HTTPException(422, f"`{name}` formatı: lat,lon")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(422, f"`{name}` koordinatları yanlışdır")
+    return lat, lon
+
+
+@app.get("/", response_model=Info)
+def info(store: Store = Depends(get_store)):
+    r = store.df.iloc[0]
+    return Info(name="Məhəllə Balı API", hexagons=len(store.df), residential=int(store.residential.sum()),
+                default_weights=store.default_weights, sources=r["sources"], computed_at=r["computed_at"],
+                attribution=ATTRIBUTION)
+
+
+@app.get("/score", response_model=ScoreResponse, response_model_exclude_none=True)
+def score(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180),
+          w: dict = Depends(weight_params), store: Store = Depends(get_store)):
+    return build_score(store, store.cell(lat, lon), w, Location(lat=lat, lon=lon))
+
+
+@app.get("/hex/{h3_id}", response_model=ScoreResponse, response_model_exclude_none=True)
+def hex_score(h3_id: str = Path(...), w: dict = Depends(weight_params), store: Store = Depends(get_store)):
+    if not h3.is_valid_cell(h3_id) or h3.get_resolution(h3_id) != 9:
+        raise HTTPException(422, "Yanlış H3 ID (resolution 9 gözlənilir)")
+    return build_score(store, h3_id, w)
+
+
+@app.get("/compare", response_model=CompareResponse, response_model_exclude_none=True)
+def compare(a: str = Query(..., examples=["40.4028,49.8706"]), b: str = Query(..., examples=["40.4719,49.7552"]),
+            w: dict = Depends(weight_params), store: Store = Depends(get_store)):
+    la, lo = parse_point(a, "a")
+    lb, mb = parse_point(b, "b")
+    ra = build_score(store, store.cell(la, lo), w, Location(lat=la, lon=lo))
+    rb = build_score(store, store.cell(lb, mb), w, Location(lat=lb, lon=mb))
+    diff = None
+    if ra.is_residential and rb.is_residential:
+        diff = {"final_score": round(ra.final_score - rb.final_score, 1)}
+        for ca, cb in zip(ra.components, rb.components):
+            diff[ca.key] = None if ca.score is None or cb.score is None else round(ca.score - cb.score, 1)
+    return CompareResponse(a=ra, b=rb, diff_a_minus_b=diff)
+
+
+@app.get("/hexes", response_model=FeatureCollection)
+def hexes(bbox: str = Query(..., examples=["49.80,40.36,49.90,40.42"], description="minlon,minlat,maxlon,maxlat"),
+          w: dict = Depends(weight_params), store: Store = Depends(get_store)):
+    try:
+        minlon, minlat, maxlon, maxlat = (float(x) for x in bbox.split(","))
+    except ValueError:
+        raise HTTPException(422, "`bbox` formatı: minlon,minlat,maxlon,maxlat")
+    if minlon >= maxlon or minlat >= maxlat:
+        raise HTTPException(422, "`bbox` min dəyərləri max-dan kiçik olmalıdır")
+    rows = store.in_bbox(minlon, minlat, maxlon, maxlat)
+    if len(rows) > MAX_FEATURES:
+        raise HTTPException(413, f"Bbox çox böyükdür: {len(rows)} hexagon (limit {MAX_FEATURES})")
+    final, _ = store.final_scores(rows, w)
+    ids = store.df["h3_id"].to_numpy()[rows]
+    rel = store.df["reliability"].to_numpy()[rows]
+    feats = []
+    for h, f, r in zip(ids, final, rel):
+        ring = [[round(lon, 6), round(lat, 6)] for lat, lon in h3.cell_to_boundary(h)]
+        ring.append(ring[0])
+        feats.append(Feature(geometry={"type": "Polygon", "coordinates": [ring]},
+                             properties=HexProperties(h3_id=h, final_score=round(float(f), 1), reliability=r)))
+    total = sum(w.values())
+    return FeatureCollection(features=feats, count=len(feats), weights={k: round(v / total * 100, 1) for k, v in w.items()})
+
+
+@app.get("/search", response_model=SearchResponse, response_model_exclude_none=True)
+def search(q: str = Query(..., min_length=2, max_length=100), limit: int = Query(10, ge=1, le=50),
+           w: dict = Depends(weight_params), store: Store = Depends(get_store)):
+    hits = store.search(q, limit)
+    out = []
+    if hits:
+        rows = np.array([store.row(h["h3_id"]) for h in hits])
+        final, _ = store.final_scores(rows, w)
+        for h, f, i in zip(hits, final, rows):
+            out.append(SearchResult(
+                label=h["label"], matched=h["alt"], kind=h["kind"], subtype=clean(h["subtype"]),
+                lat=h["lat"], lon=h["lon"], h3_id=h["h3_id"], region=clean(h["region"]), raion=clean(h["raion"]),
+                near_place=clean(h["near_place"]), match_score=round(float(h["match_score"]), 1),
+                is_residential=bool(store.residential[i]), final_score=None if np.isnan(f) else round(float(f), 1)))
+    return SearchResponse(query=q, results=out)

@@ -1,0 +1,93 @@
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class Component(BaseModel):
+    key: str
+    label: str
+    score: float | None = Field(None, description="0–100; null: data yoxdur")
+    weight_pct: float = Field(description="Bu hexagonda faktiki istifadə olunan çəki, %")
+    available: bool
+
+
+class Location(BaseModel):
+    lat: float
+    lon: float
+
+
+class ScoreResponse(BaseModel):
+    h3_id: str | None = None
+    in_coverage: bool
+    is_residential: bool
+    query: Location | None = None
+    center: Location | None = None
+    region: str | None = None
+    raion: str | None = None
+    place: str | None = None
+    final_score: float | None = None
+    is_estimate: bool | None = None
+    reliability: Literal["high", "medium", "low"] | None = None
+    components: list[Component] | None = None
+    missing_components: list[str] | None = None
+    explanations: list[str] | None = None
+    weights: dict[str, float] | None = None
+    sources: str | None = None
+    computed_at: str | None = None
+    message: str | None = None
+
+
+class CompareResponse(BaseModel):
+    a: ScoreResponse
+    b: ScoreResponse
+    diff_a_minus_b: dict[str, float | None] | None = None
+
+
+class HexProperties(BaseModel):
+    h3_id: str
+    final_score: float | None
+    reliability: str
+
+
+class Feature(BaseModel):
+    type: Literal["Feature"] = "Feature"
+    geometry: dict[str, Any]
+    properties: HexProperties
+
+
+class FeatureCollection(BaseModel):
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[Feature]
+    weights: dict[str, float]
+    count: int
+
+
+class SearchResult(BaseModel):
+    label: str
+    matched: str
+    kind: Literal["place", "street", "poi", "address"]
+    subtype: str | None = None
+    lat: float
+    lon: float
+    h3_id: str
+    region: str | None = None
+    raion: str | None = None
+    near_place: str | None = None
+    match_score: float
+    is_residential: bool
+    final_score: float | None = None
+
+
+class SearchResponse(BaseModel):
+    query: str
+    results: list[SearchResult]
+
+
+class Info(BaseModel):
+    name: str
+    hexagons: int
+    residential: int
+    default_weights: dict[str, float]
+    sources: str
+    computed_at: str
+    attribution: str

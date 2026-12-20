@@ -1,0 +1,778 @@
+# 07 — API
+
+FastAPI, PostGIS-siz. Startup-da `06_final.parquet` və `search_index.parquet` yaddaşa yüklənir, sətirlər `h3_id` üzrə indekslənir. Grid-də 18,121 hexagon var, onlardan 7,638-i yaşayış hexagonudur. Bütün endpointlər `GET`-dir. Avtomatik OpenAPI sənədi `/docs`-dadır.
+
+## İşə salma
+
+```bash
+uv sync
+uv run python pipeline/07_search_index.py
+uv run uvicorn api.main:app --reload
+```
+
+```bash
+uv run pytest
+```
+
+Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (default `pipeline/config.yaml`), `CORS_ORIGINS` (vergüllə ayrılmış siyahı, default `*`), `PORT` (Docker).
+
+## Ümumi qaydalar
+
+- **Çəkilər.** Bütün bal endpointləri (`/score`, `/hex`, `/compare`, `/hexes`, `/search`) isteğe bağlı `w_transport`, `w_education`, `w_daily`, `w_green`, `w_noise`, `w_heat` parametrlərini qəbul edir (0–100). Verilməyən çəki `config.yaml`-dakı default-u saxlayır. Çəkilər nisbidir və cəmi 100 olmaq məcburiyyətində deyil: cavabda `weights` faizlə normallaşdırılmış qiymətləri göstərir. Çəkilərin cəmi 0 olarsa, 422 qaytarılır.
+- **Data yoxdursa.** Komponent `null`-dursa, onun çəkisi qalanlara mütənasib paylanır. Bu halda `components[].available=false`, `weight_pct=0` olur və komponentin adı `missing_components`-ə yazılır.
+- **Yaşayış olmayan hexagon** 404 deyil, `200` qaytarır: `{"is_residential": false, "in_coverage": true, ...}`.
+- **Əhatədən kənar nöqtə** üçün `in_coverage=false` qaytarılır, çünki grid hazırda BBBike kəsiyi ilə məhdudlaşır (02-h3-grid).
+- `null` sahələr cavablardan çıxarılır. Komponentin `score`-u `null`-dursa, o da cavabda görünmür, `available=false` qalır.
+- Atribusiya `GET /`-dadır: © OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0).
+
+## GET /
+
+Servis haqqında məlumat və default çəkilər.
+
+```
+GET /
+```
+
+Status `200`
+
+```json
+{
+  "name": "Məhəllə Balı API",
+  "hexagons": 18121,
+  "residential": 7638,
+  "default_weights": {
+    "transport": 25.0,
+    "education": 20.0,
+    "daily": 20.0,
+    "green": 15.0,
+    "noise": 10.0,
+    "heat": 10.0
+  },
+  "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
+  "computed_at": "2026-12-19T14:50:41+00:00",
+  "attribution": "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
+}
+```
+
+## GET /score?lat=&lon=
+
+Nöqtənin düşdüyü res 9 hexagonun balı. `center` hexagonun mərkəzi, `query` göndərilən nöqtədir.
+
+```
+GET /score?lat=40.4028&lon=49.8706
+```
+
+Status `200`
+
+```json
+{
+  "h3_id": "892ce580a53ffff",
+  "in_coverage": true,
+  "is_residential": true,
+  "query": {
+    "lat": 40.4028,
+    "lon": 49.8706
+  },
+  "center": {
+    "lat": 40.40187929510428,
+    "lon": 49.870937409412456
+  },
+  "region": "Bakı",
+  "raion": "Nərimanov rayonu",
+  "place": "Dərnəgül",
+  "final_score": 97.3,
+  "is_estimate": false,
+  "reliability": "high",
+  "components": [
+    {
+      "key": "transport",
+      "label": "Nəqliyyat",
+      "score": 100.0,
+      "weight_pct": 25.0,
+      "available": true
+    },
+    {
+      "key": "education",
+      "label": "Təhsil",
+      "score": 97.9,
+      "weight_pct": 20.0,
+      "available": true
+    },
+    {
+      "key": "daily",
+      "label": "Gündəlik ehtiyac",
+      "score": 100.0,
+      "weight_pct": 20.0,
+      "available": true
+    },
+    {
+      "key": "green",
+      "label": "Yaşıllıq",
+      "score": 92.6,
+      "weight_pct": 15.0,
+      "available": true
+    },
+    {
+      "key": "noise",
+      "label": "Səs-küy",
+      "score": 100.0,
+      "weight_pct": 10.0,
+      "available": true
+    },
+    {
+      "key": "heat",
+      "label": "İstilik",
+      "score": 88.2,
+      "weight_pct": 10.0,
+      "available": true
+    }
+  ],
+  "missing_components": [],
+  "explanations": [
+    "Metroya 3 dəq piyada",
+    "Avtobus dayanacağına 2 dəq",
+    "15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 6 dəq",
+    "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
+    "Ən yaxın böyük park (≥0.5 ha) 1 dəq",
+    "Yaşıllıq indeksi (NDVI) 0.34",
+    "Magistral yola və ya dəmiryoluna 440 m",
+    "Yay səth temperaturu 40.4°C"
+  ],
+  "weights": {
+    "transport": 25.0,
+    "education": 20.0,
+    "daily": 20.0,
+    "green": 15.0,
+    "noise": 10.0,
+    "heat": 10.0
+  },
+  "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
+  "computed_at": "2026-12-19T14:50:41+00:00"
+}
+```
+
+Xüsusi çəkilərlə (yalnız nəqliyyat və yaşıllıq):
+
+```
+GET /score?lat=40.4028&lon=49.8706&w_transport=30&w_education=0&w_daily=0&w_green=20&w_noise=0&w_heat=0
+```
+
+Status `200`
+
+```json
+{
+  "h3_id": "892ce580a53ffff",
+  "in_coverage": true,
+  "is_residential": true,
+  "query": {
+    "lat": 40.4028,
+    "lon": 49.8706
+  },
+  "center": {
+    "lat": 40.40187929510428,
+    "lon": 49.870937409412456
+  },
+  "region": "Bakı",
+  "raion": "Nərimanov rayonu",
+  "place": "Dərnəgül",
+  "final_score": 97.0,
+  "is_estimate": false,
+  "reliability": "high",
+  "components": [
+    {
+      "key": "transport",
+      "label": "Nəqliyyat",
+      "score": 100.0,
+      "weight_pct": 60.0,
+      "available": true
+    },
+    {
+      "key": "education",
+      "label": "Təhsil",
+      "score": 97.9,
+      "weight_pct": 0.0,
+      "available": true
+    },
+    {
+      "key": "daily",
+      "label": "Gündəlik ehtiyac",
+      "score": 100.0,
+      "weight_pct": 0.0,
+      "available": true
+    },
+    {
+      "key": "green",
+      "label": "Yaşıllıq",
+      "score": 92.6,
+      "weight_pct": 40.0,
+      "available": true
+    },
+    {
+      "key": "noise",
+      "label": "Səs-küy",
+      "score": 100.0,
+      "weight_pct": 0.0,
+      "available": true
+    },
+    {
+      "key": "heat",
+      "label": "İstilik",
+      "score": 88.2,
+      "weight_pct": 0.0,
+      "available": true
+    }
+  ],
+  "missing_components": [],
+  "explanations": [
+    "Metroya 3 dəq piyada",
+    "Avtobus dayanacağına 2 dəq",
+    "15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 6 dəq",
+    "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
+    "Ən yaxın böyük park (≥0.5 ha) 1 dəq",
+    "Yaşıllıq indeksi (NDVI) 0.34",
+    "Magistral yola və ya dəmiryoluna 440 m",
+    "Yay səth temperaturu 40.4°C"
+  ],
+  "weights": {
+    "transport": 60.0,
+    "education": 0.0,
+    "daily": 0.0,
+    "green": 40.0,
+    "noise": 0.0,
+    "heat": 0.0
+  },
+  "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
+  "computed_at": "2026-12-19T14:50:41+00:00"
+}
+```
+
+LST-si olmayan hexagon (`missing_components`):
+
+```
+GET /score?lat=40.53195&lon=49.48849
+```
+
+Status `200`
+
+```json
+{
+  "h3_id": "892c0b28867ffff",
+  "in_coverage": true,
+  "is_residential": true,
+  "query": {
+    "lat": 40.53195,
+    "lon": 49.48849
+  },
+  "center": {
+    "lat": 40.53195236678533,
+    "lon": 49.48848901082024
+  },
+  "region": "Abşeron rayonu",
+  "place": "Çaylı",
+  "final_score": 12.2,
+  "is_estimate": true,
+  "reliability": "low",
+  "components": [
+    {
+      "key": "transport",
+      "label": "Nəqliyyat",
+      "score": 0.0,
+      "weight_pct": 27.8,
+      "available": true
+    },
+    {
+      "key": "education",
+      "label": "Təhsil",
+      "score": 0.0,
+      "weight_pct": 22.2,
+      "available": true
+    },
+    {
+      "key": "daily",
+      "label": "Gündəlik ehtiyac",
+      "score": 0.0,
+      "weight_pct": 22.2,
+      "available": true
+    },
+    {
+      "key": "green",
+      "label": "Yaşıllıq",
+      "score": 6.4,
+      "weight_pct": 16.7,
+      "available": true
+    },
+    {
+      "key": "noise",
+      "label": "Səs-küy",
+      "score": 100.0,
+      "weight_pct": 11.1,
+      "available": true
+    },
+    {
+      "key": "heat",
+      "label": "İstilik",
+      "weight_pct": 0.0,
+      "available": false
+    }
+  ],
+  "missing_components": [
+    "İstilik"
+  ],
+  "explanations": [
+    "Metroya piyada 60 dəqiqədən çox",
+    "Avtobus dayanacağına 60+ dəq",
+    "15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq",
+    "15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq",
+    "Ən yaxın böyük park (≥0.5 ha) 60+ dəq",
+    "Yaşıllıq indeksi (NDVI) 0.11",
+    "Magistral yola və ya dəmiryoluna 4200 m",
+    "Səth temperaturu: data yoxdur"
+  ],
+  "weights": {
+    "transport": 25.0,
+    "education": 20.0,
+    "daily": 20.0,
+    "green": 15.0,
+    "noise": 10.0,
+    "heat": 10.0
+  },
+  "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
+  "computed_at": "2026-12-19T14:50:41+00:00"
+}
+```
+
+Əhatədən kənar nöqtə:
+
+```
+GET /score?lat=41.5&lon=48.0
+```
+
+Status `200`
+
+```json
+{
+  "h3_id": "892c09c2c0bffff",
+  "in_coverage": false,
+  "is_residential": false,
+  "query": {
+    "lat": 41.5,
+    "lon": 48.0
+  },
+  "message": "Bu nöqtə hazırkı data əhatəsindən kənardadır"
+}
+```
+
+## GET /hex/{h3_id}
+
+`/score` ilə eyni cavab, H3 ID ilə. Yanlış ID və ya res 9 olmayan ID üçün 422 qaytarılır.
+
+```
+GET /hex/892c0b28803ffff
+```
+
+Status `200`
+
+```json
+{
+  "h3_id": "892c0b28803ffff",
+  "in_coverage": true,
+  "is_residential": false,
+  "center": {
+    "lat": 40.53508884001602,
+    "lon": 49.476453121494394
+  },
+  "message": "Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir"
+}
+```
+
+## GET /compare?a=lat,lon&b=lat,lon
+
+İki ünvanın yan-yana müqayisəsi. `diff_a_minus_b` yalnız hər iki nöqtə yaşayış hexagonu olanda verilir. Komponentlərdən biri bir tərəfdə `null`-dursa, fərq də `null` olur.
+
+```
+GET /compare?a=40.4028,49.8706&b=40.4719,49.7552
+```
+
+Status `200`
+
+```json
+{
+  "a": {
+    "h3_id": "892ce580a53ffff",
+    "in_coverage": true,
+    "is_residential": true,
+    "query": {
+      "lat": 40.4028,
+      "lon": 49.8706
+    },
+    "center": {
+      "lat": 40.40187929510428,
+      "lon": 49.870937409412456
+    },
+    "region": "Bakı",
+    "raion": "Nərimanov rayonu",
+    "place": "Dərnəgül",
+    "final_score": 97.3,
+    "is_estimate": false,
+    "reliability": "high",
+    "components": [
+      {
+        "key": "transport",
+        "label": "Nəqliyyat",
+        "score": 100.0,
+        "weight_pct": 25.0,
+        "available": true
+      },
+      {
+        "key": "education",
+        "label": "Təhsil",
+        "score": 97.9,
+        "weight_pct": 20.0,
+        "available": true
+      },
+      {
+        "key": "daily",
+        "label": "Gündəlik ehtiyac",
+        "score": 100.0,
+        "weight_pct": 20.0,
+        "available": true
+      },
+      {
+        "key": "green",
+        "label": "Yaşıllıq",
+        "score": 92.6,
+        "weight_pct": 15.0,
+        "available": true
+      },
+      {
+        "key": "noise",
+        "label": "Səs-küy",
+        "score": 100.0,
+        "weight_pct": 10.0,
+        "available": true
+      },
+      {
+        "key": "heat",
+        "label": "İstilik",
+        "score": 88.2,
+        "weight_pct": 10.0,
+        "available": true
+      }
+    ],
+    "missing_components": [],
+    "explanations": [
+      "Metroya 3 dəq piyada",
+      "Avtobus dayanacağına 2 dəq",
+      "15 dəqiqədə 8 məktəb, 6 bağça; ən yaxın məktəb 6 dəq",
+      "15 dəqiqədə 43 market, 22 aptek; poliklinikaya 4 dəq",
+      "Ən yaxın böyük park (≥0.5 ha) 1 dəq",
+      "Yaşıllıq indeksi (NDVI) 0.34",
+      "Magistral yola və ya dəmiryoluna 440 m",
+      "Yay səth temperaturu 40.4°C"
+    ],
+    "weights": {
+      "transport": 25.0,
+      "education": 20.0,
+      "daily": 20.0,
+      "green": 15.0,
+      "noise": 10.0,
+      "heat": 10.0
+    },
+    "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
+    "computed_at": "2026-12-19T14:50:41+00:00"
+  },
+  "b": {
+    "h3_id": "892ce5821b3ffff",
+    "in_coverage": true,
+    "is_residential": true,
+    "query": {
+      "lat": 40.4719,
+      "lon": 49.7552
+    },
+    "center": {
+      "lat": 40.4711489962215,
+      "lon": 49.75436201202949
+    },
+    "region": "Abşeron rayonu",
+    "place": "Masazır",
+    "final_score": 49.7,
+    "is_estimate": false,
+    "reliability": "medium",
+    "components": [
+      {
+        "key": "transport",
+        "label": "Nəqliyyat",
+        "score": 0.0,
+        "weight_pct": 27.8,
+        "available": true
+      },
+      {
+        "key": "education",
+        "label": "Təhsil",
+        "score": 80.3,
+        "weight_pct": 22.2,
+        "available": true
+      },
+      {
+        "key": "daily",
+        "label": "Gündəlik ehtiyac",
+        "score": 80.7,
+        "weight_pct": 22.2,
+        "available": true
+      },
+      {
+        "key": "green",
+        "label": "Yaşıllıq",
+        "score": 17.1,
+        "weight_pct": 16.7,
+        "available": true
+      },
+      {
+        "key": "noise",
+        "label": "Səs-küy",
+        "score": 100.0,
+        "weight_pct": 11.1,
+        "available": true
+      },
+      {
+        "key": "heat",
+        "label": "İstilik",
+        "weight_pct": 0.0,
+        "available": false
+      }
+    ],
+    "missing_components": [
+      "İstilik"
+    ],
+    "explanations": [
+      "Metroya piyada 60 dəqiqədən çox",
+      "Avtobus dayanacağına 16 dəq",
+      "15 dəqiqədə 2 məktəb, 3 bağça; ən yaxın məktəb 10 dəq",
+      "15 dəqiqədə 33 market, 1 aptek; poliklinikaya 7 dəq",
+      "Ən yaxın böyük park (≥0.5 ha) 24 dəq",
+      "Yaşıllıq indeksi (NDVI) 0.20",
+      "Magistral yola və ya dəmiryoluna 1010 m",
+      "Səth temperaturu: data yoxdur"
+    ],
+    "weights": {
+      "transport": 25.0,
+      "education": 20.0,
+      "daily": 20.0,
+      "green": 15.0,
+      "noise": 10.0,
+      "heat": 10.0
+    },
+    "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
+    "computed_at": "2026-12-19T14:50:41+00:00"
+  },
+  "diff_a_minus_b": {
+    "final_score": 47.6,
+    "transport": 100.0,
+    "education": 17.6,
+    "daily": 19.3,
+    "green": 75.5,
+    "noise": 0.0,
+    "heat": null
+  }
+}
+```
+
+## GET /hexes?bbox=minlon,minlat,maxlon,maxlat
+
+Xəritə üçün GeoJSON `FeatureCollection`. Yalnız mərkəzi bbox-a düşən yaşayış hexagonları qaytarılır. Hər feature-un `properties`-ində yalnız `h3_id`, `final_score`, `reliability` var. Limit 20,000 feature-dur, bütün grid bu limitə sığır. Yanlış bbox üçün 422, limiti aşanda 413 qaytarılır. Nümunədə yalnız ilk feature göstərilib.
+
+```
+GET /hexes?bbox=49.86,40.40,49.88,40.41
+```
+
+Status `200`
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              49.873757,
+              40.409027
+            ],
+            [
+              49.875408,
+              40.407602
+            ],
+            [
+              49.877764,
+              40.407965
+            ],
+            [
+              49.878469,
+              40.409752
+            ],
+            [
+              49.876818,
+              40.411176
+            ],
+            [
+              49.874461,
+              40.410814
+            ],
+            [
+              49.873757,
+              40.409027
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "h3_id": "892ce580a03ffff",
+        "final_score": 53.4,
+        "reliability": "high"
+      }
+    }
+  ],
+  "weights": {
+    "transport": 25.0,
+    "education": 20.0,
+    "daily": 20.0,
+    "green": 15.0,
+    "noise": 10.0,
+    "heat": 10.0
+  },
+  "count": 15
+}
+```
+
+## GET /search?q=&limit=
+
+Lokal ünvan axtarışı, xarici servis istifadə olunmur. İndeks `pipeline/07_search_index.py` ilə BBBike .pbf-dən qurulur (`data/processed/search_index.parquet`):
+
+- **küçələr** (7,475): adı olan `highway` xətləri. Eyni adlı seqmentlər 300 m məsafəyə qədər bir yazıya birləşdirilir, nöqtə xəttin üzərindədir.
+- **ünvanlar** (7,329): `addr:street` + `addr:housenumber` olan obyektlər.
+- **məkanlar** (515): `place=*` (məhəllə, qəsəbə və s.) və OSM-də poliqonu tam olan 5 rayon.
+- **POI** (22,050): adı olan `amenity`, `shop`, `leisure`, `tourism`, `healthcare`, `office`, `historic` obyektləri və metro stansiyaları.
+- Hər obyekt `name:az`, `name`, `name:en`, `name:ru`, `alt_name`, `old_name` adlarının hər biri ilə indekslənir. Yalnız grid daxilindəki obyektlər saxlanılır.
+
+Normallaşdırma (`api/text.py`): kiçik hərf, `ə→e, ı→i, ö→o, ü→u, ş→s, ç→c, ğ→g`, kiril hərfləri latına çevrilir, durğu işarələri silinir. Bu qayda ilə `nerimanov`, `NƏRİMANOV` və `Нариманов` sorğuları eyni nəticəyə gəlir. Uyğunluq `rapidfuzz` `WRatio` ilə hesablanır (hədd 60). Tam uyğunluq +15, söz başlanğıcına uyğunluq +8 bonus alır. Bərabər nəticələr növə görə sıralanır: rayon, məkan, küçə və metro, POI, ünvan. Eyni adlı küçələr arasında uzun olan yuxarıda çıxır. Eyni addan ən çox 3 nəticə qaytarılır, `near_place` onları bir-birindən ayırmağa kömək edir.
+
+```
+GET /search?q=nerimanov&limit=3
+```
+
+Status `200`
+
+```json
+{
+  "query": "nerimanov",
+  "results": [
+    {
+      "label": "Nərimanov rayonu",
+      "matched": "Nərimanov",
+      "kind": "place",
+      "subtype": "rayon",
+      "lat": 40.410693,
+      "lon": 49.861804,
+      "h3_id": "892ce580e6fffff",
+      "region": "Bakı",
+      "raion": "Nərimanov rayonu",
+      "near_place": "Dərnəgül",
+      "match_score": 100.0,
+      "is_residential": true,
+      "final_score": 74.9
+    },
+    {
+      "label": "Nərimanov küç.",
+      "matched": "Nərimanov küç.",
+      "kind": "street",
+      "subtype": "residential",
+      "lat": 40.435205,
+      "lon": 49.976647,
+      "h3_id": "892ce58ecb7ffff",
+      "region": "Bakı",
+      "near_place": "Bülbülə",
+      "match_score": 100.0,
+      "is_residential": true,
+      "final_score": 68.1
+    },
+    {
+      "label": "Nərimanov küç.",
+      "matched": "Nərimanov küç.",
+      "kind": "street",
+      "subtype": "residential",
+      "lat": 40.571113,
+      "lon": 49.719657,
+      "h3_id": "892ce59441bffff",
+      "region": "Abşeron rayonu",
+      "near_place": "Corat",
+      "match_score": 100.0,
+      "is_residential": true,
+      "final_score": 30.2
+    }
+  ]
+}
+```
+
+```
+GET /search?q=icerisheher&limit=2
+```
+
+Status `200`
+
+```json
+{
+  "query": "icerisheher",
+  "results": [
+    {
+      "label": "İçərişəhər",
+      "matched": "Icherisheher",
+      "kind": "poi",
+      "subtype": "transport",
+      "lat": 40.365959,
+      "lon": 49.831647,
+      "h3_id": "892ce581e97ffff",
+      "region": "Bakı",
+      "near_place": "Bakı",
+      "match_score": 95.7,
+      "is_residential": true,
+      "final_score": 78.7
+    },
+    {
+      "label": "İçəri Şəhər",
+      "matched": "İçəri Şəhər",
+      "kind": "place",
+      "subtype": "neighbourhood",
+      "lat": 40.366091,
+      "lon": 49.834707,
+      "h3_id": "892ce581c4bffff",
+      "region": "Bakı",
+      "near_place": "Bakı",
+      "match_score": 90.9,
+      "is_residential": true,
+      "final_score": 71.7
+    }
+  ]
+}
+```
+
+## Deploy (Railway)
+
+- `Dockerfile`: `python:3.12-slim` + `uv`. Image-ə yalnız API asılılıqları quraşdırılır (`uv sync --no-default-groups`): fastapi, uvicorn, pandas, pyarrow, h3, pyyaml, rapidfuzz. Pipeline asılılıqları (osmnx, dask, rasterio və s.) `pipeline` qrupundadır və image-ə daxil deyil. Lokal `uv sync` isə hər iki qrupu quraşdırır.
+- `railway.json`: Dockerfile builder, healthcheck `/`.
+- Docker daemon bu mühitdə olmadığı üçün image qurulmayıb. Dockerfile addımları ayrıca mühitdə təkrarlanıb yoxlanıb: yalnız API asılılıqları quraşdırılıb, uvicorn qalxıb və `/score`, `/search` cavab verib.
+- **Açıq məsələ:** Dockerfile `data/processed/06_final.parquet` və `search_index.parquet` fayllarını image-ə kopyalayır (cəmi ~3.3 MB). Amma `data/` `.gitignore`-dadır, ona görə Railway GitHub-dan build edəndə bu fayllar build kontekstində olmayacaq. Deploy-dan əvvəl seçim lazımdır.
+- Deploy edilməyib.
+
+## Testlər
+
+`api/tests/test_api.py`: 25 test, hamısı keçir. Yoxlanılanlar:
+- info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
+- yaşayış olmayan və əhatədən kənar hexagonlar;
+- xüsusi çəkilər, sıfır və mənfi çəkilər;
+- çatışmayan komponentin çəkisinin paylanması;
+- API balının pipeline balı ilə eyni çıxması;
+- azərbaycan hərfləri və kiril yazılışı ilə axtarış;
+- CORS. Testlər real data fayllarından istifadə edir, fayllar yoxdursa skip olunur.
