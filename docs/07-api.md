@@ -763,7 +763,7 @@ Status `200`
 - `Dockerfile`: `python:3.12-slim` + `uv`. Image-ə yalnız API asılılıqları quraşdırılır (`uv sync --no-default-groups`): fastapi, uvicorn, pandas, pyarrow, h3, pyyaml, rapidfuzz. Pipeline asılılıqları (osmnx, dask, rasterio və s.) `pipeline` qrupundadır və image-ə daxil deyil. Lokal `uv sync` isə hər iki qrupu quraşdırır.
 - `railway.json`: Dockerfile builder, healthcheck `/`.
 - Docker daemon bu mühitdə olmadığı üçün image qurulmayıb. Dockerfile addımları ayrıca mühitdə təkrarlanıb yoxlanıb: yalnız API asılılıqları quraşdırılıb, uvicorn qalxıb və `/score`, `/search` cavab verib.
-- **Açıq məsələ:** Dockerfile `data/processed/06_final.parquet` və `search_index.parquet` fayllarını image-ə kopyalayır (cəmi ~3.3 MB). Amma `data/` `.gitignore`-dadır, ona görə Railway GitHub-dan build edəndə bu fayllar build kontekstində olmayacaq. Deploy-dan əvvəl seçim lazımdır.
+- **API data faylları repodadır:** `data/processed/06_final.parquet` və `data/processed/search_index.parquet` (cəmi ~3.3 MB). `.gitignore` `data/*` qaydası ilə qalan bütün datanı ignore edir, yalnız bu iki fayl istisnadır. Bu yolla Railway GitHub-dan build edəndə fayllar build kontekstində olur. Pipeline yenidən işlədiləndə (06 və ya 07) bu iki faylı da commit etmək lazımdır, əks halda API köhnə balları göstərəcək.
 - Deploy edilməyib.
 
 ## Testlər
