@@ -239,8 +239,13 @@ export default function ScoreCard({
             )}
           </h2>
           {sub && (
-            <div className="truncate text-sm text-fg-muted" data-testid="place-subtitle">
-              {sub}
+            <div className="mt-0.5 text-sm leading-snug text-pretty break-words text-fg-muted" data-testid="place-subtitle">
+              {sub.split(" · ").map((part, i) => (
+                <span key={i}>
+                  {i > 0 && "\u00a0· "}
+                  {part}
+                </span>
+              ))}
             </div>
           )}
           {data.is_residential && (

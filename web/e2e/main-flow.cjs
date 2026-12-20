@@ -7,6 +7,8 @@ const OUT = path.resolve(__dirname, "../../docs/08-frontend");
 const SHOTS = process.env.SHOTS !== "0";
 const ONBOARDED = () => localStorage.setItem("mehelle-bali:onboarded", "1");
 
+const subText = async (p) => (await p.textContent('[data-testid="place-subtitle"]')).replace(/\u00a0/g, " ");
+
 let passed = 0;
 function assert(cond, msg) {
   if (!cond) throw new Error(`FAIL: ${msg}`);
@@ -122,7 +124,7 @@ async function placeNames(browser, errors) {
   await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector("#score-title")?.textContent.startsWith("Avtovağzal"), null, { timeout: 15000 });
   assert((await title(page)) === "Avtovağzal", "yer adı: Avtovağzal axtarışı → başlıq \"Avtovağzal\"");
-  const sub = await page.textContent('[data-testid="place-subtitle"]');
+  const sub = await subText(page);
   assert(sub.endsWith("Binəqədi rayonu · Bakı"), `yer adı: alt sətirdə məhəllə/rayon (${sub})`);
   assert(new URL(page.url()).searchParams.get("ad") === "Avtovağzal", "yer adı: seçilmiş ad URL-də (ad=) saxlanılır");
   const metro = await page.textContent('[data-testid="metro-line"]');
@@ -157,7 +159,7 @@ async function placeNames(browser, errors) {
     await page.click('[data-testid="search-result"][data-kind="place"] >> nth=0');
     await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
     await page.waitForFunction((t) => document.querySelector("#score-title")?.textContent.startsWith(t), q, { timeout: 15000 });
-    const s = await page.textContent('[data-testid="place-subtitle"]');
+    const s = await subText(page);
     assert(s.endsWith("Abşeron rayonu") && !s.split(" · ").includes("Bakı") && !s.split(" · ").includes(q), `region: ${q} → "${s}"`);
     if (q === "Xırdalan") {
       await page.click('[data-testid="share"]');
@@ -166,7 +168,7 @@ async function placeNames(browser, errors) {
       const y = await ctx.newPage();
       await y.goto(u);
       await y.waitForSelector('[data-testid="place-subtitle"]', { timeout: 30000 });
-      assert((await y.textContent('[data-testid="place-subtitle"]')) === s, "region: /yer linki eyni alt sətri göstərir");
+      assert((await subText(y)) === s, "region: /yer linki eyni alt sətri göstərir");
       const ogUrl = await y.getAttribute('meta[property="og:image"]', "content");
       assert((await y.request.get(ogUrl)).ok(), "region: OG şəkli yaranır");
       await y.close();
@@ -184,7 +186,7 @@ async function placeNames(browser, errors) {
   await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector("#score-title")?.dataset.kind, null, { timeout: 15000 });
   assert((await title(page)) === "28 May" && (await kind(page)) === "metro", "yer adı: 28 May metrosu yanında klik → metro adı");
-  assert((await page.textContent('[data-testid="place-subtitle"]')) === "Nəsimi rayonu · Bakı", "region: 28 May → \"Nəsimi rayonu · Bakı\"");
+  assert((await subText(page)) === "Nəsimi rayonu · Bakı", "region: 28 May → \"Nəsimi rayonu · Bakı\"");
 
   await page.goto(`${BASE}/?lat=40.40930&lon=49.86750`);
   await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
@@ -193,7 +195,7 @@ async function placeNames(browser, errors) {
   const rt = await title(page);
   assert(["address", "street", "place", "building", "complex"].includes(rk) && !/rayonu$/.test(rt), `yer adı: yaşayış məhəlləsində klik → ${rk} (${rt})`);
   if (rt.endsWith(" yaxınlığı") && rk !== "street") assert(await page.isVisible('[data-testid="place-distance"]'), "yer adı: 30 m-dən uzaqda \"~N m\" göstərilir");
-  assert((await page.textContent('[data-testid="place-subtitle"]')).includes("rayonu"), "yer adı: alt sətirdə rayon");
+  assert((await subText(page)).includes("rayonu"), "yer adı: alt sətirdə rayon");
 
   await page.goto(`${BASE}/?lat=40.3925&lon=49.8195`);
   await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
@@ -211,6 +213,31 @@ async function placeNames(browser, errors) {
   const cols = await page.locator('[data-testid^="compare-title-"]').allTextContents();
   assert(cols.length === 2 && cols.every((t) => t.trim() && t !== "Seçilmiş nöqtə"), `yer adı: müqayisə sütunlarında dəqiq ad (${cols.join(" | ")})`);
   await ctx.close();
+}
+
+async function subtitleWrap(browser, errors) {
+  const long = "Yeni Müşfiqabad qəsəbəsi · Binəqədi rayonu · Bakı";
+  for (const [label, opts] of [
+    ["desktop", { viewport: { width: 1280, height: 800 } }],
+    ["mobil", { ...devices["iPhone 13"] }],
+  ]) {
+    const ctx = await browser.newContext(opts);
+    await ctx.addInitScript(ONBOARDED);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${BASE}/?lat=40.47270&lon=49.61347`);
+    await page.waitForSelector('[data-testid="place-subtitle"]', { timeout: 30000 });
+    if (label === "mobil") await page.waitForSelector('[data-testid="card-panel"][data-snap]');
+    const m = await page.$eval('[data-testid="place-subtitle"]', (n) => {
+      const cs = getComputedStyle(n);
+      const lh = parseFloat(cs.lineHeight);
+      return { text: n.textContent.replace(/\u00a0/g, " "), over: n.scrollWidth - n.clientWidth, ellipsis: cs.textOverflow, ws: cs.whiteSpace, lines: Math.round(n.getBoundingClientRect().height / lh) };
+    });
+    assert(m.text === long, `alt sətir (${label}): tam mətn "${m.text}"`);
+    assert(m.over <= 0 && m.ellipsis !== "ellipsis" && m.ws !== "nowrap", `alt sətir (${label}): kəsilmir, ellipsis yoxdur`);
+    if (label === "mobil") assert(m.lines >= 2, `alt sətir (mobil): uzun ad ${m.lines} sətrə keçir`);
+    await ctx.close();
+  }
 }
 
 async function toggleAndTheme(browser, errors) {
@@ -426,6 +453,7 @@ async function screenshots(browser) {
     await search(browser, errors);
     await cardAndShare(browser, errors);
     await placeNames(browser, errors);
+    await subtitleWrap(browser, errors);
     await toggleAndTheme(browser, errors);
     await compare(browser, errors);
     await mobileSheet(browser, errors);
