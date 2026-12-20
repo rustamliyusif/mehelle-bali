@@ -29,7 +29,7 @@ export function ComponentBar({ score, available }: { score?: number | null; avai
   );
 }
 
-const badge = "inline-flex min-h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold";
+const badge = "hit-44 inline-flex min-h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold";
 
 export function EstimateBadge({ data }: { data: ScoreResponse }) {
   if (!data.is_estimate) return null;

@@ -46,7 +46,7 @@ function ToastItem({ t, onClose }: { t: Toast; onClose: () => void }) {
       {t.action && (
         <button
           type="button"
-          className="min-h-9 rounded-lg px-2 text-sm font-semibold text-accent hover:bg-surface-2"
+          className="hit-44 min-h-9 rounded-lg px-2 text-sm font-semibold text-accent hover:bg-surface-2"
           onClick={() => {
             t.action!.onClick();
             onClose();
@@ -55,7 +55,7 @@ function ToastItem({ t, onClose }: { t: Toast; onClose: () => void }) {
           {t.action.label}
         </button>
       )}
-      <button type="button" aria-label="Bildirişi bağla" className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg" onClick={onClose}>
+      <button type="button" aria-label="Bildirişi bağla" className="hit-44 flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg" onClick={onClose}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
           <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>

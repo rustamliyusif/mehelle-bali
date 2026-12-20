@@ -112,7 +112,7 @@ export default function CompareCard({
             <button
               type="button"
               onClick={() => onRemove(i)}
-              className="absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
+              className="hit-44 absolute top-1 right-1 flex h-9 w-9 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
               aria-label={`${CMP_TAGS[i]} yerini müqayisədən sil`}
               data-testid={`compare-remove-${CMP_TAGS[i]}`}
             >

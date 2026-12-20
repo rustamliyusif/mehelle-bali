@@ -127,6 +127,11 @@
     padding-inline: calc(var(--spacing) * 3);
     font-size: var(--text-xs);
   }
+  @media (pointer: coarse) {
+    .btn-sm {
+      min-height: 44px;
+    }
+  }
   .btn-icon {
     width: 44px;
     padding-inline: 0;
@@ -262,7 +267,7 @@
   }
 }
 
-.maplibregl-ctrl-group button {
+.maplibregl-ctrl.maplibregl-ctrl-group button {
   width: 44px;
   height: 44px;
 }
@@ -315,4 +320,21 @@
   height: 44px;
   accent-color: var(--c-accent);
   cursor: pointer;
+}
+
+.sheet-anim {
+  transition: height var(--dur-slow) var(--ease-standard);
+}
+
+@utility hit-44 {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }

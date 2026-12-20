@@ -33,7 +33,7 @@ export default function ThemeSwitcher({ className = "" }: { className?: string }
     <div
       role="radiogroup"
       aria-label="Tema"
-      className={`flex h-11 items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md ${className}`}
+      className={`flex h-11 items-center rounded-xl border border-border bg-surface shadow-md ${className}`}
       data-testid="theme-switcher"
     >
       {OPTIONS.map((o) => {
@@ -48,7 +48,7 @@ export default function ThemeSwitcher({ className = "" }: { className?: string }
             title={o.label}
             onClick={() => setPref(o.value)}
             data-testid={`theme-${o.value}`}
-            className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-2 ${on ? "bg-accent text-accent-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"}`}
+            className={`flex h-11 min-w-11 items-center justify-center rounded-xl px-2 ${on ? "bg-accent text-accent-fg" : "text-fg-muted hover:bg-surface-2 hover:text-fg"}`}
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
               {o.icon}

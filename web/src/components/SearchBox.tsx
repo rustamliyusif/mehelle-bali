@@ -199,7 +199,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
             onChange("");
             inputRef.current?.focus();
           }}
-          className="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
+          className="hit-44 absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -220,7 +220,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
               <span id={`${listId}-recent`}>Son axtarışlar</span>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm min-h-9"
+                className="hit-44 btn btn-ghost btn-sm min-h-9"
                 onPointerDown={(e) => e.preventDefault()}
                 onClick={() => {
                   saveRecent([]);
@@ -304,7 +304,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
                       type="button"
                       tabIndex={-1}
                       aria-label={`${r.label} son axtarışlardan sil`}
-                      className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-3 hover:text-fg"
+                      className="hit-44 flex h-9 w-9 items-center justify-center rounded-lg text-fg-subtle hover:bg-surface-3 hover:text-fg"
                       onPointerDown={(e) => e.preventDefault()}
                       onClick={(e) => {
                         e.stopPropagation();

@@ -32,6 +32,8 @@ import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
 import ThemeSwitcher from "./ThemeSwitcher";
 import SavedPanel from "./SavedPanel";
+import Panel from "./Panel";
+import { MOBILE_QUERY, useMedia } from "@/lib/useMedia";
 import { fmtCoord, formatCompare, parseCompare, parsePoint, shareOrCopy, shareUrl } from "@/lib/share";
 import { CMP_TAGS, CMP_TONES, MAX_COMPARE } from "./CompareCard";
 import { locationTitle, round } from "@/lib/format";
@@ -177,6 +179,7 @@ export default function App() {
 function MapApp({ info }: { info: Info }) {
   const defaults = info.config.weights.default;
   const { resolved: theme } = useTheme();
+  const mobile = useMedia(MOBILE_QUERY);
   const searchParams = useSearchParams();
   const [weights, setWeights] = useState<Weights>(() =>
     weightsFromParams(new URLSearchParams(searchParams.toString()), info.config.weights),
@@ -514,7 +517,6 @@ function MapApp({ info }: { info: Info }) {
 
   const setWeight = (k: ComponentKey, v: number) => setWeights((w) => ({ ...w, [k]: v }));
 
-  const sheet = "fixed inset-x-0 bottom-0 z-(--z-panel) max-h-[55vh] overflow-y-auto rounded-t-2xl bg-surface p-4 border-t border-border md:absolute md:inset-x-auto md:bottom-auto md:max-h-[calc(100vh-6rem)] md:rounded-2xl md:shadow-xl";
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-surface-2">
@@ -531,7 +533,7 @@ function MapApp({ info }: { info: Info }) {
         locating={locating}
       />
 
-      <header className="safe-top absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
+      <header data-app-header className="safe-top absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
         <div className="flex items-center gap-2 md:w-[26rem]">
           <Link
             href="/haqqinda"
@@ -623,42 +625,30 @@ function MapApp({ info }: { info: Info }) {
       <Onboarding open={onboardingOpen} onClose={closeOnboarding} />
 
       {weightsOpen && (
-        <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Çəki slayderləri">
-          <button type="button" onClick={() => setWeightsOpen(false)} className="btn btn-ghost btn-icon absolute top-2 right-2" aria-label="Çəkiləri bağla">
-            ×
-          </button>
+        <Panel label="Çəkilər" closeLabel="Çəkiləri bağla" onClose={() => setWeightsOpen(false)} desktopClassName="top-20 left-4 w-80" testId="weights-panel">
           <WeightPanel weights={weights} onChange={setWeight} onSet={setWeights} />
-        </aside>
+        </Panel>
       )}
 
       {savedOpen && (
-        <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Saxlanılanlar">
-          <button type="button" onClick={() => setSavedOpen(false)} className="btn btn-ghost btn-icon absolute top-2 right-2" aria-label="Saxlanılanları bağla">
-            ×
-          </button>
+        <Panel label="Saxlanılanlar" closeLabel="Saxlanılanları bağla" onClose={() => setSavedOpen(false)} desktopClassName="top-20 left-4 w-80" testId="saved-sheet">
           <SavedPanel
             onOpen={(p) => {
-              if (window.matchMedia("(max-width: 767px)").matches) setSavedOpen(false);
+              if (mobile) setSavedOpen(false);
               flyAndPick(p);
             }}
           />
-        </aside>
+        </Panel>
       )}
 
-      {panelOpen && (
-        <aside
-          className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[34rem]" : "md:w-96"} ${weightsOpen || savedOpen ? "hidden md:block" : ""}`}
-          aria-label={compareMode ? "Müqayisə" : "Bal kartı"}
+      {panelOpen && !(mobile && (weightsOpen || savedOpen)) && (
+        <Panel
+          label={compareMode ? "Müqayisə" : "Bal kartı"}
+          closeLabel={compareMode ? "Müqayisəni bağla" : "Bal kartını bağla"}
+          onClose={() => setPanelOpen(false)}
+          desktopClassName={`top-20 right-4 ${compareMode ? "w-[34rem]" : "w-96"}`}
+          testId="card-panel"
         >
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border md:hidden" />
-          <button
-            type="button"
-            onClick={() => setPanelOpen(false)}
-            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-fg-subtle hover:text-fg"
-            aria-label="Bağla"
-          >
-            ×
-          </button>
           {compareMode ? (
             <CompareCard
               points={cmpPoints}
@@ -679,7 +669,7 @@ function MapApp({ info }: { info: Info }) {
               actions={{ onShare, onDownload, downloading }}
             />
           )}
-        </aside>
+        </Panel>
       )}
 
       {hexVisible && (

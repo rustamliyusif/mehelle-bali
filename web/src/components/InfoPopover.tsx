@@ -64,7 +64,7 @@ export default function InfoPopover({
         aria-label={label}
         className={
           triggerClassName ??
-          "inline-flex h-7 w-7 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
+          "hit-44 inline-flex h-7 w-7 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-2 hover:text-fg"
         }
         onPointerEnter={(e) => {
           if (e.pointerType !== "mouse") return;
