@@ -150,8 +150,20 @@ class Info(BaseModel):
     attribution: str
 
 
+class DataFile(BaseModel):
+    name: str
+    exists: bool
+    size: int | None = None
+    sha256: str | None = None
+
+
 class Health(BaseModel):
     status: Literal["ok"]
+    version: str
+    commit: str | None = None
     hexagons: int
     residential: int
     computed_at: str
+    reverse_index: bool
+    reverse_rows: int
+    data_files: list[DataFile]

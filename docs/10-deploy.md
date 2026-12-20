@@ -14,7 +14,7 @@ Brauzer ──► Vercel (web/, Next.js) ──► NEXT_PUBLIC_API_URL ──►
 | `Dockerfile` | `python:3.12-slim` + `uv 0.11.32` (lokal `uv.lock`-u yaradan versiya). `uv sync --frozen --no-default-groups --no-install-project` yalnız API asılılıqlarını quraşdırır: fastapi, uvicorn, pandas, pyarrow, h3, pyyaml, rapidfuzz. Pipeline qrupu (geopandas, osmnx, rasterio…) və dev qrupu (pytest) image-ə düşmür. Proses root olmayan `app` istifadəçisi ilə işləyir. `CMD` `PORT` env dəyişənini oxuyur (default 8000), `exec` ilə işə düşür ki, Railway-in dayandırma siqnalı uvicorn-a çatsın. |
 | `.dockerignore` | Allowlist: build kontekstinə yalnız `pyproject.toml`, `uv.lock`, `.python-version`, `api/` (testlərsiz), `pipeline/config.yaml` və üç parquet faylı düşür. |
 | `railway.json` | Dockerfile builder, healthcheck `/health` (120 s), xətada yenidən başlatma (5 dəfə). `watchPatterns`: yalnız API ilə bağlı fayllar dəyişəndə yenidən build olunur, `web/` dəyişəndə yox. |
-| `api/main.py` | `GET /health`: `{"status":"ok","hexagons":…,"residential":…,"computed_at":…}`. `CORS_ORIGINS` vergüllə ayrılmış siyahıdır, boşluqlar və sondakı `/` silinir. Boş və ya `*` olarsa, bütün origin-lərə icazə verilir. |
+| `api/main.py` | `GET /health`: `{"status":"ok","version":…,"commit":…,"hexagons":…,"residential":…,"computed_at":…,"reverse_index":true,"reverse_rows":…,"data_files":[{"name","exists","size","sha256"}]}`. `commit` `RENDER_GIT_COMMIT`, `RAILWAY_GIT_COMMIT_SHA` və ya `GIT_COMMIT` env dəyişənindən götürülür (ilk 7 simvol), `sha256` faylın hash-inin ilk 12 simvoludur. Data faylı tapılmasa və ya `reverse_index.parquet` boş olsa, API köhnə formata qayıtmır: startup-da `ERROR mehelle_bali: Data faylları tapılmadı: …` loglanır və proses işə düşmür (healthcheck uğursuz olur). `CORS_ORIGINS` vergüllə ayrılmış siyahıdır, boşluqlar və sondakı `/` silinir. Boş və ya `*` olarsa, bütün origin-lərə icazə verilir. |
 | `web/next.config.ts` | `next build` zamanı `NEXT_PUBLIC_API_URL` yoxlanır. Dəyişən yoxdursa, URL deyilsə və ya Vercel-də `https` deyilsə, build izahlı xəta ilə dayanır. |
 | `web/package.json` | `engines.node >= 20.9` (Next.js 16 tələbi). |
 
@@ -107,6 +107,7 @@ Data faylları (`06_final.parquet` 1.3 MB, `search_index.parquet` 2.0 MB, `rever
 | Səhifədə "API ilə əlaqə alınmadı" | API işləmir, URL səhvdir və ya CORS bloklayır | `curl $API/health`, sonra Console-da xətaya baxın |
 | Console: `blocked by CORS policy` | `CORS_ORIGINS`-də Vercel domeni yoxdur | Domeni dəqiq (`https://…`, `www` daxil) yazın, Railway-də Deploy |
 | Railway healthcheck uğursuz | Proses qalxmayıb | Deploy Logs: parquet tapılmadısa, faylların git-də olduğunu yoxlayın (`git ls-files data/processed`) |
+| Cavab köhnə formatdadır (`place` sadə string, `near_place` yoxdur) | Servis köhnə image/commit ilə işləyir | `/health`-də `commit` gözlənilən commit-dirmi, `version` `0.2.0`-dırmı, `reverse_index: true`-dırmı; deyilsə, son commit-i yenidən deploy edin (build cache-i təmizləyərək) |
 | Köhnə ballar | Pipeline yenidən işlədilib, parquet commit edilməyib | `06_final.parquet`, `search_index.parquet` və `reverse_index.parquet`-i commit edib push edin |
 
 ## 6. Məhdudiyyətlər

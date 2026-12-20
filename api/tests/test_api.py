@@ -235,6 +235,24 @@ def test_health(client):
     assert r.status_code == 200
     j = r.json()
     assert j["status"] == "ok" and j["hexagons"] > 0 and j["residential"] > 0
+    assert j["version"] and j["reverse_index"] is True and j["reverse_rows"] > 100000
+    files = {f["name"]: f for f in j["data_files"]}
+    assert set(files) == {"06_final.parquet", "search_index.parquet", "reverse_index.parquet"}
+    assert all(f["exists"] and f["size"] > 0 and len(f["sha256"]) == 12 for f in files.values())
+
+
+def test_health_commit_from_env(client, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abcdef1234567")
+    assert client.get("/health").json()["commit"] == "abcdef1"
+
+
+def test_missing_reverse_index_fails_loudly(tmp_path, caplog):
+    from api.store import DataFilesMissing, Store
+    for f in ("06_final.parquet", "search_index.parquet"):
+        (tmp_path / f).symlink_to(DATA_DIR / f)
+    with caplog.at_level("ERROR", logger="mehelle_bali"), pytest.raises(DataFilesMissing, match="reverse_index.parquet"):
+        Store(data_dir=tmp_path)
+    assert "reverse_index.parquet" in caplog.text
 
 
 def test_cors_origins_parsing():

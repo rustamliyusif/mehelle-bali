@@ -99,7 +99,7 @@ cd web && npm run a11y
 
 Nəticələr (2026-12-20):
 
-- `npm run build` və `npm run lint` xətasız, `tsc --noEmit` təmiz, API `pytest` 62/62.
+- `npm run build` və `npm run lint` xətasız, `tsc --noEmit` təmiz, API `pytest` 64/64.
 - `npm run e2e`: açarsız build-də 61 yoxlama keçir (screenshot-suz 57):
   - axtarış: "/" fokus, nəticələr, vurğulama, tip, ↓/Enter, son axtarışlar, Esc
   - kart: bal, xülasə, 6 komponent, ⓘ popover, saxlanılanlar

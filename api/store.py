@@ -1,3 +1,5 @@
+import hashlib
+import logging
 import os
 from pathlib import Path
 
@@ -24,6 +26,36 @@ COMPONENTS = {
     "heat": ("heat_score", "İstilik"),
 }
 MAX_SAME_LABEL = 3
+DATA_FILES = ("06_final.parquet", "search_index.parquet", "reverse_index.parquet")
+log = logging.getLogger("mehelle_bali")
+
+
+class DataFilesMissing(RuntimeError):
+    pass
+
+
+def data_file_info(data_dir: Path) -> list[dict]:
+    out = []
+    for name in DATA_FILES:
+        p = data_dir / name
+        if p.is_file():
+            out.append({"name": name, "exists": True, "size": p.stat().st_size,
+                        "sha256": hashlib.sha256(p.read_bytes()).hexdigest()[:12]})
+        else:
+            out.append({"name": name, "exists": False})
+    return out
+
+
+def check_data_files(data_dir: Path) -> list[dict]:
+    info = data_file_info(data_dir)
+    missing = [f["name"] for f in info if not f["exists"]]
+    if missing:
+        msg = (f"Data faylları tapılmadı: {', '.join(missing)} (DATA_DIR={data_dir}). "
+               "API köhnə formata qayıtmır, işə düşmür. Faylların git-də (git ls-files data/processed), "
+               ".dockerignore və Dockerfile COPY sətrində olduğunu yoxlayın.")
+        log.error(msg)
+        raise DataFilesMissing(msg)
+    return info
 
 
 def blend_parts(S: np.ndarray, W: np.ndarray, weakest: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -53,6 +85,7 @@ WEIGHT_MIN, WEIGHT_MAX = 0.0, 100.0
 
 class Store:
     def __init__(self, data_dir: Path = DATA_DIR, config_path: Path = CONFIG_PATH):
+        self.files = check_data_files(data_dir)
         cfg = yaml.safe_load(config_path.read_text())
         self.default_weights = {k: float(cfg["final"]["weights"][k]) for k in COMPONENTS}
         self.weakest = cfg["final"].get("weakest", {"enabled": False})
@@ -80,6 +113,7 @@ class Store:
         self.search_norms = self.search_df["norm"].tolist()
         self.rc = cfg["reverse"]
         rv = pd.read_parquet(data_dir / "reverse_index.parquet")
+        self.rv_total = len(rv)
         places = rv[rv["kind"].eq("place")]
         self.places = PlaceFinder(places["label"].tolist(), places["subtype"].tolist(), places["lat"].to_numpy(),
                                   places["lon"].to_numpy(), self.rc["neighbourhood_types"], self.rc["neighbourhood_radius_m"])
@@ -93,6 +127,10 @@ class Store:
         prio = self.rc["priority"]
         self.rv_prio = rv["kind"].map(prio).fillna(0).to_numpy(dtype=float)
         self.rv_cells = dict(rv.groupby("h3_id").indices) if len(rv) else {}
+        if not len(rv) or not len(places):
+            msg = f"reverse_index.parquet boşdur (DATA_DIR={data_dir}); pipeline/08_reverse_index.py-ı yenidən işlədin."
+            log.error(msg)
+            raise DataFilesMissing(msg)
 
     def weights(self, override: dict[str, float | None]) -> dict[str, float]:
         w = dict(self.default_weights)

@@ -1,3 +1,4 @@
+import logging
 import math
 import os
 from contextlib import asynccontextmanager
@@ -8,21 +9,35 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from api.models import (CompareResponse, Component, Feature, FeatureCollection, Health, HexProperties, Info, Location,
+from api.models import (CompareResponse, Component, DataFile, Feature, FeatureCollection, Health, HexProperties, Info, Location,
                         PlaceInfo, ScoreResponse, ScoringConfig, SearchResponse, SearchResult)
-from api.store import COMPONENTS, WEIGHT_MAX, WEIGHT_MIN, Store
+from api.store import COMPONENTS, WEIGHT_MAX, WEIGHT_MIN, Store, log
 
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
 MAX_FEATURES = 20000
+API_VERSION = "0.2.0"
+COMMIT_ENV = ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "VERCEL_GIT_COMMIT_SHA", "GIT_COMMIT")
+
+
+def git_commit() -> str | None:
+    for k in COMMIT_ENV:
+        v = os.environ.get(k)
+        if v:
+            return v[:7]
+    return None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.store = Store()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    store = Store()
+    app.state.store = store
+    log.info("Commit %s; data: %s; computed_at %s", git_commit() or "?",
+             ", ".join(f"{f['name']} {f['sha256']} ({f['size']} B)" for f in store.files), store.df["computed_at"].iloc[0])
     yield
 
 
-app = FastAPI(title="Məhəllə Balı API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Məhəllə Balı API", version=API_VERSION, lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 def cors_origins(raw: str | None) -> list[str]:
     items = [o.strip().rstrip("/") for o in (raw or "*").split(",")]
@@ -141,8 +156,10 @@ def scoring_config(store: Store) -> ScoringConfig:
 
 @app.get("/health", response_model=Health)
 def health(store: Store = Depends(get_store)):
-    return Health(status="ok", hexagons=len(store.df), residential=int(store.residential.sum()),
-                  computed_at=store.df["computed_at"].iloc[0])
+    return Health(status="ok", version=API_VERSION, commit=git_commit(), hexagons=len(store.df),
+                  residential=int(store.residential.sum()), computed_at=store.df["computed_at"].iloc[0],
+                  reverse_index=len(store.rv) > 0, reverse_rows=store.rv_total,
+                  data_files=[DataFile(**f) for f in store.files])
 
 
 @app.get("/", response_model=Info)

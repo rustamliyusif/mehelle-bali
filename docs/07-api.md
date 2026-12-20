@@ -1284,20 +1284,21 @@ Status `200`
 
 - `Dockerfile`: `python:3.12-slim` + `uv 0.11.32`. Image-ə yalnız API asılılıqları düşür (`uv sync --frozen --no-default-groups`). `PORT` env dəyişənindən oxunur.
 - `railway.json`: Dockerfile builder, healthcheck `/health`.
-- `GET /health` yüngül yoxlamadır: `{"status":"ok","hexagons":…,"residential":…,"computed_at":…}`.
+- `GET /health`: `{"status":"ok","version":…,"commit":…,"hexagons":…,"residential":…,"computed_at":…,"reverse_index":true,"reverse_rows":…,"data_files":[{"name","exists","size","sha256"}]}`. `commit` `RENDER_GIT_COMMIT`, `RAILWAY_GIT_COMMIT_SHA` və ya `GIT_COMMIT` env dəyişənindən götürülür (ilk 7 simvol), `sha256` faylın hash-inin ilk 12 simvoludur. Data faylı tapılmasa və ya `reverse_index.parquet` boş olsa, API köhnə formata qayıtmır: startup-da `ERROR mehelle_bali: Data faylları tapılmadı: …` loglanır və proses işə düşmür (healthcheck uğursuz olur).
 - `CORS_ORIGINS`: vergüllə ayrılmış origin siyahısıdır, boş və ya `*` olarsa, hamısına icazə verilir.
 - **API data faylları repodadır:** `data/processed/06_final.parquet`, `search_index.parquet` və `reverse_index.parquet` (~9.7 MB). Pipeline yenidən işlədiləndə bu üç faylı da commit etmək lazımdır.
 - Deploy edilməyib.
 
 ## Testlər
 
-`api/tests/test_api.py`: 48 test, `api/tests/test_sanity.py`: 14 test, cəmi 62, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 50 test, `api/tests/test_sanity.py`: 14 test, cəmi 64, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;
 - çatışmayan komponentin çəkisinin paylanması;
 - API balının pipeline balı ilə eyni çıxması;
 - azərbaycan hərfləri və kiril yazılışı ilə axtarış;
+- `/health`-də versiya, commit və data faylları; `reverse_index.parquet` olmayanda Store aydın xəta ilə dayanır;
 - yer adı: metro yanında klik → stansiya adı (Avtovağzal, 28 May, Gənclik), yaşayış məhəlləsində ünvan/küçə/məhəllə, məsafə limitləri və `yaxınlığı` qaydası grid üzrə, heç nə tapılmasa rayon adı, `/hex` və `/compare`-də `place`;
 - `/hexes` `best`/`worst` sahələri, çəki profilləri, gzip;
 - CORS. Testlər real data fayllarından istifadə edir, fayllar yoxdursa skip olunur.
