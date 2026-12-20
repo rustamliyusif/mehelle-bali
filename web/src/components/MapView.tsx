@@ -6,10 +6,10 @@ import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HexFeatureCollection, LatLon } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
-import { cssVar, parseHex } from "@/styles/tokens";
+import { cssNumber, cssVar, MAP_STYLES, parseHex } from "@/styles/tokens";
+import type { ResolvedTheme } from "@/lib/theme";
 
 export const BAKU_CENTER: [number, number] = [49.8671, 40.4093];
-const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const EMPTY: HexFeatureCollection = { type: "FeatureCollection", features: [], count: 0 };
 
@@ -19,9 +19,10 @@ export interface MapMarker {
   point: LatLon;
 }
 
-const HEX_LAYERS = ["hex-fill", "hex-hatch"] as const;
+const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline"] as const;
 
 interface Props {
+  theme: ResolvedTheme;
   hexes: HexFeatureCollection | null;
   showHexes: boolean;
   selected: GeoJSON.Polygon | null;
@@ -74,7 +75,72 @@ function localizeLabels(map: MLMap) {
   }
 }
 
-export default function MapView({ hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick }: Props) {
+function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean) {
+  localizeLabels(map);
+  if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage());
+  map.addSource("hexes", { type: "geojson", data: withColors(hexes) });
+  map.addSource("selected", { type: "geojson", data: selectedData(selected) });
+  const before = (map.getStyle().layers ?? []).find((l) => l.type === "symbol")?.id;
+  const fillOpacity = cssNumber("--map-hex-opacity", 0.62);
+  const lowOpacity = cssNumber("--map-hex-low-opacity", 0.25);
+  map.addLayer(
+    {
+      id: "hex-fill",
+      type: "fill",
+      source: "hexes",
+      paint: {
+        "fill-color": ["get", "color"],
+        "fill-opacity": ["case", ["==", ["get", "reliability"], "low"], lowOpacity, fillOpacity],
+      },
+    },
+    before,
+  );
+  map.addLayer(
+    {
+      id: "hex-hatch",
+      type: "fill",
+      source: "hexes",
+      filter: ["==", ["get", "reliability"], "low"],
+      paint: { "fill-pattern": "hatch", "fill-opacity": cssNumber("--map-hatch-opacity", 0.55) },
+    },
+    before,
+  );
+  map.addLayer(
+    {
+      id: "hex-outline",
+      type: "line",
+      source: "hexes",
+      minzoom: 12,
+      paint: {
+        "line-color": cssVar("--c-hex-line"),
+        "line-opacity": cssNumber("--map-hex-outline-opacity", 0.12),
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.3, 16, 1],
+      },
+    },
+    before,
+  );
+  for (const id of HEX_LAYERS) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+  map.addLayer(
+    {
+      id: "hex-selected-halo",
+      type: "line",
+      source: "selected",
+      paint: { "line-color": cssVar("--c-hex-halo"), "line-width": 6, "line-opacity": 0.9 },
+    },
+    before,
+  );
+  map.addLayer(
+    {
+      id: "hex-selected",
+      type: "line",
+      source: "selected",
+      paint: { "line-color": cssVar("--c-hex-line"), "line-width": 3 },
+    },
+    before,
+  );
+}
+
+export default function MapView({ theme, hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const readyRef = useRef(false);
@@ -83,6 +149,7 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
   const hexRef = useRef(hexes);
   const selRef = useRef(selected);
   const showRef = useRef(showHexes);
+  const themeRef = useRef(theme);
 
   useEffect(() => {
     cbRef.current = { onBoundsChange, onMapClick };
@@ -92,7 +159,7 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: STYLE_URL,
+      style: MAP_STYLES[themeRef.current],
       center: BAKU_CENTER,
       zoom: 12,
       minZoom: 9,
@@ -117,56 +184,14 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
       cbRef.current.onBoundsChange([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
     };
 
-    map.on("load", () => {
-      localizeLabels(map);
-      map.addImage("hatch", hatchImage());
-      map.addSource("hexes", { type: "geojson", data: withColors(hexRef.current) });
-      map.addSource("selected", { type: "geojson", data: selectedData(selRef.current) });
-      const before = map.getLayer("waterway_line_label") ? "waterway_line_label" : undefined;
-      map.addLayer(
-        {
-          id: "hex-fill",
-          type: "fill",
-          source: "hexes",
-          paint: {
-            "fill-color": ["get", "color"],
-            "fill-opacity": ["case", ["==", ["get", "reliability"], "low"], 0.25, 0.62],
-          },
-        },
-        before,
-      );
-      map.addLayer(
-        {
-          id: "hex-hatch",
-          type: "fill",
-          source: "hexes",
-          filter: ["==", ["get", "reliability"], "low"],
-          paint: { "fill-pattern": "hatch", "fill-opacity": 0.55 },
-        },
-        before,
-      );
-      for (const id of HEX_LAYERS) map.setLayoutProperty(id, "visibility", showRef.current ? "visible" : "none");
+    map.on("style.load", () => {
+      installLayers(map, hexRef.current, selRef.current, showRef.current);
       containerRef.current?.setAttribute("data-hex-visibility", String(map.getLayoutProperty("hex-fill", "visibility")));
-      map.addLayer(
-        {
-          id: "hex-selected-halo",
-          type: "line",
-          source: "selected",
-          paint: { "line-color": cssVar("--c-hex-halo"), "line-width": 6, "line-opacity": 0.9 },
-        },
-        before,
-      );
-      map.addLayer(
-        {
-          id: "hex-selected",
-          type: "line",
-          source: "selected",
-          paint: { "line-color": cssVar("--c-hex-line"), "line-width": 3 },
-        },
-        before,
-      );
-      readyRef.current = true;
-      emitBounds();
+      containerRef.current?.setAttribute("data-theme", themeRef.current);
+      if (!readyRef.current) {
+        readyRef.current = true;
+        emitBounds();
+      }
     });
 
     map.on("moveend", emitBounds);
@@ -185,6 +210,16 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (themeRef.current === theme) return;
+    themeRef.current = theme;
+    const map = mapRef.current;
+    if (!map) return;
+    containerRef.current?.setAttribute("data-theme-loading", "1");
+    map.setStyle(MAP_STYLES[theme], { diff: false });
+    map.once("style.load", () => containerRef.current?.removeAttribute("data-theme-loading"));
+  }, [theme]);
 
   useEffect(() => {
     hexRef.current = hexes;

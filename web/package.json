@@ -9,7 +9,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "e2e": "node e2e/main-flow.cjs"
+    "e2e": "node e2e/main-flow.cjs",
+    "check:contrast": "node scripts/check-contrast.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.23.0",

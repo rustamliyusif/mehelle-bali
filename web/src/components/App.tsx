@@ -28,6 +28,8 @@ import ScoreCard from "./ScoreCard";
 import CompareCard from "./CompareCard";
 import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
+import ThemeSwitcher from "./ThemeSwitcher";
+import { useTheme } from "@/lib/theme";
 
 const HEX_STORAGE_KEY = "mehelle-bali:hexes";
 
@@ -97,6 +99,7 @@ export default function App() {
 
 function MapApp({ info }: { info: Info }) {
   const defaults = info.config.weights.default;
+  const { resolved: theme } = useTheme();
   const searchParams = useSearchParams();
   const [weights, setWeights] = useState<Weights>(() =>
     weightsFromParams(new URLSearchParams(searchParams.toString()), info.config.weights),
@@ -272,6 +275,7 @@ function MapApp({ info }: { info: Info }) {
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-surface-2">
       <MapView
+        theme={theme}
         hexes={hexes}
         showHexes={hexVisible}
         selected={selectedGeom}
@@ -329,6 +333,7 @@ function MapApp({ info }: { info: Info }) {
           >
             {compareMode ? "Müqayisədən çıx" : "Müqayisə et"}
           </button>
+          <ThemeSwitcher />
         </div>
       </header>
 

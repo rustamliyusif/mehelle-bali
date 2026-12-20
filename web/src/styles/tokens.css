@@ -35,6 +35,11 @@
   --c-skeleton-shine: #f3f4f6;
   --c-na: #9ca3af;
 
+  --map-hex-opacity: 0.62;
+  --map-hex-low-opacity: 0.25;
+  --map-hex-outline-opacity: 0.12;
+  --map-hatch-opacity: 0.55;
+
   --shadow-color: 220 25% 10%;
   --sh-sm: 0 1px 2px hsl(var(--shadow-color) / 0.08);
   --sh-md: 0 2px 6px hsl(var(--shadow-color) / 0.1), 0 1px 2px hsl(var(--shadow-color) / 0.06);
@@ -96,6 +101,11 @@
   --c-skeleton: #222c39;
   --c-skeleton-shine: #2c3747;
   --c-na: #6b7280;
+
+  --map-hex-opacity: 0.74;
+  --map-hex-low-opacity: 0.38;
+  --map-hex-outline-opacity: 0.22;
+  --map-hatch-opacity: 0.7;
 
   --shadow-color: 220 40% 2%;
   --sh-sm: 0 1px 2px hsl(var(--shadow-color) / 0.5);

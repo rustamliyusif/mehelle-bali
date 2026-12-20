@@ -48,3 +48,32 @@
 .maplibregl-ctrl-attrib {
   font-size: var(--text-2xs);
 }
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--c-scrim);
+  color: var(--c-fg-muted);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--c-fg);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-group:not(:empty) {
+  background: var(--c-surface);
+  box-shadow: var(--sh-md);
+  border-radius: var(--radius-lg);
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--c-border);
+}
+
+:root[data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl-scale {
+  background: var(--c-scrim);
+  color: var(--c-fg);
+  border-color: var(--c-fg);
+}
