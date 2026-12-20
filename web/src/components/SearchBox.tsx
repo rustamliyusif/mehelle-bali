@@ -170,6 +170,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
       </svg>
       <input
         ref={inputRef}
+        id="search-input"
         type="search"
         value={q}
         onChange={(e) => onChange(e.target.value)}

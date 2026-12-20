@@ -21,6 +21,7 @@ import {
   weightsFromParams,
   weightsSum,
   weightsToParams,
+  COMPONENT_LABELS,
   type ComponentKey,
   type Weights,
 } from "@/lib/weights";
@@ -37,6 +38,7 @@ import { MOBILE_QUERY, useMedia } from "@/lib/useMedia";
 import { fmtCoord, formatCompare, parseCompare, parsePoint, shareOrCopy, shareUrl } from "@/lib/share";
 import { CMP_TAGS, CMP_TONES, MAX_COMPARE } from "./CompareCard";
 import { locationTitle, round } from "@/lib/format";
+import { summarize } from "@/lib/explain";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
 import WakeScreen from "./WakeScreen";
@@ -513,13 +515,25 @@ function MapApp({ info }: { info: Info }) {
     !!a && !!b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
   const cardData = loading && score && !samePoint(score.query, point) ? null : score;
 
+  const announce = useMemo(() => {
+    if (loading) return "Bal yüklənir";
+    if (compareMode) {
+      const ready = cmpData.filter((d): d is ScoreResponse => !!d);
+      return ready.length ? `Müqayisə: ${ready.map((d) => `${locationTitle(d)} ${d.is_residential ? round(d.final_score) : "bal yoxdur"}`).join(", ")}` : "";
+    }
+    if (!score) return "";
+    if (!score.is_residential) return `${locationTitle(score)}: ${score.message ?? "bal yoxdur"}`;
+    const parts = (score.components ?? []).map((c) => `${COMPONENT_LABELS[c.key]} ${c.available ? round(c.score) : "data yoxdur"}`);
+    return `${locationTitle(score)}: Məhəllə Balı ${round(score.final_score)} / 100. ${summarize(score.components, score.weights)} ${parts.join(", ")}.`;
+  }, [loading, compareMode, cmpData, score]);
+
   const selectedGeom = compareMode ? null : score?.geometry ?? null;
 
   const setWeight = (k: ComponentKey, v: number) => setWeights((w) => ({ ...w, [k]: v }));
 
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-surface-2">
+    <main className="relative h-dvh w-full overflow-hidden bg-bg">
       <MapView
         theme={theme}
         hexes={hexes}
@@ -533,6 +547,12 @@ function MapApp({ info }: { info: Info }) {
         locating={locating}
       />
 
+      <a href="#search-input" className="skip-link btn btn-primary" data-testid="skip-link">
+        Axtarışa keç
+      </a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="sr-announce">
+        {announce}
+      </div>
       <header data-app-header className="safe-top absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
         <div className="flex items-center gap-2 md:w-[26rem]">
           <Link
@@ -677,6 +697,6 @@ function MapApp({ info }: { info: Info }) {
           <Legend />
         </div>
       )}
-    </div>
+    </main>
   );
 }

@@ -281,6 +281,16 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
       }
     });
 
+    const canvas = map.getCanvas();
+    canvas.setAttribute("aria-label", "Xəritə. Ox düymələri ilə hərəkət edin, + və − ilə yaxınlaşdırın, Enter ilə mərkəzdəki nöqtənin balını açın.");
+    canvas.setAttribute("role", "application");
+    canvas.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      const c = map.getCenter();
+      cbRef.current.onMapClick({ lat: c.lat, lon: c.lng });
+    });
+
     map.on("moveend", emitBounds);
     map.on("movestart", () => containerRef.current?.setAttribute("data-idle", "0"));
     map.on("idle", () => containerRef.current?.setAttribute("data-idle", "1"));
@@ -432,6 +442,11 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
         role="region"
         aria-label="Bakı xəritəsi: balı görmək üçün klikləyin. Seçilmiş yerin məlumatı bal kartında oxunur."
       />
+      <div className="map-crosshair pointer-events-none absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2" aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="h-8 w-8 text-fg">
+          <path d="M12 2v7M12 15v7M2 12h7M15 12h7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </div>
       <div
         ref={tipRef}
         hidden

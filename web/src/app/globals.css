@@ -338,3 +338,35 @@
     transform: translate(-50%, -50%);
   }
 }
+
+.map-crosshair {
+  display: none;
+}
+
+.maplibregl-canvas:focus-visible {
+  outline: 3px solid var(--c-focus);
+  outline-offset: -3px;
+}
+
+[data-testid="map"]:has(.maplibregl-canvas:focus-visible) ~ .map-crosshair {
+  display: block;
+}
+
+.skip-link {
+  position: fixed;
+  left: calc(var(--spacing) * 3);
+  top: calc(var(--spacing) * 3);
+  z-index: var(--z-toast);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+@media (forced-colors: active) {
+  .tool[aria-pressed="true"],
+  .btn-primary {
+    border: 2px solid ButtonText;
+  }
+}
