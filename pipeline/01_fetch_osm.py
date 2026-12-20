@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from datetime import datetime, timezone
@@ -7,12 +8,14 @@ import geopandas as gpd
 import osmnx as ox
 import pandas as pd
 import requests
-
+from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
+PBF_DIR = RAW / "pbf"
+GB_DIR = RAW / "geoboundaries"
 
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
@@ -25,18 +28,20 @@ PBF_SOURCES = [
     {"name": "BBBike Baku extract", "url": "https://download.bbbike.org/osm/bbbike/Baku/Baku.osm.pbf",
      "poly": "https://download.bbbike.org/osm/bbbike/Baku/Baku.poly"},
 ]
-PBF_DIR = RAW / "pbf"
-OVERPASS = OVERPASS_ENDPOINTS[0]
+
+GB_COMMIT = "8ce2700661a28ee944350e2b329bbabb58d2ff83"
+GB_BASE = f"https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/{GB_COMMIT}/releaseData/gbOpen/AZE/ADM2"
+GB_FILES = {
+    "geoBoundaries-AZE-ADM2.geojson": "75fae71216af7e80445118ea8ef40feb55b75b4523918c5488380f437932ffd7",
+    "geoBoundaries-AZE-ADM2-metaData.json": "0b10dd8f91de218640f76ce2f3245295bdeff0f559c3fd329a9be02f869fefcb",
+}
+GB_AREAS = {"Baku City": "Bakı", "Absheron District": "Abşeron rayonu"}
+
 ox.settings.use_cache = True
 ox.settings.cache_folder = str(ROOT / "data" / "cache")
 ox.settings.requests_timeout = 600
 ox.settings.overpass_settings = "[out:json][timeout:{timeout}]{maxsize}"
 ox.settings.max_query_area_size = 50_000_000_000
-
-AREA_RELATIONS = {
-    "Bakı": '["boundary"="administrative"]["admin_level"="4"]["name:en"="Baku"]',
-    "Abşeron rayonu": '["boundary"="administrative"]["admin_level"="4"]["name:en"~"^Absheron"]',
-}
 
 CATEGORIES = {
     "metro": {"railway": "station", "station": "subway"},
@@ -56,6 +61,7 @@ CATEGORIES = {
                          "path", "steps", "cycleway", "track"]},
     "railway": {"railway": ["rail", "light_rail", "subway", "tram"]},
 }
+LINE_CATS = {"road", "railway"}
 
 AUDIT_TAGS = {
     "metro": ["name", "name:az", "name:en", "operator", "wheelchair"],
@@ -74,6 +80,35 @@ AUDIT_TAGS = {
 }
 
 
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_boundary() -> tuple[gpd.GeoDataFrame, dict]:
+    GB_DIR.mkdir(parents=True, exist_ok=True)
+    for fname, digest in GB_FILES.items():
+        dest = GB_DIR / fname
+        if not dest.exists() or sha256(dest) != digest:
+            r = requests.get(f"{GB_BASE}/{fname}", timeout=120)
+            r.raise_for_status()
+            dest.write_bytes(r.content)
+        if sha256(dest) != digest:
+            sys.exit(f"sha256 mismatch: {fname}")
+    gb_meta = json.loads((GB_DIR / "geoBoundaries-AZE-ADM2-metaData.json").read_text())
+    adm2 = gpd.read_file(GB_DIR / "geoBoundaries-AZE-ADM2.geojson")
+    sel = adm2[adm2["shapeName"].isin(GB_AREAS)].copy()
+    if len(sel) != len(GB_AREAS):
+        sys.exit("geoBoundaries: Baku/Absheron not found")
+    sel["area"] = sel["shapeName"].map(GB_AREAS)
+    sel = sel[["area", "shapeName", "shapeID", "geometry"]].to_crs(4326).reset_index(drop=True)
+    sel.to_file(RAW / "boundary.gpkg", driver="GPKG")
+    info = {"name": "geoBoundaries gbOpen AZE ADM2", "commit": GB_COMMIT, "url": f"{GB_BASE}/geoBoundaries-AZE-ADM2.geojson",
+            "boundaryID": gb_meta.get("boundaryID"), "boundaryYear": gb_meta.get("boundaryYear"),
+            "boundarySource": gb_meta.get("boundarySource"), "license": gb_meta.get("boundaryLicense"),
+            "buildDate": gb_meta.get("buildDate"), "units": sel["shapeName"].tolist()}
+    return sel, info
+
+
 def probe_overpass() -> str | None:
     q = "[out:json][timeout:25];node(1);out ids;"
     for url in OVERPASS_ENDPOINTS:
@@ -87,65 +122,6 @@ def probe_overpass() -> str | None:
     return None
 
 
-def overpass(query: str) -> dict:
-    r = requests.post(OVERPASS, data={"data": query}, timeout=900)
-    r.raise_for_status()
-    return r.json()
-
-
-def fetch_boundaries() -> gpd.GeoDataFrame:
-    rows = []
-    for label, filt in AREA_RELATIONS.items():
-        q = f"[out:json][timeout:300];relation{filt};out geom;"
-        data = overpass(q)
-        rels = [e for e in data["elements"] if e["type"] == "relation"]
-        if not rels:
-            print(f"boundary not found: {label}", file=sys.stderr)
-            continue
-        rel = rels[0]
-        geom = relation_to_polygon(rel)
-        rows.append({"area": label, "osm_id": rel["id"], "name": rel["tags"].get("name"),
-                     "name_en": rel["tags"].get("name:en"), "geometry": geom})
-    return gpd.GeoDataFrame(rows, crs="EPSG:4326")
-
-
-def relation_to_polygon(rel: dict):
-    from shapely.geometry import LineString
-    from shapely.ops import polygonize, linemerge
-    outer, inner = [], []
-    for m in rel.get("members", []):
-        if m["type"] != "way" or "geometry" not in m:
-            continue
-        line = LineString([(p["lon"], p["lat"]) for p in m["geometry"]])
-        (inner if m.get("role") == "inner" else outer).append(line)
-    outer_poly = unary_union(list(polygonize(linemerge(outer))))
-    if inner:
-        outer_poly = outer_poly.difference(unary_union(list(polygonize(linemerge(inner)))))
-    return outer_poly
-
-
-def fetch_districts(study_area) -> gpd.GeoDataFrame:
-    minx, miny, maxx, maxy = study_area.bounds
-    q = (f"[out:json][timeout:300];"
-         f'relation["boundary"="administrative"]["admin_level"="7"]({miny},{minx},{maxy},{maxx});out geom;')
-    data = overpass(q)
-    rows = []
-    for rel in data["elements"]:
-        if rel["type"] != "relation":
-            continue
-        try:
-            geom = relation_to_polygon(rel)
-        except Exception:
-            continue
-        if geom.is_empty:
-            continue
-        rows.append({"osm_id": rel["id"], "name": rel["tags"].get("name"),
-                     "name_en": rel["tags"].get("name:en"), "geometry": geom})
-    gdf = gpd.GeoDataFrame(rows, crs="EPSG:4326")
-    gdf = gdf[gdf.geometry.representative_point().within(study_area)]
-    return gdf.reset_index(drop=True)
-
-
 def clean(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     gdf = gdf.reset_index()
     for c in gdf.columns:
@@ -156,43 +132,29 @@ def clean(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return gdf
 
 
-def main_overpass(endpoint: str):
-    global OVERPASS
-    OVERPASS = endpoint
+def postfilter(name: str, gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    if gdf.empty:
+        return gdf
+    if name == "metro":
+        gdf = gdf[gdf.get("station", pd.Series(index=gdf.index)).eq("subway")
+                  | gdf.get("subway", pd.Series(index=gdf.index)).eq("yes")]
+    if name in LINE_CATS:
+        gdf = gdf[gdf.geom_type.isin(["LineString", "MultiLineString"])]
+    if name == "building":
+        gdf = gdf[gdf.geom_type.isin(["Polygon", "MultiPolygon"])]
+    return gdf
+
+
+def fetch_overpass(endpoint: str, study_area) -> dict:
     ox.settings.overpass_url = endpoint.rsplit("/", 1)[0]
-    boundaries = fetch_boundaries()
-    if boundaries.empty:
-        sys.exit("no boundary")
-    boundaries.to_file(RAW / "boundary.gpkg", driver="GPKG")
-    study_area = unary_union(boundaries.geometry)
-
-    districts = fetch_districts(study_area)
-    districts.to_file(RAW / "districts.gpkg", driver="GPKG")
-
-    meta = {"fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "source": OVERPASS, "source_kind": "overpass", "osmnx": ox.__version__,
-            "area_km2": float(boundaries.to_crs(32639).area.sum() / 1e6),
-            "areas": boundaries["area"].tolist(), "districts": len(districts), "categories": {}}
-
+    out = {}
     for name, tags in CATEGORIES.items():
         print(f"fetching {name} ...", flush=True)
         try:
-            gdf = ox.features_from_polygon(study_area, tags)
+            out[name] = ox.features_from_polygon(study_area, tags)
         except ox._errors.InsufficientResponseError:
-            gdf = gpd.GeoDataFrame(columns=["geometry"], geometry="geometry", crs="EPSG:4326")
-        if name == "metro" and not gdf.empty:
-            gdf = gdf[gdf.get("station", pd.Series(index=gdf.index)).eq("subway")
-                      | gdf.get("subway", pd.Series(index=gdf.index)).eq("yes")]
-        if name in {"road", "railway"} and not gdf.empty:
-            gdf = gdf[gdf.geom_type.isin(["LineString", "MultiLineString"])]
-        if name == "building" and not gdf.empty:
-            gdf = gdf[gdf.geom_type.isin(["Polygon", "MultiPolygon"])]
-        gdf = clean(gdf)
-        gdf.to_parquet(RAW / f"{name}.parquet")
-        meta["categories"][name] = {"tags": {k: v for k, v in tags.items()}, "count": int(len(gdf))}
-        print(f"  {name}: {len(gdf)}", flush=True)
-
-    (RAW / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
+            out[name] = gpd.GeoDataFrame(columns=["geometry"], geometry="geometry", crs="EPSG:4326")
+    return out
 
 
 def download_pbf() -> tuple[dict, Path, str | None]:
@@ -219,7 +181,6 @@ def download_pbf() -> tuple[dict, Path, str | None]:
 
 
 def read_poly(path: Path):
-    from shapely.geometry import Polygon
     rings, cur = [], None
     for line in path.read_text().splitlines()[1:]:
         line = line.strip()
@@ -246,63 +207,48 @@ def tag_match(tags, spec: dict) -> bool:
     return False
 
 
-LINE_CATS = {"road", "railway"}
-
-
-def parse_pbf(path: Path):
+def parse_pbf(path: Path) -> dict:
     import osmium
     from osmium.geom import WKBFactory
     from shapely import wkb
 
     fab = WKBFactory()
     feats = {c: [] for c in CATEGORIES}
-    admin_areas, admin_rels = [], {}
 
-    def cats_for(tags, allowed):
-        return [c for c in allowed if tag_match(tags, CATEGORIES[c])]
+    def cats_for(tags):
+        return [c for c in CATEGORIES if tag_match(tags, CATEGORIES[c])]
 
-    def rec(element, osm_id, tags, geom):
+    def add(cats, element, osm_id, tags, geom):
         d = {t.k: t.v for t in tags}
         d["element"], d["id"], d["geometry"] = element, osm_id, geom
-        return d
+        for c in cats:
+            feats[c].append(d)
 
     class H(osmium.SimpleHandler):
         def node(self, n):
-            if not n.tags:
-                return
-            cs = cats_for(n.tags, CATEGORIES)
-            if cs:
-                g = wkb.loads(fab.create_point(n), hex=True)
-                for c in cs:
-                    feats[c].append(rec("node", n.id, n.tags, g))
+            if n.tags:
+                cs = cats_for(n.tags)
+                if cs:
+                    add(cs, "node", n.id, n.tags, wkb.loads(fab.create_point(n), hex=True))
 
         def way(self, w):
             if not w.tags:
                 return
             closed = w.is_closed()
-            cs = [c for c in cats_for(w.tags, CATEGORIES) if c in LINE_CATS or not closed]
+            cs = [c for c in cats_for(w.tags) if c in LINE_CATS or not closed]
             if not cs:
                 return
             try:
                 g = wkb.loads(fab.create_linestring(w), hex=True)
             except Exception:
                 return
-            for c in cs:
-                feats[c].append(rec("way", w.id, w.tags, g))
-
-        def relation(self, r):
-            t = r.tags
-            if t.get("boundary") == "administrative" and t.get("admin_level") in ("4", "7", "8"):
-                admin_rels[r.id] = {"name": t.get("name"), "name_en": t.get("name:en"),
-                                    "admin_level": t.get("admin_level")}
+            add(cs, "way", w.id, w.tags, g)
 
         def area(self, a):
-            t = a.tags
-            if not t:
+            if not a.tags:
                 return
-            cs = [c for c in cats_for(t, CATEGORIES) if c not in LINE_CATS]
-            is_admin = t.get("boundary") == "administrative" and t.get("admin_level") in ("4", "7", "8")
-            if not cs and not is_admin:
+            cs = [c for c in cats_for(a.tags) if c not in LINE_CATS]
+            if not cs:
                 return
             try:
                 g = wkb.loads(fab.create_multipolygon(a), hex=True)
@@ -310,93 +256,56 @@ def parse_pbf(path: Path):
                 return
             if len(g.geoms) == 1:
                 g = g.geoms[0]
-            element = "way" if a.from_way() else "relation"
-            for c in cs:
-                feats[c].append(rec(element, a.orig_id(), t, g))
-            if is_admin and element == "relation":
-                admin_areas.append({"osm_id": a.orig_id(), "name": t.get("name"), "name_en": t.get("name:en"),
-                                    "admin_level": t.get("admin_level"), "geometry": g})
+            add(cs, "way" if a.from_way() else "relation", a.orig_id(), a.tags, g)
 
     H().apply_file(str(path), locations=True, idx="flex_mem")
-    gdfs = {}
+    out = {}
     for c, rows in feats.items():
         if rows:
-            gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326").set_index(["element", "id"])
+            out[c] = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326").set_index(["element", "id"])
         else:
-            gdf = gpd.GeoDataFrame(columns=["geometry"], geometry="geometry", crs="EPSG:4326")
-        gdfs[c] = gdf
-    admin = gpd.GeoDataFrame(admin_areas, geometry="geometry", crs="EPSG:4326") if admin_areas else \
-        gpd.GeoDataFrame(columns=["osm_id", "name", "name_en", "admin_level", "geometry"], geometry="geometry", crs="EPSG:4326")
-    return gdfs, admin, admin_rels
+            out[c] = gpd.GeoDataFrame(columns=["geometry"], geometry="geometry", crs="EPSG:4326")
+    return out
 
 
-def main_pbf():
-    src, path, last_mod = download_pbf()
-    print(f"reading {path.name} ...", flush=True)
-    gdfs, admin, admin_rels = parse_pbf(path)
-
-    a4 = admin[admin["admin_level"] == "4"] if not admin.empty else admin
-    rows = []
-    for label, pat in [("Bakı", "^Baku$"), ("Abşeron rayonu", "^Absheron")]:
-        m = a4[a4["name_en"].fillna("").str.contains(pat)] if not a4.empty else a4
-        if not m.empty:
-            r = m.iloc[0]
-            rows.append({"area": label, "osm_id": int(r.osm_id), "name": r["name"], "name_en": r.name_en,
-                         "geometry": r.geometry})
+def main():
+    boundary, gb_info = load_boundary()
+    study_area = unary_union(boundary.geometry)
+    area_km2 = float(boundary.to_crs(32639).area.sum() / 1e6)
     notes = []
-    if rows:
-        boundaries = gpd.GeoDataFrame(rows, crs="EPSG:4326")
-    else:
-        poly = read_poly(PBF_DIR / src["poly"].rsplit("/", 1)[1])
-        boundaries = gpd.GeoDataFrame([{"area": f"{src['name']} (kəsik çoxbucaqlısı)", "osm_id": None,
-                                        "name": None, "name_en": None, "geometry": poly}], crs="EPSG:4326")
-        notes.append("admin_level=4 sərhədləri .pbf-də yoxdur; ərazi kimi kəsiyin .poly çoxbucaqlısı götürülüb "
-                     f"(bounds {tuple(round(v, 2) for v in poly.bounds)}), dəniz sahəsi də daxildir")
-    boundaries.to_file(RAW / "boundary.gpkg", driver="GPKG")
-    study_area = unary_union(boundaries.geometry)
 
-    d = admin[admin["admin_level"].isin(["7", "8"]) & admin["name"].fillna("").str.endswith("rayonu")] \
-        if not admin.empty else admin
-    d = d[d.geometry.representative_point().within(study_area)].reset_index(drop=True)
-    districts = d[["osm_id", "name", "name_en", "geometry"]]
-    districts.to_file(RAW / "districts.gpkg", driver="GPKG")
-    assembled = set(districts["osm_id"].astype(int))
-    missing = sorted(v["name"] for k, v in admin_rels.items()
-                     if k not in assembled and (v["name"] or "").endswith("rayonu"))
-    if missing:
-        notes.append("sərhədi kəsikdə yarımçıq olduğu üçün poliqonu yığılmayan rayonlar: " + ", ".join(missing))
+    endpoint = probe_overpass()
+    if endpoint:
+        source = {"kind": "overpass", "name": "Overpass API", "url": endpoint, "data_timestamp": None}
+        gdfs = fetch_overpass(endpoint, study_area)
+    else:
+        print("Overpass unavailable, falling back to .pbf", file=sys.stderr)
+        src, path, last_mod = download_pbf()
+        source = {"kind": "pbf", "name": src["name"], "url": src["url"], "data_timestamp": last_mod}
+        print(f"reading {path.name} ...", flush=True)
+        gdfs = parse_pbf(path)
+        if src["poly"]:
+            extent = read_poly(PBF_DIR / src["poly"].rsplit("/", 1)[1])
+            cov = gpd.GeoSeries([study_area.intersection(extent)], crs=4326).to_crs(32639).area.iloc[0] / 1e6
+            source["coverage_pct"] = round(100 * cov / area_km2, 1)
+            notes.append(f"{src['name']} kəsiyi ({', '.join(f'{v:.2f}' for v in extent.bounds)}) "
+                         f"sərhəd daxilindəki ərazinin yalnız {source['coverage_pct']}%-ni əhatə edir; "
+                         "qalan hissədə OSM obyektləri yoxdur")
 
     meta = {"fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "source": f"{src['name']} — {src['url']}", "source_kind": "pbf", "data_timestamp": last_mod,
-            "osmnx": ox.__version__, "area_km2": float(boundaries.to_crs(32639).area.sum() / 1e6),
-            "areas": boundaries["area"].tolist(), "districts": len(districts),
-            "districts_missing": missing, "notes": notes, "categories": {}}
+            "source": source, "boundary": gb_info, "osmnx": ox.__version__, "area_km2": area_km2,
+            "areas": boundary["area"].tolist(), "notes": notes, "categories": {}}
 
-    sa = gpd.GeoSeries([study_area], crs="EPSG:4326")
     for name, tags in CATEGORIES.items():
         gdf = gdfs[name]
         if not gdf.empty:
-            gdf = gdf[gdf.intersects(sa.iloc[0])]
-        if name == "metro" and not gdf.empty:
-            gdf = gdf[gdf.get("station", pd.Series(index=gdf.index)).eq("subway")
-                      | gdf.get("subway", pd.Series(index=gdf.index)).eq("yes")]
-        if name == "building" and not gdf.empty:
-            gdf = gdf[gdf.geom_type.isin(["Polygon", "MultiPolygon"])]
-        gdf = clean(gdf)
+            gdf = gdf[gdf.intersects(study_area)]
+        gdf = clean(postfilter(name, gdf))
         gdf.to_parquet(RAW / f"{name}.parquet")
         meta["categories"][name] = {"tags": dict(tags), "count": int(len(gdf))}
         print(f"  {name}: {len(gdf)}", flush=True)
 
     (RAW / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2))
-
-
-def main():
-    endpoint = probe_overpass()
-    if endpoint:
-        main_overpass(endpoint)
-    else:
-        print("Overpass unavailable, falling back to .pbf", file=sys.stderr)
-        main_pbf()
 
 
 if __name__ == "__main__":

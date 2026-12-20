@@ -40,22 +40,25 @@ def fmt(v):
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
     boundary = gpd.read_file(RAW / "boundary.gpkg")
-    districts = gpd.read_file(RAW / "districts.gpkg")
     area_km2 = meta["area_km2"]
+    src, gb = meta["source"], meta["boundary"]
 
     data = {c: gpd.read_parquet(RAW / f"{c}.parquet") for c in fetch.CATEGORIES}
     L = []
     L.append("# 01 — OSM data auditi (Bakı + Abşeron)\n")
-    kind = "Overpass API" if meta.get("source_kind", "overpass") == "overpass" else ".pbf extract"
-    L.append(f"- Mənbə: OpenStreetMap, {kind} (`{meta['source']}`), OSMnx {meta['osmnx']}")
-    if meta.get("data_timestamp"):
-        L.append(f"- Data tarixi (fayl Last-Modified): {meta['data_timestamp']}")
+    kind = "Overpass API" if src["kind"] == "overpass" else ".pbf extract"
+    L.append(f"- OSM mənbəyi: {kind}, {src['name']} (`{src['url']}`), OSMnx {meta['osmnx']}")
+    if src.get("data_timestamp"):
+        L.append(f"- OSM data tarixi (fayl Last-Modified): {src['data_timestamp']}")
     L.append(f"- Çəkilmə tarixi (UTC): {meta['fetched_at']}")
-    L.append(f"- Ərazi: {', '.join(meta['areas'])} — {area_km2:,.0f} km²; sərhədi tam olan inzibati rayon sayı: {meta['districts']}")
-    L.append("- Lisenziya: ODbL, © OpenStreetMap contributors")
+    L.append(f"- Sərhəd mənbəyi: {gb['name']} ({gb['boundaryID']}, il {gb['boundaryYear']}, build {gb['buildDate']}), "
+             f"vahidlər: {', '.join(gb['units'])}; ilkin mənbə: {gb['boundarySource']}; lisenziya: {gb['license']}; "
+             f"commit `{gb['commit'][:10]}`, `{gb['url']}`")
+    L.append(f"- Ərazi: {', '.join(meta['areas'])} — {area_km2:,.0f} km²")
+    L.append("- Lisenziya: OSM datası ODbL, © OpenStreetMap contributors; sərhəd geoBoundaries, CC BY-SA 3.0")
     for n in meta.get("notes", []):
         L.append(f"- Qeyd: {n}")
-    L.append("- Xam fayllar: `data/raw/*.parquet`, `data/raw/boundary.gpkg`, `data/raw/districts.gpkg` (gitə düşmür)\n")
+    L.append("- Xam fayllar: `data/raw/*.parquet`, `data/raw/boundary.gpkg`, `data/raw/geoboundaries/` (gitə düşmür)\n")
 
     L.append("## 1. Kateqoriyalar üzrə say\n")
     L.append("| Kateqoriya | OSM tag-ları | Say | Nöqtə | Poliqon | Xətt | 1 km²-ə düşən |")
@@ -87,38 +90,24 @@ def main():
         L.append(f"**{LABELS[c]}** ({len(gdf):,}): " + ", ".join(f"`{t}` {fmt(empty_pct(gdf, t))}" for t in tags))
         L.append("")
 
-    if not districts.empty:
-        L.append("## 3. Rayonlar üzrə örtük (məkan boşluqları)\n")
-        d = districts.to_crs(32639)
-        d["km2"] = d.area / 1e6
-        d = d.to_crs(4326)
-        table = d[["name", "km2"]].copy()
-        for c in POINT_CATS:
-            gdf = data[c]
-            if gdf.empty:
-                table[c] = 0
-                continue
-            pts = gdf.copy()
-            pts["geometry"] = pts.to_crs(32639).geometry.representative_point().to_crs(4326)
-            j = gpd.sjoin(pts[["geometry"]], d[["geometry"]], predicate="within")
-            table[c] = j.groupby("index_right").size().reindex(d.index, fill_value=0)
-        b = data["building"]
-        if not b.empty:
-            bp = gpd.GeoDataFrame(geometry=b.to_crs(32639).geometry.representative_point().to_crs(4326), crs=4326)
-            j = gpd.sjoin(bp, d[["geometry"]], predicate="within")
-            table["building"] = j.groupby("index_right").size().reindex(d.index, fill_value=0)
-        table = table.sort_values("km2", ascending=False)
-        cols = [c for c in POINT_CATS + ["building"] if c in table.columns]
-        L.append("| Rayon | km² | " + " | ".join(LABELS[c] for c in cols) + " |")
-        L.append("|---|---:|" + "---:|" * len(cols))
-        for _, row in table.iterrows():
-            L.append(f"| {row['name']} | {row.km2:,.0f} | " + " | ".join(f"{int(row[c]):,}" for c in cols) + " |")
-        zero = {LABELS[c]: table.loc[table[c] == 0, "name"].tolist() for c in cols}
-        zero = {k: v for k, v in zero.items() if v}
-        if zero:
-            L.append("\nObyekti olmayan rayonlar:\n")
-            for k, v in zero.items():
-                L.append(f"- {k}: {', '.join(map(str, v))}")
+    L.append("## 3. Ərazi üzrə örtük\n")
+    b = boundary.to_crs(32639)
+    b["km2"] = b.area / 1e6
+    b = b.to_crs(4326)
+    cols = POINT_CATS + ["building"]
+    table = b[["area", "km2"]].copy()
+    for c in cols:
+        gdf = data[c]
+        if gdf.empty:
+            table[c] = 0
+            continue
+        pts = gpd.GeoDataFrame(geometry=gdf.to_crs(32639).geometry.representative_point().to_crs(4326), crs=4326)
+        j = gpd.sjoin(pts, b[["geometry"]], predicate="within")
+        table[c] = j.groupby("index_right").size().reindex(b.index, fill_value=0)
+    L.append("| Ərazi | km² | " + " | ".join(LABELS[c] for c in cols) + " |")
+    L.append("|---|---:|" + "---:|" * len(cols))
+    for _, row in table.iterrows():
+        L.append(f"| {row['area']} | {row.km2:,.0f} | " + " | ".join(f"{int(row[c]):,}" for c in cols) + " |")
 
     head = "## 4. Nəticələr və boşluqlar\n"
     out = DOCS / "01-data-audit.md"
