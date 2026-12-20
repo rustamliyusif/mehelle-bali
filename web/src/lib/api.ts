@@ -1,0 +1,97 @@
+import { COMPONENT_KEYS, type ComponentKey, type Weights } from "./weights";
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+
+export type Reliability = "high" | "medium" | "low";
+
+export interface Component {
+  key: ComponentKey;
+  label: string;
+  score?: number | null;
+  weight_pct: number;
+  available: boolean;
+}
+
+export interface LatLon {
+  lat: number;
+  lon: number;
+}
+
+export interface ScoreResponse {
+  h3_id?: string;
+  in_coverage: boolean;
+  is_residential: boolean;
+  query?: LatLon;
+  center?: LatLon;
+  region?: string;
+  raion?: string;
+  place?: string;
+  final_score?: number;
+  is_estimate?: boolean;
+  reliability?: Reliability;
+  components?: Component[];
+  missing_components?: string[];
+  explanations?: string[];
+  weights?: Record<string, number>;
+  sources?: string;
+  computed_at?: string;
+  message?: string;
+}
+
+export interface CompareResponse {
+  a: ScoreResponse;
+  b: ScoreResponse;
+  diff_a_minus_b?: Record<string, number | null>;
+}
+
+export interface SearchResult {
+  label: string;
+  matched: string;
+  kind: "place" | "street" | "poi" | "address";
+  subtype?: string;
+  lat: number;
+  lon: number;
+  h3_id: string;
+  region?: string;
+  raion?: string;
+  near_place?: string;
+  is_residential: boolean;
+  final_score?: number;
+}
+
+export interface HexFeatureCollection {
+  type: "FeatureCollection";
+  features: {
+    type: "Feature";
+    geometry: GeoJSON.Polygon;
+    properties: { h3_id: string; final_score: number | null; reliability: Reliability };
+  }[];
+  count: number;
+}
+
+function weightQuery(w: Weights): string {
+  return COMPONENT_KEYS.map((k) => `w_${k}=${w[k]}`).join("&");
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, { signal });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export function fetchScore(p: LatLon, w: Weights, signal?: AbortSignal) {
+  return getJson<ScoreResponse>(`/score?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}&${weightQuery(w)}`, signal);
+}
+
+export function fetchCompare(a: LatLon, b: LatLon, w: Weights, signal?: AbortSignal) {
+  const q = (p: LatLon) => `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
+  return getJson<CompareResponse>(`/compare?a=${q(a)}&b=${q(b)}&${weightQuery(w)}`, signal);
+}
+
+export function fetchHexes(bbox: [number, number, number, number], w: Weights, signal?: AbortSignal) {
+  return getJson<HexFeatureCollection>(`/hexes?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&${weightQuery(w)}`, signal);
+}
+
+export function fetchSearch(q: string, signal?: AbortSignal) {
+  return getJson<{ query: string; results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}&limit=8`, signal);
+}

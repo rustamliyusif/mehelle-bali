@@ -1,0 +1,273 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  fetchCompare,
+  fetchHexes,
+  fetchScore,
+  type CompareResponse,
+  type HexFeatureCollection,
+  type LatLon,
+  type ScoreResponse,
+  type SearchResult,
+} from "@/lib/api";
+import {
+  DEFAULT_WEIGHTS,
+  weightsFromParams,
+  weightsSum,
+  weightsToParams,
+  type ComponentKey,
+  type Weights,
+} from "@/lib/weights";
+import MapView, { type MapMarker } from "./MapView";
+import SearchBox from "./SearchBox";
+import ScoreCard from "./ScoreCard";
+import CompareCard from "./CompareCard";
+import WeightPanel from "./WeightPanel";
+import Legend from "./Legend";
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+export default function App() {
+  const searchParams = useSearchParams();
+  const [weights, setWeights] = useState<Weights>(() => weightsFromParams(new URLSearchParams(searchParams.toString())));
+  const effWeights = useDebounced(weights, 350);
+  const validWeights = weightsSum(effWeights) > 0;
+
+  const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
+  const debBbox = useDebounced(bbox, 300);
+  const [hexes, setHexes] = useState<HexFeatureCollection | null>(null);
+  const [apiError, setApiError] = useState(false);
+
+  const [compareMode, setCompareMode] = useState(false);
+  const [point, setPoint] = useState<LatLon | null>(null);
+  const [pointA, setPointA] = useState<LatLon | null>(null);
+  const [pointB, setPointB] = useState<LatLon | null>(null);
+  const [score, setScore] = useState<ScoreResponse | null>(null);
+  const [compare, setCompare] = useState<CompareResponse | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
+  const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(null);
+  const flySeq = useRef(0);
+
+  const requestKey = useMemo(() => {
+    if (!validWeights) return null;
+    if (compareMode) return pointA && pointB ? JSON.stringify(["c", pointA, pointB, effWeights]) : null;
+    return point ? JSON.stringify(["s", point, effWeights]) : null;
+  }, [compareMode, point, pointA, pointB, effWeights, validWeights]);
+  const loading = requestKey !== null && requestKey !== loadedKey;
+
+  useEffect(() => {
+    const p = weightsToParams(effWeights, new URLSearchParams(window.location.search));
+    const qs = p.toString();
+    const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+    if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(null, "", url);
+    }
+  }, [effWeights]);
+
+  useEffect(() => {
+    if (!debBbox || !validWeights) return;
+    const ctrl = new AbortController();
+    fetchHexes(debBbox, effWeights, ctrl.signal)
+      .then((fc) => {
+        setHexes(fc);
+        setApiError(false);
+      })
+      .catch((e) => {
+        if (e.name !== "AbortError") setApiError(true);
+      });
+    return () => ctrl.abort();
+  }, [debBbox, effWeights, validWeights]);
+
+  useEffect(() => {
+    if (compareMode || !point || !validWeights) return;
+    const ctrl = new AbortController();
+    const key = requestKey;
+    fetchScore(point, effWeights, ctrl.signal)
+      .then((r) => {
+        setScore(r);
+        setApiError(false);
+        setLoadedKey(key);
+      })
+      .catch((e) => {
+        if (e.name !== "AbortError") {
+          setApiError(true);
+          setLoadedKey(key);
+        }
+      });
+    return () => ctrl.abort();
+  }, [point, effWeights, compareMode, validWeights, requestKey]);
+
+  useEffect(() => {
+    if (!compareMode || !pointA || !pointB || !validWeights) return;
+    const ctrl = new AbortController();
+    const key = requestKey;
+    fetchCompare(pointA, pointB, effWeights, ctrl.signal)
+      .then((r) => {
+        setCompare(r);
+        setApiError(false);
+        setLoadedKey(key);
+      })
+      .catch((e) => {
+        if (e.name !== "AbortError") {
+          setApiError(true);
+          setLoadedKey(key);
+        }
+      });
+    return () => ctrl.abort();
+  }, [pointA, pointB, effWeights, compareMode, validWeights, requestKey]);
+
+  const pick = useCallback(
+    (p: LatLon) => {
+      setPanelOpen(true);
+      if (window.matchMedia("(max-width: 767px)").matches) setWeightsOpen(false);
+      if (!compareMode) {
+        setPoint(p);
+        return;
+      }
+      if (!pointA || pointB) {
+        setPointA(p);
+        setPointB(null);
+        setCompare(null);
+      } else {
+        setPointB(p);
+      }
+    },
+    [compareMode, pointA, pointB],
+  );
+
+  const onSearchSelect = useCallback(
+    (r: SearchResult) => {
+      const p = { lat: r.lat, lon: r.lon };
+      flySeq.current += 1;
+      setFlyTo({ point: p, seq: flySeq.current });
+      pick(p);
+    },
+    [pick],
+  );
+
+  const toggleCompare = () => {
+    const next = !compareMode;
+    setCompareMode(next);
+    setCompare(null);
+    setPointB(null);
+    setPointA(next ? point : null);
+    setPanelOpen(next || point !== null);
+  };
+
+  const markers = useMemo<MapMarker[]>(() => {
+    if (compareMode) {
+      const m: MapMarker[] = [];
+      if (pointA) m.push({ id: "A", label: "A", point: pointA });
+      if (pointB) m.push({ id: "B", label: "B", point: pointB });
+      return m;
+    }
+    return point ? [{ id: "P", label: "•", point }] : [];
+  }, [compareMode, point, pointA, pointB]);
+
+  const selectedHex = compareMode ? null : score?.h3_id ?? null;
+
+  const setWeight = (k: ComponentKey, v: number) => setWeights((w) => ({ ...w, [k]: v }));
+
+  const sheet = "fixed inset-x-0 bottom-0 z-20 max-h-[55vh] overflow-y-auto rounded-t-2xl bg-white p-4 border-t border-gray-200 md:absolute md:inset-x-auto md:bottom-auto md:max-h-[calc(100vh-6rem)] md:rounded-2xl md:shadow-xl";
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-gray-100">
+      <MapView
+        hexes={hexes}
+        selectedHex={selectedHex}
+        markers={markers}
+        flyTo={flyTo}
+        onBoundsChange={setBbox}
+        onMapClick={pick}
+      />
+
+      <header className="absolute inset-x-0 top-0 z-30 flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
+        <div className="flex items-center gap-2 md:w-[26rem]">
+          <div className="hidden shrink-0 rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-gray-900 shadow-md sm:block">
+            Məhəllə Balı
+          </div>
+          <SearchBox onSelect={onSearchSelect} />
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setWeightsOpen((o) => !o);
+            }}
+            aria-pressed={weightsOpen}
+            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${weightsOpen ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+            data-testid="toggle-weights"
+          >
+            Çəkilər
+          </button>
+          <button
+            type="button"
+            onClick={toggleCompare}
+            aria-pressed={compareMode}
+            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${compareMode ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+            data-testid="toggle-compare"
+          >
+            {compareMode ? "Müqayisədən çıx" : "Müqayisə et"}
+          </button>
+        </div>
+      </header>
+
+      {apiError && (
+        <div className="absolute top-28 left-1/2 z-30 -translate-x-1/2 rounded-lg bg-orange-100 px-3 py-2 text-sm text-orange-900 shadow md:top-20">
+          API ilə əlaqə alınmadı
+        </div>
+      )}
+
+      {weightsOpen && (
+        <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Çəki slayderləri">
+          <button
+            type="button"
+            onClick={() => setWeightsOpen(false)}
+            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-gray-500 hover:text-gray-900"
+            aria-label="Bağla"
+          >
+            ×
+          </button>
+          <WeightPanel weights={weights} onChange={setWeight} onReset={() => setWeights({ ...DEFAULT_WEIGHTS })} />
+        </aside>
+      )}
+
+      {panelOpen && (
+        <aside
+          className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[30rem]" : "md:w-96"} ${weightsOpen ? "hidden md:block" : ""}`}
+          aria-label={compareMode ? "Müqayisə" : "Bal kartı"}
+        >
+          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300 md:hidden" />
+          <button
+            type="button"
+            onClick={() => setPanelOpen(false)}
+            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-gray-500 hover:text-gray-900"
+            aria-label="Bağla"
+          >
+            ×
+          </button>
+          {compareMode ? (
+            <CompareCard data={pointA && pointB ? compare : null} loading={loading} hasA={pointA !== null} />
+          ) : (
+            <ScoreCard data={score} loading={loading} />
+          )}
+        </aside>
+      )}
+
+      <div className={`absolute bottom-8 left-3 z-10 md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
+        <Legend />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,215 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import * as maplibregl from "maplibre-gl";
+import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import type { HexFeatureCollection, LatLon } from "@/lib/api";
+import { VIRIDIS } from "@/lib/colors";
+
+export const BAKU_CENTER: [number, number] = [49.8671, 40.4093];
+const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+const EMPTY: HexFeatureCollection = { type: "FeatureCollection", features: [], count: 0 };
+
+export interface MapMarker {
+  id: string;
+  label: string;
+  point: LatLon;
+}
+
+interface Props {
+  hexes: HexFeatureCollection | null;
+  selectedHex: string | null;
+  markers: MapMarker[];
+  flyTo: { point: LatLon; seq: number } | null;
+  onBoundsChange: (bbox: [number, number, number, number]) => void;
+  onMapClick: (p: LatLon) => void;
+}
+
+function hatchImage(): { width: number; height: number; data: Uint8Array } {
+  const size = 8;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const on = (x + y) % size === 0 || (x + y) % size === 1;
+      data[i] = 55;
+      data[i + 1] = 65;
+      data[i + 2] = 81;
+      data[i + 3] = on ? 200 : 0;
+    }
+  }
+  return { width: size, height: size, data };
+}
+
+const colorExpr = [
+  "interpolate",
+  ["linear"],
+  ["coalesce", ["get", "final_score"], 0],
+  ...VIRIDIS.flatMap(([s, c]) => [s, c]),
+] as unknown as maplibregl.ExpressionSpecification;
+
+export default function MapView({ hexes, selectedHex, markers, flyTo, onBoundsChange, onMapClick }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MLMap | null>(null);
+  const readyRef = useRef(false);
+  const markerObjs = useRef<Map<string, maplibregl.Marker>>(new Map());
+  const cbRef = useRef({ onBoundsChange, onMapClick });
+  const hexRef = useRef(hexes);
+  const selRef = useRef(selectedHex);
+
+  useEffect(() => {
+    cbRef.current = { onBoundsChange, onMapClick };
+  }, [onBoundsChange, onMapClick]);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: STYLE_URL,
+      center: BAKU_CENTER,
+      zoom: 12,
+      minZoom: 9,
+      maxZoom: 17,
+      attributionControl: false,
+    });
+    mapRef.current = map;
+    map.addControl(
+      new maplibregl.AttributionControl({
+        compact: false,
+        customAttribution: [
+          '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
+          '<a href="https://openfreemap.org" target="_blank" rel="noopener">© OpenFreeMap</a>',
+        ],
+      }),
+      "bottom-right",
+    );
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+
+    const emitBounds = () => {
+      const b = map.getBounds();
+      cbRef.current.onBoundsChange([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    };
+
+    map.on("load", () => {
+      map.addImage("hatch", hatchImage());
+      map.addSource("hexes", { type: "geojson", data: (hexRef.current ?? EMPTY) as GeoJSON.FeatureCollection });
+      const before = map.getLayer("waterway_line_label") ? "waterway_line_label" : undefined;
+      map.addLayer(
+        {
+          id: "hex-fill",
+          type: "fill",
+          source: "hexes",
+          paint: {
+            "fill-color": colorExpr,
+            "fill-opacity": ["case", ["==", ["get", "reliability"], "low"], 0.25, 0.62],
+          },
+        },
+        before,
+      );
+      map.addLayer(
+        {
+          id: "hex-hatch",
+          type: "fill",
+          source: "hexes",
+          filter: ["==", ["get", "reliability"], "low"],
+          paint: { "fill-pattern": "hatch", "fill-opacity": 0.55 },
+        },
+        before,
+      );
+      map.addLayer(
+        {
+          id: "hex-selected",
+          type: "line",
+          source: "hexes",
+          filter: ["==", ["get", "h3_id"], selRef.current ?? ""],
+          paint: { "line-color": "#111827", "line-width": 3 },
+        },
+        before,
+      );
+      readyRef.current = true;
+      emitBounds();
+    });
+
+    map.on("moveend", emitBounds);
+    map.on("movestart", () => containerRef.current?.setAttribute("data-idle", "0"));
+    map.on("idle", () => containerRef.current?.setAttribute("data-idle", "1"));
+    map.on("click", (e: MapMouseEvent) => cbRef.current.onMapClick({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
+    map.on("mouseenter", "hex-fill", () => (map.getCanvas().style.cursor = "pointer"));
+    map.on("mouseleave", "hex-fill", () => (map.getCanvas().style.cursor = ""));
+
+    const markersMap = markerObjs.current;
+    return () => {
+      readyRef.current = false;
+      markersMap.forEach((m) => m.remove());
+      markersMap.clear();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    hexRef.current = hexes;
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData((hexes ?? EMPTY) as GeoJSON.FeatureCollection);
+  }, [hexes]);
+
+  useEffect(() => {
+    selRef.current = selectedHex;
+    const map = mapRef.current;
+    if (!map || !readyRef.current || !map.getLayer("hex-selected")) return;
+    map.setFilter("hex-selected", ["==", ["get", "h3_id"], selectedHex ?? ""]);
+  }, [selectedHex]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const existing = markerObjs.current;
+    const wanted = new Set(markers.map((m) => m.id));
+    for (const [id, m] of existing) {
+      if (!wanted.has(id)) {
+        m.remove();
+        existing.delete(id);
+      }
+    }
+    for (const mk of markers) {
+      const lngLat: [number, number] = [mk.point.lon, mk.point.lat];
+      const cur = existing.get(mk.id);
+      if (cur) {
+        cur.setLngLat(lngLat);
+        const el = cur.getElement().firstElementChild;
+        if (el) el.textContent = mk.label;
+        continue;
+      }
+      const wrap = document.createElement("div");
+      wrap.style.pointerEvents = "none";
+      const el = document.createElement("div");
+      el.className =
+        "flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-sm font-bold text-white shadow-lg";
+      el.textContent = mk.label;
+      wrap.appendChild(el);
+      existing.set(mk.id, new maplibregl.Marker({ element: wrap }).setLngLat(lngLat).addTo(map));
+    }
+  }, [markers]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyTo) return;
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    const h = map.getContainer().clientHeight;
+    map.flyTo({
+      center: [flyTo.point.lon, flyTo.point.lat],
+      zoom: Math.max(map.getZoom(), mobile ? 14 : 15),
+      speed: 1.4,
+      padding: mobile ? { top: 110, bottom: Math.round(h * 0.55), left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 },
+    });
+  }, [flyTo]);
+
+  return (
+    <div className="absolute inset-0">
+      <div ref={containerRef} className="h-full w-full" data-testid="map" />
+    </div>
+  );
+}

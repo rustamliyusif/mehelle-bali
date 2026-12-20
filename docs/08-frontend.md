@@ -1,0 +1,104 @@
+# 8. Frontend
+
+`web/` qovluğunda Next.js 16 (App Router, TypeScript, Tailwind 4) tətbiqi. Xəritə MapLibre GL 6, fon OpenFreeMap `positron` stili (`https://tiles.openfreemap.org/styles/positron`). Bütün data 7-ci mərhələnin FastAPI-sindən gəlir; API ünvanı `NEXT_PUBLIC_API_URL` dəyişənidir (build zamanı bundle-a yazılır).
+
+## Struktur
+
+```
+web/
+  src/app/layout.tsx         lang="az", metadata, qlobal stil
+  src/app/page.tsx           <Suspense> + <App/> (useSearchParams üçün)
+  src/components/App.tsx     vəziyyət: çəkilər (URL ilə sinxron), seçilmiş nöqtə, müqayisə, panellər
+  src/components/MapView.tsx MapLibre: hexagon qatı, ştrix (low), seçilmiş hexagon, markerlər, atribusiya
+  src/components/SearchBox.tsx   /search autocomplete (debounce 250 ms, klaviatura ilə seçim)
+  src/components/ScoreCard.tsx   bal kartı
+  src/components/CompareCard.tsx A/B müqayisə cədvəli
+  src/components/WeightPanel.tsx 6 slayder + "Default-a qaytar"
+  src/components/Legend.tsx      rəng şkalası və "təxmini" işarəsi
+  src/lib/api.ts             API tipləri və sorğular
+  src/lib/weights.ts         komponent açarları, default çəkilər, URL parse/serialize
+  src/lib/colors.ts          viridis şkalası (0–100)
+  src/lib/format.ts          izahların komponentlərə bölünməsi, tarix formatı
+  scripts/copy-maplibre-worker.mjs  MapLibre worker faylını public/maplibre/-ə kopyalayır
+  e2e/main-flow.cjs          Playwright ssenarisi
+```
+
+## Funksiyalar
+
+| Tələb | Həll |
+|---|---|
+| Xəritə | MapLibre, mərkəz Bakı (49.867, 40.409), zoom 12, minZoom 9 |
+| Hexagon qatı | `moveend` → bbox → 300 ms debounce → `/hexes?bbox=…&w_*=…`; köhnə sorğu `AbortController` ilə ləğv olunur |
+| Rəng | viridis (0 `#440154` → 100 `#fde725`), rəng korluğuna uyğun və boz tonda da monoton |
+| `low` etibarlılıq | dolğu şəffaflığı 0.25 (digərləri 0.62) + diaqonal ştrix pattern |
+| Leqenda | sol aşağıda; mobil panel açıq olanda gizlənir |
+| Axtarış | `/search`, nəticədə növ (rayon/yer/küçə/obyekt/ünvan), yaxın yer və default bal; seçiləndə `flyTo` + kart |
+| Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi, azərbaycanca izah, "təxmini" nişanı, "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
+| Yaşayış olmayan / əhatədən kənar | API-nin `message` mətni göstərilir |
+| Çəkilər | slayder dərhal dəyişir, sorğular 350 ms debounce ilə; kart və xəritə rəngləri yenilənir; cəm 0 olsa sorğu getmir, xəbərdarlıq çıxır |
+| Paylaşma | çəkilər default-dan fərqlidirsə URL-də `?w_transport=…&w_green=…` (`history.replaceState`); link açılanda bərpa olunur; "Default-a qaytar" URL-i təmizləyir |
+| Müqayisə | "Müqayisə et" → mövcud nöqtə A olur, növbəti klik/axtarış B; `/compare` cavabı yan-yana cədvəl, fərq ▲/▼ işarəsi ilə (yalnız rəngə güvənmir) |
+| Mobil | <768 px: kart və slayderlər aşağıdan çıxan panel (max 55vh), `flyTo` paneli nəzərə alıb nöqtəni yuxarı yerləşdirir |
+| Atribusiya | `© OpenStreetMap contributors` və `© OpenFreeMap` (açıq, yığılmamış atribusiya kontrolu) |
+
+İzahlar API-də siyahı kimi gəlir; frontend onları açar sözlərlə (metro/avtobus, məktəb/bağça, market/aptek/poliklinika, park/NDVI, magistral/dəmiryolu, temperatur) komponentlərə bölür.
+
+## İşə salma
+
+API (repo kökündə):
+
+```bash
+uv run uvicorn api.main:app --port 8000
+```
+
+Frontend:
+
+```bash
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Brauzerdə `http://localhost:3000`. Production build:
+
+```bash
+cd web && NEXT_PUBLIC_API_URL=http://localhost:8000 npm run build && npm run start
+```
+
+`predev`/`prebuild` skripti `maplibre-gl-worker.mjs`-i `public/maplibre/`-ə kopyalayır və `maplibregl.setWorkerUrl` onu göstərir. Səbəb: MapLibre 6 worker-i `import.meta.url`-ə nisbətən axtarır, Turbopack bundle-ında isə bu yol işləmir ("Worker failed to load"). Fayl `.gitignore`-dadır, hər build-də paket versiyası ilə yenidən kopyalanır.
+
+Deploy (Vercel) zamanı `NEXT_PUBLIC_API_URL` Railway API ünvanı olmalı, API tərəfində isə `CORS_ORIGINS` Vercel domenini daxil etməlidir.
+
+## Test
+
+API (8000) və `npm run start` (3000) işləyərkən:
+
+```bash
+cd web && npm run e2e
+```
+
+Ssenari (Playwright, Chromium) 21 yoxlama edir:
+
+1. Səhifə açılır, `/hexes` yüklənir, atribusiya və leqenda görünür.
+2. "Nerimanov" (diakritiksiz) yazılır → autocomplete "Nərimanov rayonu" qaytarır → seçilir → `/score` → kart açılır, 6 komponent, mənbə və tarix var.
+3. Nəqliyyat çəkisi 0, yaşıllıq 60 edilir → `/score` və `/hexes` yeni çəkilərlə çağırılır, URL yenilənir, yekun bal 75 → 68 dəyişir.
+4. URL yeni səhifədə açılır → slayderlər bərpa olunur; "Default-a qaytar" URL-dən çəkiləri silir.
+5. Müqayisə: əvvəlki nöqtə A, axtarışla B seçilir → `/compare` və yan-yana kart.
+6. Mobil (iPhone 13): "Yasamal" axtarışı → kart ekranın altına yapışan tam enli paneldir; seçimdən sonra autocomplete bağlanır.
+7. Brauzerdə JS xətası yoxdur.
+
+`npm run build` xətasız keçir, `npx eslint .` təmizdir.
+
+Screenshot-lar:
+
+- [01-desktop-card-weights.png](08-frontend/01-desktop-card-weights.png) — desktop: Nərimanov kartı, dəyişdirilmiş çəkilər (nəqliyyat 0, yaşıllıq 60), seçilmiş hexagon
+- [02-mobile-bottom-sheet.png](08-frontend/02-mobile-bottom-sheet.png) — mobil: Yasamal, aşağıdan çıxan bal kartı
+
+## Qeydlər və məhdudiyyətlər
+
+- Axtarış nəticəsindəki bal default çəkilərlədir; kart açılanda cari çəkilərlə yenidən hesablanır.
+- Mərkəzdə `place` (ən yaxın yaşayış məntəqəsi) adı çaşdıra bilər (06-final), ona görə kartda rayon məlum olanda yalnız rayon göstərilir.
+- "Gənclik" kimi sorğularda eyniadlı küçə metro stansiyasından yuxarı çıxa bilir; axtarış prioritetləri 9-cu mərhələdə (validasiya) yoxlanılmalıdır.
+- OpenFreeMap stilində `highway-shield-*` filtrlərinə aid konsol xəbərdarlıqları stilin özündəndir, işə təsir etmir.
+- Mobil paneldə qutu kölgəsi istifadə olunmur: headless Chromium-da WebGL kətanı üzərində kompozisiya xətası yaradırdı.

@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { fetchSearch, type SearchResult } from "@/lib/api";
+import { scoreColor, textOn } from "@/lib/colors";
+
+const KIND_LABELS: Record<SearchResult["kind"], string> = {
+  place: "Yer",
+  street: "Küçə",
+  poi: "Obyekt",
+  address: "Ünvan",
+};
+
+function subtitle(r: SearchResult): string {
+  const parts = [KIND_LABELS[r.kind]];
+  if (r.kind === "place" && r.subtype === "rayon") parts[0] = "Rayon";
+  const where = r.near_place && r.near_place !== r.label ? r.near_place : r.raion || r.region;
+  if (where) parts.push(where);
+  return parts.join(" · ");
+}
+
+export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) => void }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [status, setStatus] = useState<"idle" | "loading" | "error" | "empty">("idle");
+  const listId = useId();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const chosenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2 || chosenRef.current === q) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      setStatus("loading");
+      fetchSearch(term, ctrl.signal)
+        .then((r) => {
+          setResults(r.results);
+          setActive(r.results.length ? 0 : -1);
+          setStatus(r.results.length ? "idle" : "empty");
+          setOpen(true);
+        })
+        .catch((e) => {
+          if (e.name !== "AbortError") setStatus("error");
+        });
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [q]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const choose = (r: SearchResult) => {
+    chosenRef.current = r.label;
+    setQ(r.label);
+    setOpen(false);
+    onSelect(r);
+  };
+
+  const onChange = (v: string) => {
+    chosenRef.current = null;
+    setQ(v);
+    if (v.trim().length < 2) {
+      setResults([]);
+      setStatus("idle");
+      setOpen(false);
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((a) => Math.min(results.length - 1, a + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(0, a - 1));
+    } else if (e.key === "Enter") {
+      if (open && active >= 0 && results[active]) {
+        e.preventDefault();
+        choose(results[active]);
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
+  const showList = open && (results.length > 0 || status === "empty" || status === "error");
+
+  return (
+    <div ref={boxRef} className="relative w-full">
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => results.length && setOpen(true)}
+        onKeyDown={onKeyDown}
+        placeholder="Ünvan, küçə, metro və ya məhəllə axtar…"
+        aria-label="Ünvan axtarışı"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        className="h-11 w-full rounded-xl border border-gray-300 bg-white px-4 pr-10 text-[15px] text-gray-900 shadow-md outline-none placeholder:text-gray-500 focus:border-gray-900 focus:ring-2 focus:ring-gray-900/20"
+      />
+      {status === "loading" && (
+        <span className="absolute top-3 right-3 h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-800" />
+      )}
+      {showList && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl"
+        >
+          {status === "error" && <li className="px-4 py-3 text-sm text-gray-600">API ilə əlaqə alınmadı</li>}
+          {status === "empty" && <li className="px-4 py-3 text-sm text-gray-600">Heç nə tapılmadı</li>}
+          {results.map((r, i) => (
+            <li
+              key={`${r.h3_id}-${r.label}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose(r);
+              }}
+              onMouseEnter={() => setActive(i)}
+              className={`flex cursor-pointer items-center gap-3 px-4 py-2 ${i === active ? "bg-gray-100" : ""}`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium text-gray-900">{r.label}</div>
+                <div className="truncate text-xs text-gray-600">{subtitle(r)}</div>
+              </div>
+              {r.final_score !== undefined && r.final_score !== null ? (
+                <span
+                  className="rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                  style={{ background: scoreColor(r.final_score), color: textOn(r.final_score) }}
+                >
+                  {Math.round(r.final_score)}
+                </span>
+              ) : (
+                <span className="text-xs text-gray-500">—</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
