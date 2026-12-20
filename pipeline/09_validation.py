@@ -198,7 +198,120 @@ def md_table(df: pd.DataFrame, cols: list[tuple[str, str]]) -> list[str]:
     return L
 
 
-HAND_HEAD = "## 8. Nəticələr və bilinən məhdudiyyətlər\n"
+HAND_HEAD = "## 9. Nəticələr və bilinən məhdudiyyətlər\n"
+OLD_HAND_HEADS = ["## 8. Nəticələr və bilinən məhdudiyyətlər\n"]
+DECAY_HEAD = "## 6. Doyma düzəlişi: əvvəl və sonra\n"
+BEFORE = OUT / "06_final_before_decay.parquet"
+COMP_COLS = [c for c, _ in COMPONENTS.values()]
+
+
+def dist_row(name: str, s: pd.Series, t: dict | None = None) -> str:
+    q = s.quantile([0.1, 0.25, 0.5, 0.75, 0.9])
+    top = (s >= (t or {}).get("top_score", 95)).mean() * 100
+    cells = [name, f"{len(s):,}"] + [f"{v:.1f}" for v in q] + [f"{s.max():.1f}", f"{top:.2f}%"]
+    if t is not None:
+        ok = q[0.9] <= t["p90_max"] and t["median_min"] <= q[0.5] <= t["median_max"] and top < t["top_max_pct"]
+        cells.append("✓" if ok else "✗")
+    else:
+        cells.append("—")
+    return "| " + " | ".join(cells) + " |"
+
+
+def bar(pct: float, scale: float = 1.0) -> str:
+    return "█" * int(round(pct * scale))
+
+
+def decay_section(store: Store, cfg: dict) -> list[str]:
+    old_doc = (DOCS / "09-validation.md").read_text() if (DOCS / "09-validation.md").exists() else ""
+    if not BEFORE.exists():
+        if DECAY_HEAD in old_doc:
+            body = old_doc.split(DECAY_HEAD, 1)[1].split("\n## 7. ", 1)[0]
+            return [DECAY_HEAD + body.rstrip() + "\n"]
+        return []
+    sc, fc = cfg["scores"], cfg["final"]
+    t = fc["targets"]
+    pop = t["population"]["reliability"]
+    after = store.df[store.residential].set_index("h3_id")
+    before = pd.read_parquet(BEFORE)
+    before = before[before["is_residential"]].set_index("h3_id")
+    L = [DECAY_HEAD]
+    L.append("9-cu mərhələnin ilk versiyasında nəqliyyat, təhsil və gündəlik ehtiyac xətti plato ilə hesablanırdı və mərkəzdə 100-ə doyurdu: mərkəzi məhəllələr bir-birindən ayrılmırdı. Dəyişikliklər:\n")
+    L.append("1. Vaxt balı xətti plato əvəzinə məsafə azalmasıdır: `bal = 100 × exp(-t / τ)`, τ (dəq): "
+             + ", ".join(f"{k} {v}" for k, v in sc["decay_tau_min"].items()) + ".")
+    L.append(f"2. Təhsil və gündəlik ehtiyacda say balı azalan gəlirlidir: `bal = 100 × (1 − exp(-n / k))`, n — {sc['count']['window_min']} dəqiqədəki obyekt sayı, k: "
+             + ", ".join(f"{k} {v}" for k, v in sc["count"]["k"].items())
+             + f". Kateqoriya balı = vaxt {sc['mix']['time'] * 100:.0f}% + say {sc['mix']['count'] * 100:.0f}% (poliklinika yalnız vaxtla).")
+    wk = fc["weakest"]
+    L.append(f"3. Yekun bal = çəkili ortalama {(1 - wk['share']) * 100:.0f}% + ən zəif {wk['n']} komponentin ortalaması {wk['share'] * 100:.0f}% "
+             f"(`final.weakest.enabled: {str(wk['enabled']).lower()}`).")
+    L.append(f"4. `bus_factor` {sc['transport']['bus_factor']} qalıb.\n")
+    L.append("τ və k sizin verdiyiniz dəyərlərdir, tənzimlənməyib. Hədəf paylanma (p90 ≤ "
+             f"{t['p90_max']}, median {t['median_min']}–{t['median_max']}, {t['top_score']}+ alan < {t['top_max_pct']}%) "
+             f"`reliability ∈ {{{', '.join(pop)}}}` olan hexagonlarda, yəni OSM-in yaxşı xəritələndiyi şəhər hissəsində yoxlanır "
+             "(`final.targets`, testi `test_distribution_targets`). Bütün yaşayış hexagonlarında median hədəfdən aşağıdır: "
+             "onların çoxu metrodan 60+ dəqiqə uzaq qəsəbə və bağ massivləridir və bu, doğru nəticədir. Bütün yaşayış hexagonlarında "
+             "median 40-a çatmaq üçün τ-nu təxminən 3.5 dəfə artırmaq lazım idi, bu da mərkəzdə doymanı qaytarardı.\n")
+    L.append("### 6.1. Paylanma və hədəflər\n")
+    L.append("| Model / hissə | n | p10 | p25 | median | p75 | p90 | max | ≥95 | Hədəf |")
+    L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|:---:|")
+    hb = before["reliability"].isin(pop)
+    ha = after["reliability"].isin(pop)
+    L.append(dist_row("Əvvəl, yaşayış (hamısı)", before["final_score"]))
+    L.append(dist_row("Sonra, yaşayış (hamısı)", after["final_score"]))
+    L.append(dist_row(f"Əvvəl, reliability {'/'.join(pop)}", before.loc[hb, "final_score"], t))
+    L.append(dist_row(f"Sonra, reliability {'/'.join(pop)}", after.loc[ha, "final_score"], t))
+    L.append("")
+    L.append("### 6.2. Histogram (yaşayış hexagonları, 10 ballıq intervallar)\n")
+    bins = list(range(0, 101, 10))
+    def hist(s):
+        return pd.cut(s, bins, right=False, include_lowest=True).value_counts(sort=False, normalize=True).to_numpy() * 100
+    hb_all, ha_all = hist(before["final_score"].clip(upper=99.99)), hist(after["final_score"].clip(upper=99.99))
+    hb_h, ha_h = hist(before.loc[hb, "final_score"].clip(upper=99.99)), hist(after.loc[ha, "final_score"].clip(upper=99.99))
+    L.append("| Bal | Əvvəl % | | Sonra % | | Əvvəl % (high) | Sonra % (high) |")
+    L.append("|---|---:|:---|---:|:---|---:|---:|")
+    for i in range(len(bins) - 1):
+        L.append(f"| {bins[i]}–{bins[i + 1]} | {hb_all[i]:.1f} | {bar(hb_all[i], 0.5)} | {ha_all[i]:.1f} | {bar(ha_all[i], 0.5)} | {hb_h[i]:.1f} | {ha_h[i]:.1f} |")
+    L.append("\nHər █ yaşayış hexagonlarının 2%-idir.\n")
+    L.append("### 6.3. Komponentlər: median və 95+ payı\n")
+    L.append("| Komponent | Median əvvəl | Median sonra | ≥95 əvvəl | ≥95 sonra |")
+    L.append("|---|---:|---:|---:|---:|")
+    for k, (c, label) in COMPONENTS.items():
+        b, a = before[c].dropna(), after[c].dropna()
+        L.append(f"| {label} | {b.median():.1f} | {a.median():.1f} | {(b >= 95).mean() * 100:.1f}% | {(a >= 95).mean() * 100:.1f}% |")
+    L.append("\nSəs-küy və istilik dəyişməyib. Yaşıllıq parka məsafə hissəsində dəyişib (NDVI hissəsi eynidir).\n")
+    L.append("### 6.4. Rayonlar üzrə median\n")
+    L.append("| Rayon / region | Yaşayış hexagonu | Median əvvəl | Median sonra | Fərq | Yer əvvəl | Yer sonra |")
+    L.append("|---|---:|---:|---:|---:|---:|---:|")
+    mb = before.groupby("raion")["final_score"].median()
+    ma = after.groupby("raion")["final_score"].median()
+    n = after.groupby("raion").size()
+    rb, ra = mb.rank(ascending=False).astype(int), ma.rank(ascending=False).astype(int)
+    for r in ma.sort_values(ascending=False).index:
+        L.append(f"| {r} | {n[r]:,} | {mb[r]:.1f} | {ma[r]:.1f} | {ma[r] - mb[r]:+.1f} | {rb[r]} | {ra[r]} |")
+    for g in ["Bakı", "Abşeron rayonu"]:
+        b, a = before.loc[before["region"] == g, "final_score"], after.loc[after["region"] == g, "final_score"]
+        L.append(f"| *{g} (region)* | {len(a):,} | {b.median():.1f} | {a.median():.1f} | {a.median() - b.median():+.1f} | | |")
+    same = "dəyişməyib" if (rb == ra).all() else "demək olar dəyişməyib (yalnız " + ", ".join(f"{r} {rb[r]}→{ra[r]}" for r in ra.index if rb[r] != ra[r]) + ")"
+    last = ma.idxmin()
+    cb, ca = mb.drop(last), ma.drop(last)
+    L.append(f"\nRayonların sırası {same}. {last} ilə digər rayonlar arasındakı fərq qalır, digər rayonların medianı isə "
+             f"{cb.min():.0f}–{cb.max():.0f}-dən {ca.min():.0f}–{ca.max():.0f}-ə enib.\n")
+    short = {"transport_score": "Nəq", "education_score": "Təh", "daily_score": "Gün", "green_score": "Yaş", "noise_score": "Səs", "heat_score": "İst"}
+    def top_table(d):
+        T = ["| # | h3_id | Rayon / region | Ərazi | Əvvəl | Sonra | Etib. | " + " | ".join(short.values()) + " |",
+             "|---:|---|---|---|---:|---:|---|" + "---:|" * len(short)]
+        for i, (h, r) in enumerate(d.iterrows(), 1):
+            comps = " | ".join("—" if pd.isna(r[c]) else f"{r[c]:.0f}" for c in short)
+            prev = before["final_score"].get(h, np.nan)
+            T.append(f"| {i} | `{h}` | {r['raion'] if pd.notna(r['raion']) else r['region']} | {r['place'] or '—'} | {prev:.1f} | {r['final_score']:.1f} | {r['reliability']} | {comps} |")
+        return T
+    L.append("### 6.5. Ən yüksək 10 hexagon (sonra)\n")
+    L += top_table(after.sort_values("final_score", ascending=False).head(10))
+    L.append("\n### 6.6. Ən aşağı 10 hexagon (sonra)\n")
+    L += top_table(after.sort_values("final_score").head(10))
+    L.append(f"\nSütunlar: Nəq — nəqliyyat, Təh — təhsil, Gün — gündəlik ehtiyac, Yaş — yaşıllıq, Səs — səs-küy, İst — istilik. "
+             f"Əvvəlki model fayl kimi `{BEFORE.relative_to(ROOT)}`-da saxlanılıb (git-də deyil).\n")
+    return L
 
 
 def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
@@ -293,19 +406,29 @@ def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
     L.extend(sens_table(sens_s, with_order=False))
     L.append("")
 
-    L.append("## 6. Sanity testləri\n")
+    L += decay_section(store, yaml_cfg())
+    L.append("## 7. Sanity testləri\n")
     L.append("`api/tests/test_sanity.py` (pytest):\n")
-    L.append("- `time_score` piyada vaxtı artdıqca azalır və ya sabit qalır; metro yaxınlaşdıqca `transport = max(metro, avtobus × 0.8)` azalmır (sintetik və real 03/04 datası üzrə);")
-    L.append("- null komponent yekun balı 0-a çəkmir: yekun bal yalnız mövcud komponentlərin çəkili ortalamasıdır, mövcud komponentlərin min–max aralığındadır və null-u 0 saymaqdan yüksəkdir; istilik çəkisi 100 olsa belə, LST-siz hexagonların balı dəyişmir;")
+    L.append("- `time_score = 100 × exp(-t/τ)` hər kateqoriya üçün ciddi azalır, t = τ-da 100/e-dir, null vaxt 0 verir; `count_score` 0-dan başlayır, artır və hər əlavə obyektin töhfəsi azalır;")
+    L.append("- metro yaxınlaşdıqca `transport = max(metro, avtobus × bus_factor)` azalmır (sintetik və real 03/04 datası üzrə);")
+    L.append("- null komponent yekun balı 0-a çəkmir: yekun bal mövcud komponentlərdən hesablanır (ən zəif iki komponent də yalnız mövcud və çəkisi > 0 olanlardan seçilir), mövcud komponentlərin min–max aralığındadır və null-u 0 saymaqdan yüksəkdir; istilik çəkisi 100 olsa belə, LST-siz hexagonların balı dəyişmir;")
+    L.append("- bir pis komponent (səs-küy 0, qalanları 90) yekun balı adi ortalamadan ən azı 10 bal aşağı salır; `weakest.enabled: false` ilə adi ortalama qayıdır;")
+    L.append("- yüksək etibarlı hexagonlarda paylanma hədəfləri (`final.targets`) ödənir;")
     L.append("- 06-dakı bütün komponent və yekun ballar, həmçinin 25 təsadüfi çəki dəsti ilə hesablanan ballar 0–100 aralığındadır, effektiv çəkilərin cəmi 100%-dir;")
     L.append("- yaşayış olmayan hexagonun balı yoxdur, hər yaşayış hexagonunun balı var.\n")
-    L.append("## 7. Frontend düzəlişləri\n")
+    L.append("## 8. Frontend düzəlişləri\n")
     L.append("- Xəritə etiketləri: hər simvol qatında `text-field = coalesce(name:az, name)` (OpenFreeMap stili default `name:en`-ə üstünlük verirdi).")
     L.append("- Rəng: hexagon dolğusu, kartdakı bal nişanı, komponent zolaqları, axtarış nişanları və leqenda eyni `scoreColor()` funksiyasından gəlir (`web/src/lib/colors.ts`); hexagonların rəngi JS-də hesablanıb feature-a `color` kimi yazılır.")
     L.append("- Çəkisi 0 olan komponent kartda `opacity: 0.4` ilə göstərilir.")
     L.append("- Screenshot-lar yeniləndi: `docs/08-frontend/01-desktop-card-weights.png`, `02-mobile-bottom-sheet.png`.\n")
     out = DOCS / "09-validation.md"
-    prev = out.read_text().split(HAND_HEAD, 1)[1].strip() if out.exists() and HAND_HEAD in out.read_text() else ""
+    prev = ""
+    if out.exists():
+        txt = out.read_text()
+        for head in [HAND_HEAD] + OLD_HAND_HEADS:
+            if head in txt:
+                prev = txt.split(head, 1)[1].strip()
+                break
     L.append(HAND_HEAD)
     L.append(prev or "<!-- FINDINGS -->")
     out.write_text("\n".join(L) + "\n")

@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -8,6 +9,9 @@ import h3
 import numpy as np
 import pandas as pd
 import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from api.store import blend
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -79,7 +83,7 @@ def fmt_min(v: float) -> str:
 
 
 def explain(r) -> list[str]:
-    ed_w = CFG["scores"]["education"]["count"]["window_min"]
+    ed_w = CFG["scores"]["count"]["window_min"]
     out = []
     out.append(f"Metroya {fmt_min(r['metro_min'])} piyada" if pd.notna(r["metro_min"]) else "Metroya piyada 60 dəqiqədən çox")
     out.append(f"Avtobus dayanacağına {fmt_min(r['bus_stop_min'])}")
@@ -114,8 +118,7 @@ def main():
     avail = ~np.isnan(S)
     W = np.where(avail, w.to_numpy(), 0.0)
     wsum = W.sum(axis=1)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        final = np.nansum(S * W, axis=1) / wsum
+    final = blend(S, W, FC.get("weakest", {"enabled": False}))
     res = df["is_residential"].to_numpy()
     final = np.where(res & (wsum > 0), final, np.nan)
     df["final_score"] = np.round(final, 1)
@@ -155,7 +158,18 @@ def write_doc(df: pd.DataFrame, w: pd.Series):
     for k, v in w.items():
         src = "`05_satellite`" if k in ("green", "heat") else "`04_scores`"
         L.append(f"| {COMP_LABELS[k]} | {src}.`{COMP_COLS[k]}` | {v:.0f} |")
-    L.append("\n```\nyekun = Σ (bal_i × çəki_i) / Σ çəki_i,   cəm yalnız bal_i null olmayan komponentlər üzrə\n```\n")
+    wk = FC.get("weakest", {"enabled": False})
+    L.append("\n```\nortalama = Σ (bal_i × çəki_i) / Σ çəki_i,   cəm yalnız bal_i null olmayan komponentlər üzrə")
+    if wk.get("enabled"):
+        L.append(f"zəif     = ən aşağı {wk['n']} komponentin (çəkisi > 0, null deyil) sadə ortalaması")
+        L.append(f"yekun    = {1 - wk['share']:.2f} × ortalama + {wk['share']:.2f} × zəif")
+    else:
+        L.append("yekun    = ortalama")
+    L.append("```\n")
+    if wk.get("enabled"):
+        L.append(f"Ən zəif komponentlər əlavəsi (`final.weakest`) bir pis komponentin balı hiss olunacaq qədər aşağı salmasını təmin edir: "
+                 f"məsələn, səs-küy 0 olsa, yekun bal ən çoxu {1 - wk['share']:.2f} × ortalama + {wk['share'] / wk['n']:.2f} × (ikinci ən zəif komponent) olur, "
+                 f"halbuki adi ortalamada səs-küy yalnız {w['noise'] / w.sum() * 100:.0f}% çəki daşıyır. `enabled: false` ilə söndürülür.\n")
     L.append("Bir komponent `null`-dursa (məsələn, LST yoxdur), onun çəkisi qalan komponentlərə öz çəkilərinə mütənasib paylanır. "
              "Komponent `missing_components` sütununda \"data yoxdur\" kimi göstərilir. `w_*` sütunları hər hexagonda faktiki istifadə olunan çəkiləri faizlə saxlayır. "
              "Çəkiləri istifadəçi dəyişəndə eyni düstur API və ya frontend-də tətbiq olunur.\n")

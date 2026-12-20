@@ -25,10 +25,25 @@ COMPONENTS = {
 MAX_SAME_LABEL = 3
 
 
+def blend(S: np.ndarray, W: np.ndarray, weakest: dict) -> np.ndarray:
+    wsum = W.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        mean = np.nansum(np.nan_to_num(S) * W, axis=1) / wsum
+    if not weakest.get("enabled"):
+        return mean
+    n, share = int(weakest["n"]), float(weakest["share"])
+    use = (W > 0) & ~np.isnan(S)
+    srt = np.sort(np.where(use, S, np.inf), axis=1)[:, :n]
+    cnt = np.minimum(use.sum(axis=1), n)
+    low = np.where(np.isfinite(srt), srt, 0.0).sum(axis=1) / np.where(cnt > 0, cnt, 1)
+    return np.where(cnt > 0, (1 - share) * mean + share * low, mean)
+
+
 class Store:
     def __init__(self, data_dir: Path = DATA_DIR, config_path: Path = CONFIG_PATH):
         cfg = yaml.safe_load(config_path.read_text())
         self.default_weights = {k: float(cfg["final"]["weights"][k]) for k in COMPONENTS}
+        self.weakest = cfg["final"].get("weakest", {"enabled": False})
         self.df = pd.read_parquet(data_dir / "06_final.parquet")
         self.idx = {h: i for i, h in enumerate(self.df["h3_id"])}
         self.S = self.df[[COMPONENTS[k][0] for k in COMPONENTS]].to_numpy(dtype=float)
@@ -64,7 +79,7 @@ class Store:
         W = np.where(np.isnan(S), 0.0, wv)
         wsum = W.sum(axis=1)
         with np.errstate(invalid="ignore", divide="ignore"):
-            final = np.nansum(np.nan_to_num(S) * W, axis=1) / wsum
+            final = blend(S, W, self.weakest)
             eff = W / wsum[:, None] * 100
         final = np.where(self.residential[rows] & (wsum > 0), final, np.nan)
         return final, eff

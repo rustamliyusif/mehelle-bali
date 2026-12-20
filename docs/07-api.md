@@ -19,6 +19,7 @@ Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (de
 ## Ümumi qaydalar
 
 - **Çəkilər.** Bütün bal endpointləri (`/score`, `/hex`, `/compare`, `/hexes`, `/search`) isteğe bağlı `w_transport`, `w_education`, `w_daily`, `w_green`, `w_noise`, `w_heat` parametrlərini qəbul edir (0–100). Verilməyən çəki `config.yaml`-dakı default-u saxlayır. Çəkilər nisbidir və cəmi 100 olmaq məcburiyyətində deyil: cavabda `weights` faizlə normallaşdırılmış qiymətləri göstərir. Çəkilərin cəmi 0 olarsa, 422 qaytarılır.
+- **Yekun bal.** `0.7 × çəkili ortalama + 0.3 × ən zəif iki komponentin ortalaması` (`final.weakest` config-də, `enabled: false` ilə adi çəkili ortalama qayıdır). Ən zəif komponentlər yalnız mövcud və çəkisi > 0 olan komponentlərdən seçilir. `weight_pct` çəkili ortalamadakı faktiki çəkini göstərir.
 - **Data yoxdursa.** Komponent `null`-dursa, onun çəkisi qalanlara mütənasib paylanır. Bu halda `components[].available=false`, `weight_pct=0` olur və komponentin adı `missing_components`-ə yazılır.
 - **Yaşayış olmayan hexagon** 404 deyil, `200` qaytarır: `{"is_residential": false, "in_coverage": true, ...}`.
 - **Əhatədən kənar nöqtə** üçün `in_coverage=false` qaytarılır, çünki grid hazırda BBBike kəsiyi ilə məhdudlaşır (02-h3-grid).
@@ -49,7 +50,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:01:13+00:00",
+  "computed_at": "2026-12-19T17:22:16+00:00",
   "attribution": "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
 }
 ```
@@ -80,35 +81,35 @@ Status `200`
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
   "place": "Dərnəgül",
-  "final_score": 97.3,
+  "final_score": 76.4,
   "is_estimate": false,
   "reliability": "high",
   "components": [
     {
       "key": "transport",
       "label": "Nəqliyyat",
-      "score": 100.0,
+      "score": 76.6,
       "weight_pct": 25.0,
       "available": true
     },
     {
       "key": "education",
       "label": "Təhsil",
-      "score": 97.9,
+      "score": 66.3,
       "weight_pct": 20.0,
       "available": true
     },
     {
       "key": "daily",
       "label": "Gündəlik ehtiyac",
-      "score": 100.0,
+      "score": 72.7,
       "weight_pct": 20.0,
       "available": true
     },
     {
       "key": "green",
       "label": "Yaşıllıq",
-      "score": 92.6,
+      "score": 90.4,
       "weight_pct": 15.0,
       "available": true
     },
@@ -147,7 +148,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:01:13+00:00"
+  "computed_at": "2026-12-19T17:22:16+00:00"
 }
 ```
 
@@ -175,35 +176,35 @@ Status `200`
   "region": "Bakı",
   "raion": "Nərimanov rayonu",
   "place": "Dərnəgül",
-  "final_score": 97.0,
+  "final_score": 82.5,
   "is_estimate": false,
   "reliability": "high",
   "components": [
     {
       "key": "transport",
       "label": "Nəqliyyat",
-      "score": 100.0,
+      "score": 76.6,
       "weight_pct": 60.0,
       "available": true
     },
     {
       "key": "education",
       "label": "Təhsil",
-      "score": 97.9,
+      "score": 66.3,
       "weight_pct": 0.0,
       "available": true
     },
     {
       "key": "daily",
       "label": "Gündəlik ehtiyac",
-      "score": 100.0,
+      "score": 72.7,
       "weight_pct": 0.0,
       "available": true
     },
     {
       "key": "green",
       "label": "Yaşıllıq",
-      "score": 92.6,
+      "score": 90.4,
       "weight_pct": 40.0,
       "available": true
     },
@@ -242,7 +243,7 @@ Status `200`
     "heat": 0.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:01:13+00:00"
+  "computed_at": "2026-12-19T17:22:16+00:00"
 }
 ```
 
@@ -269,7 +270,7 @@ Status `200`
   },
   "region": "Abşeron rayonu",
   "place": "Çaylı",
-  "final_score": 12.2,
+  "final_score": 8.5,
   "is_estimate": true,
   "reliability": "low",
   "components": [
@@ -337,7 +338,7 @@ Status `200`
     "heat": 10.0
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-  "computed_at": "2026-12-19T17:01:13+00:00"
+  "computed_at": "2026-12-19T17:22:16+00:00"
 }
 ```
 
@@ -412,35 +413,35 @@ Status `200`
     "region": "Bakı",
     "raion": "Nərimanov rayonu",
     "place": "Dərnəgül",
-    "final_score": 97.3,
+    "final_score": 76.4,
     "is_estimate": false,
     "reliability": "high",
     "components": [
       {
         "key": "transport",
         "label": "Nəqliyyat",
-        "score": 100.0,
+        "score": 76.6,
         "weight_pct": 25.0,
         "available": true
       },
       {
         "key": "education",
         "label": "Təhsil",
-        "score": 97.9,
+        "score": 66.3,
         "weight_pct": 20.0,
         "available": true
       },
       {
         "key": "daily",
         "label": "Gündəlik ehtiyac",
-        "score": 100.0,
+        "score": 72.7,
         "weight_pct": 20.0,
         "available": true
       },
       {
         "key": "green",
         "label": "Yaşıllıq",
-        "score": 92.6,
+        "score": 90.4,
         "weight_pct": 15.0,
         "available": true
       },
@@ -479,7 +480,7 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T17:01:13+00:00"
+    "computed_at": "2026-12-19T17:22:16+00:00"
   },
   "b": {
     "h3_id": "892ce5821b3ffff",
@@ -495,35 +496,35 @@ Status `200`
     },
     "region": "Abşeron rayonu",
     "place": "Masazır",
-    "final_score": 49.7,
+    "final_score": 30.0,
     "is_estimate": false,
     "reliability": "medium",
     "components": [
       {
         "key": "transport",
         "label": "Nəqliyyat",
-        "score": 0.0,
+        "score": 5.8,
         "weight_pct": 27.8,
         "available": true
       },
       {
         "key": "education",
         "label": "Təhsil",
-        "score": 80.3,
+        "score": 44.7,
         "weight_pct": 22.2,
         "available": true
       },
       {
         "key": "daily",
         "label": "Gündəlik ehtiyac",
-        "score": 80.7,
+        "score": 50.7,
         "weight_pct": 22.2,
         "available": true
       },
       {
         "key": "green",
         "label": "Yaşıllıq",
-        "score": 17.1,
+        "score": 20.2,
         "weight_pct": 16.7,
         "available": true
       },
@@ -563,14 +564,14 @@ Status `200`
       "heat": 10.0
     },
     "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
-    "computed_at": "2026-12-19T17:01:13+00:00"
+    "computed_at": "2026-12-19T17:22:16+00:00"
   },
   "diff_a_minus_b": {
-    "final_score": 47.6,
-    "transport": 100.0,
-    "education": 17.6,
-    "daily": 19.3,
-    "green": 75.5,
+    "final_score": 46.4,
+    "transport": 70.8,
+    "education": 21.6,
+    "daily": 22.0,
+    "green": 70.2,
     "noise": 0.0,
     "heat": null
   }
@@ -630,7 +631,7 @@ Status `200`
       },
       "properties": {
         "h3_id": "892ce580a03ffff",
-        "final_score": 53.4,
+        "final_score": 25.6,
         "reliability": "high"
       }
     }
@@ -689,7 +690,7 @@ Status `200`
       "near_place": "Dərnəgül",
       "match_score": 100.0,
       "is_residential": true,
-      "final_score": 74.9
+      "final_score": 50.5
     },
     {
       "label": "Nəriman Nərimanov",
@@ -704,7 +705,7 @@ Status `200`
       "near_place": "Dərnəgül",
       "match_score": 98.0,
       "is_residential": true,
-      "final_score": 97.3
+      "final_score": 76.4
     },
     {
       "label": "Nərimanov küç.",
@@ -718,7 +719,7 @@ Status `200`
       "near_place": "Çiçək qəsəbəsi",
       "match_score": 100.0,
       "is_residential": true,
-      "final_score": 68.2
+      "final_score": 43.0
     }
   ]
 }
@@ -746,7 +747,7 @@ Status `200`
       "near_place": "Bakı",
       "match_score": 95.7,
       "is_residential": true,
-      "final_score": 78.7
+      "final_score": 54.8
     },
     {
       "label": "İçəri Şəhər",
@@ -760,7 +761,7 @@ Status `200`
       "near_place": "Bakı",
       "match_score": 90.9,
       "is_residential": true,
-      "final_score": 71.7
+      "final_score": 44.3
     }
   ]
 }
@@ -776,7 +777,7 @@ Status `200`
 
 ## Testlər
 
-`api/tests/test_api.py`: 25 test, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 31 test, `api/tests/test_sanity.py`: 11 test, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;

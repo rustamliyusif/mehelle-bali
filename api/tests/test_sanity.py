@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from api.store import COMPONENTS, CONFIG_PATH, DATA_DIR, Store
+from api.store import COMPONENTS, CONFIG_PATH, DATA_DIR, Store, blend
 
 ROOT = Path(__file__).resolve().parents[2]
 CFG = yaml.safe_load(CONFIG_PATH.read_text())
@@ -39,9 +39,22 @@ def final():
 def test_time_score_never_increases_with_walk_time():
     mod = load_scores_module()
     t = pd.Series(np.linspace(0, 70, 701))
-    s = mod.time_score(t, SC["metro"]["full_min"], SC["metro"]["zero_min"])
-    assert (s.diff().dropna() <= 1e-9).all()
-    assert s.iloc[0] == 100 and s.iloc[-1] == 0
+    for c, tau in SC["decay_tau_min"].items():
+        s = mod.time_score(t, tau)
+        assert (s.diff().dropna() < 0).all(), c
+        assert s.iloc[0] == 100 and 0 < s.iloc[-1] < 100
+        assert abs(mod.time_score(pd.Series([tau]), tau).iloc[0] - 100 / np.e) < 1e-9
+    assert mod.time_score(pd.Series([np.nan]), 12).iloc[0] == 0
+
+
+def test_count_score_has_diminishing_returns():
+    mod = load_scores_module()
+    n = pd.Series(np.arange(0, 41))
+    for c, k in SC["count"]["k"].items():
+        s = mod.count_score(n, k)
+        d = s.diff().dropna()
+        assert s.iloc[0] == 0 and s.max() < 100, c
+        assert (d > 0).all() and (d.diff().dropna() < 0).all(), c
 
 
 def test_transport_does_not_drop_when_metro_gets_closer():
@@ -49,8 +62,8 @@ def test_transport_does_not_drop_when_metro_gets_closer():
     bf = SC["transport"]["bus_factor"]
     metro_min = pd.Series(np.linspace(60, 0, 121))
     for bus_min in [1, 5, 10, 20, 60]:
-        metro = mod.time_score(metro_min, SC["metro"]["full_min"], SC["metro"]["zero_min"])
-        bus = mod.time_score(pd.Series([bus_min] * len(metro_min)), SC["bus_stop"]["full_min"], SC["bus_stop"]["zero_min"])
+        metro = mod.time_score(metro_min, SC["decay_tau_min"]["metro"])
+        bus = mod.time_score(pd.Series([bus_min] * len(metro_min)), SC["decay_tau_min"]["bus_stop"])
         transport = np.maximum(metro, bus * bf)
         assert (np.diff(transport) >= -1e-9).all()
 
@@ -75,9 +88,9 @@ def test_null_component_does_not_pull_final_to_zero(final):
     assert len(missing) > 0
     S = missing[cols].to_numpy(dtype=float)
     W = np.where(np.isnan(S), 0, w)
-    expected = np.nansum(np.nan_to_num(S) * W, axis=1) / W.sum(axis=1)
+    expected = blend(S, W, CFG["final"]["weakest"])
     np.testing.assert_allclose(missing["final_score"], expected, atol=0.06)
-    as_zero = (np.nan_to_num(S) * w).sum(axis=1) / w.sum()
+    as_zero = blend(np.nan_to_num(S), np.tile(w, (len(S), 1)), CFG["final"]["weakest"])
     has_signal = expected > 0
     assert (missing["final_score"].to_numpy()[has_signal] > as_zero[has_signal]).all()
     assert (missing["final_score"] >= np.nanmin(S, axis=1) - 0.06).all()
@@ -118,3 +131,38 @@ def test_non_residential_has_no_score(final):
     nr = final[~final["is_residential"]]
     assert nr["final_score"].isna().all()
     assert final.loc[final["is_residential"], "final_score"].notna().all()
+
+
+def test_one_bad_component_pulls_final_down():
+    wk = CFG["final"]["weakest"]
+    w = np.array([CFG["final"]["weights"][k] for k in COMPONENTS], dtype=float)
+    good = np.full((1, len(w)), 90.0)
+    bad = good.copy()
+    bad[0, list(COMPONENTS).index("noise")] = 0.0
+    W = np.tile(w, (1, 1))
+    on = dict(wk, enabled=True)
+    off = dict(wk, enabled=False)
+    assert blend(good, W, on)[0] == pytest.approx(90.0)
+    plain = blend(bad, W, off)[0]
+    pen = blend(bad, W, on)[0]
+    assert plain == pytest.approx(90 * (1 - w[list(COMPONENTS).index("noise")] / w.sum()))
+    assert pen == pytest.approx((1 - wk["share"]) * plain + wk["share"] * 45.0)
+    assert plain - pen >= 10
+
+
+def test_weakest_ignores_zero_weight_and_null():
+    wk = dict(CFG["final"]["weakest"], enabled=True)
+    S = np.array([[80.0, 70.0, 60.0, np.nan, 0.0, 50.0]])
+    W = np.array([[25.0, 20.0, 20.0, 0.0, 0.0, 10.0]])
+    mean = (80 * 25 + 70 * 20 + 60 * 20 + 50 * 10) / 75
+    assert blend(S, W, wk)[0] == pytest.approx((1 - wk["share"]) * mean + wk["share"] * 55.0)
+
+
+@need_final
+def test_distribution_targets(final):
+    t = CFG["final"]["targets"]
+    r = final[final["is_residential"] & final["reliability"].isin(t["population"]["reliability"])]["final_score"]
+    assert len(r) > 500
+    assert r.quantile(0.9) <= t["p90_max"]
+    assert t["median_min"] <= r.median() <= t["median_max"]
+    assert (r >= t["top_score"]).mean() * 100 < t["top_max_pct"]

@@ -34,13 +34,24 @@ SUBSCORES = {
 SAMPLES = ["28 May m/st", "Nəriman Nərimanov m/st", "Əhmədli m/st", "Binəqədi qəs.", "Mərdəkan qəs.", "Masazır qəs."]
 
 
-def time_score(t: pd.Series, full: float, zero: float) -> pd.Series:
-    s = (zero - t) / (zero - full)
-    return (s.clip(0, 1) * 100).fillna(0.0)
+def time_score(t: pd.Series, tau: float) -> pd.Series:
+    t = pd.Series(t, dtype=float)
+    return (100 * np.exp(-t.clip(lower=0) / tau)).fillna(0.0)
 
 
-def count_score(n: pd.Series, full: float) -> pd.Series:
-    return (n / full).clip(0, 1) * 100
+def count_score(n: pd.Series, k: float) -> pd.Series:
+    n = pd.Series(n, dtype=float).fillna(0).clip(lower=0)
+    return 100 * (1 - np.exp(-n / k))
+
+
+def mixed_score(df: pd.DataFrame, c: str, sc: dict) -> pd.Series:
+    t = time_score(df[f"{c}_min"], sc["decay_tau_min"][c])
+    k = sc["count"]["k"].get(c)
+    if k is None:
+        return t
+    n = count_score(df[f"{c}_n{sc['count']['window_min']}"], k)
+    mx = sc["mix"]
+    return (t * mx["time"] + n * mx["count"]) / (mx["time"] + mx["count"])
 
 
 def dist_score(d: pd.Series, zero: float, full: float) -> pd.Series:
@@ -113,24 +124,19 @@ def main():
                         "residential_landuse": df["residential_landuse"],
                         "residential_landuse_share": df["residential_landuse_share"],
                         "nonres_landuse_share": df["nonres_landuse_share"], "excluded_nonres": df["excluded_nonres"]})
-    out["metro_score"] = time_score(df["metro_min"], sc["metro"]["full_min"], sc["metro"]["zero_min"])
-    out["bus_stop_score"] = time_score(df["bus_stop_min"], sc["bus_stop"]["full_min"], sc["bus_stop"]["zero_min"])
+    tau = sc["decay_tau_min"]
+    out["metro_score"] = time_score(df["metro_min"], tau["metro"])
+    out["bus_stop_score"] = time_score(df["bus_stop_min"], tau["bus_stop"])
     bf = sc["transport"]["bus_factor"]
     out["transport_score"] = np.maximum(out["metro_score"], out["bus_stop_score"] * bf)
 
-    ed = sc["education"]
-    for c in ed["categories"]:
-        t = time_score(df[f"{c}_min"], ed["time"]["full_min"], ed["time"]["zero_min"])
-        n = count_score(df[f"{c}_n{ed['count']['window_min']}"], ed["count"]["full_count"])
-        out[f"{c}_score"] = (t * ed["weights"]["time"] + n * ed["weights"]["count"]) / sum(ed["weights"].values())
-    out["education_score"] = out[[f"{c}_score" for c in ed["categories"]]].mean(axis=1)
+    for group in ("education", "daily"):
+        cats = sc[group]["categories"]
+        for c in cats:
+            out[f"{c}_score"] = mixed_score(df, c, sc)
+        out[f"{group}_score"] = out[[f"{c}_score" for c in cats]].mean(axis=1)
 
-    dl = sc["daily"]
-    for c in dl["categories"]:
-        out[f"{c}_score"] = time_score(df[f"{c}_min"], dl["full_min"], dl["zero_min"])
-    out["daily_score"] = out[[f"{c}_score" for c in dl["categories"]]].mean(axis=1)
-
-    out["green_score"] = time_score(df["park_large_min"], sc["park"]["full_min"], sc["park"]["zero_min"])
+    out["green_score"] = time_score(df["park_large_min"], tau["park"])
     out["noise_dist_m"] = df["noise_dist_m"]
     out["noise_score"] = dist_score(df["noise_dist_m"], sc["noise"]["zero_m"], sc["noise"]["full_m"])
 
@@ -186,24 +192,32 @@ def write_doc(cfg, df, out, n_roads, n_rail, grid):
     L.append("\nƏrazi üzrə: " + "; ".join(f"{k}: {int(v['sum']):,} / {int(v['count']):,} ({v['sum'] / v['count'] * 100:.1f}%)" for k, v in reg.iterrows()) + ".")
     L.append("OSM-də bina örtüyü zəifdir (01-data-audit), ona görə binası xəritələnməmiş real yaşayış yerləri maskadan kənarda qala bilər.\n")
 
-    L.append("## 2. Normallaşdırma (mütləq hədlər, piecewise linear)\n")
-    L.append("Vaxt balı: `t ≤ tam` → 100, `t ≥ sıfır` → 0, aralıqda xətti. 60 dəqiqədən uzaq (`NaN`) olan hexagon 0 alır.\n")
+    L.append("## 2. Normallaşdırma (məsafə azalması)\n")
+    tau, cn, mx = sc["decay_tau_min"], sc["count"], sc["mix"]
+    L.append("9-cu mərhələdən bəri plato (≤tam → 100) yoxdur, bal piyada vaxtı ilə davamlı azalır:\n")
+    L.append("```\nvaxt balı = 100 × exp(−t / τ)        t: piyada dəqiqə; 60 dəqiqədən uzaq (NaN) → 0\n"
+             "say balı  = 100 × (1 − exp(−n / k))   n: " + f"{cn['window_min']}" + " dəqiqədə əlçatan obyekt sayı\n"
+             f"qarışıq   = vaxt × {mx['time']} + say × {mx['count']}\n```\n")
     ed, dl, nz, bf = sc["education"], sc["daily"], sc["noise"], sc["transport"]["bus_factor"]
-    L.append("| Komponent | Giriş | Qayda |")
-    L.append("|---|---|---|")
-    L.append(f"| Metro | `metro_min` | ≤{sc['metro']['full_min']} dəq → 100, ≥{sc['metro']['zero_min']} dəq → 0 |")
-    L.append(f"| Avtobus | `bus_stop_min` | ≤{sc['bus_stop']['full_min']} dəq → 100, ≥{sc['bus_stop']['zero_min']} dəq → 0 |")
-    L.append(f"| **Nəqliyyat** | metro, avtobus | max(metro, avtobus × {bf}) |")
-    L.append(f"| Məktəb, bağça (hər biri) | `*_min`, `*_n{ed['count']['window_min']}` | vaxt (≤{ed['time']['full_min']}→100, ≥{ed['time']['zero_min']}→0) × {ed['weights']['time']} + "
-             f"{ed['count']['window_min']} dəqiqədəki say (0→0, ≥{ed['count']['full_count']}→100) × {ed['weights']['count']} |")
-    L.append("| **Təhsil** | məktəb, bağça | ortalama |")
-    L.append(f"| **Gündəlik ehtiyac** | {', '.join(f'`{c}_min`' for c in dl['categories'])} | hər birinin vaxt balı (≤{dl['full_min']}→100, ≥{dl['zero_min']}→0), ortalama |")
-    L.append(f"| **Yaşıllıq (park)** | `park_large_min` | yalnız ≥{cfg['park']['min_area_ha']} ha parklar; ≤{sc['park']['full_min']}→100, ≥{sc['park']['zero_min']}→0 |")
-    L.append(f"| **Səs-küy** | `noise_dist_m` | hexagon mərkəzindən `highway={'|'.join(nz['highway'])}` və `railway={'|'.join(nz['railway'])}` xəttinə ən qısa düz məsafə; ≤{nz['zero_m']} m → 0, ≥{nz['full_m']} m → 100 |")
+    L.append("| Komponent | Giriş | τ, dəq | k | Qayda |")
+    L.append("|---|---|---:|---:|---|")
+    L.append(f"| Metro | `metro_min` | {tau['metro']} | — | vaxt balı |")
+    L.append(f"| Avtobus | `bus_stop_min` | {tau['bus_stop']} | — | vaxt balı |")
+    L.append(f"| **Nəqliyyat** | metro, avtobus | | | max(metro, avtobus × {bf}) |")
+    for c, lbl in [("school", "Məktəb"), ("kindergarten", "Bağça"), ("market", "Market"), ("pharmacy", "Aptek"), ("clinic", "Poliklinika")]:
+        k = cn["k"].get(c)
+        rule = "qarışıq" if k is not None else "yalnız vaxt balı"
+        L.append(f"| {lbl} | `{c}_min`" + (f", `{c}_n{cn['window_min']}`" if k is not None else "") + f" | {tau[c]} | {k if k is not None else '—'} | {rule} |")
+    L.append(f"| **Təhsil** | {', '.join(ed['categories'])} | | | ortalama |")
+    L.append(f"| **Gündəlik ehtiyac** | {', '.join(dl['categories'])} | | | ortalama |")
+    L.append(f"| **Yaşıllıq (park)** | `park_large_min` | {tau['park']} | — | yalnız ≥{cfg['park']['min_area_ha']} ha parklar, vaxt balı |")
+    L.append(f"| **Səs-küy** | `noise_dist_m` | — | — | hexagon mərkəzindən `highway={'|'.join(nz['highway'])}` və `railway={'|'.join(nz['railway'])}` xəttinə ən qısa düz məsafə; ≤{nz['zero_m']} m → 0, ≥{nz['full_m']} m → 100, xətti (dəyişməyib) |")
+    L.append("\nNümunə: metro 5 dəq → " + f"{100 * np.exp(-5 / tau['metro']):.0f}, 12 dəq → {100 * np.exp(-12 / tau['metro']):.0f}, 30 dəq → {100 * np.exp(-30 / tau['metro']):.0f}; "
+             f"market sayı 8 → {100 * (1 - np.exp(-8 / cn['k']['market'])):.0f}, 24 → {100 * (1 - np.exp(-24 / cn['k']['market'])):.0f}.\n")
     L.append(f"\nSəs-küy üçün {n_roads:,} yol seqmenti və {n_rail:,} rels seqmenti istifadə olunub"
              + (", `tunnel=yes` olanlar çıxarılıb." if nz.get("exclude_tunnel") else "."))
     L.append(f"Nəqliyyat: metrosu olmayan ərazilər avtobusla ən çox {bf * 100:.0f} bal ala bilər. Əmsal `config.yaml`-da `scores.transport.bus_factor`-dadır.")
-    L.append("İstilik (LST) və NDVI 5-ci mərhələdə əlavə olunacaq.\n")
+    L.append("İstilik (LST) və NDVI 5-ci mərhələdədir.\n")
 
     L.append("## 3. Paylanma (yalnız yaşayış hexagonları)\n")
     L.append(f"Yaşayış hexagonu: {len(res):,}. Son beş sütun hər bal aralığına düşən hexagonların faizidir.\n")

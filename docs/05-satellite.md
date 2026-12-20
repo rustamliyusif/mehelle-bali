@@ -1,6 +1,6 @@
 # 05 — Peyk qatları: NDVI və LST
 
-- Hesablama tarixi (UTC): 2026-12-19T17:00:25+00:00
+- Hesablama tarixi (UTC): 2026-12-19T17:22:09+00:00
 - Mənbə: Microsoft Planetary Computer STAC API (`https://planetarycomputer.microsoft.com/api/stac/v1`), `pystac-client` + `planetary-computer` (anonim SAS token), yükləmə `odc-stac`
 - Dövr: son 2 yay, 2025-06-01 – 2025-08-31, 2026-06-01 – 2026-08-31; səhnə buludluluğu ≤10%
 - Ara rasterlər: `data/interim/ndvi_median.tif`, `data/interim/lst_median.tif` (EPSG:32639)
@@ -30,7 +30,7 @@
 | LST, °C | hamısı | 42.2 | 36.5 | 41.3 | 42.9 | 44.6 | 46.4 |
 | LST, °C | yaşayış | 42.6 | 40.6 | 41.6 | 42.6 | 43.7 | 45.1 |
 | NDVI balı | yaşayış | 47.6 | 24.6 | 35.4 | 46.6 | 58.9 | 72.0 |
-| Yaşıllıq balı (park + NDVI) | yaşayış | 39.6 | 13.0 | 18.3 | 31.4 | 61.8 | 77.6 |
+| Yaşıllıq balı (park + NDVI) | yaşayış | 31.4 | 14.2 | 19.3 | 27.6 | 39.9 | 55.0 |
 | İstilik balı | yaşayış | 52.3 | 15.8 | 36.6 | 53.8 | 69.7 | 83.9 |
 
 NDVI-si olmayan hexagon: 0, LST-si olmayan: 6141. Bir hexagona orta hesabla 1117 NDVI pikseli və 76 LST pikseli düşür.
@@ -43,13 +43,13 @@ Rayonlar 02-h3-grid-də olduğu kimidir: OSM-də poliqonu tam olan 5 rayon, üst
 
 | Ərazi | Hexagon | Yaşayış hexagonu | NDVI orta (hamısı) | NDVI orta (yaşayış) | LST orta °C (hamısı) | LST orta °C (yaşayış) | LST p90 °C (yaşayış) | Yaşıllıq balı median | İstilik balı median |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 910 | 562 | 0.188 | 0.197 | 41.9 | 42.9 | 44.8 | 21 | 48 |
-| Nizami rayonu | 178 | 110 | 0.191 | 0.215 | 42.6 | 42.2 | 44.5 | 73 | 66 |
-| Nərimanov rayonu | 192 | 106 | 0.184 | 0.207 | 41.8 | 41.7 | 44.1 | 70 | 72 |
-| Nəsimi rayonu | 96 | 88 | 0.203 | 0.210 | 41.3 | 41.4 | 43.4 | 74 | 72 |
-| Yasamal rayonu | 141 | 117 | 0.202 | 0.194 | 41.8 | 42.1 | 44.0 | 68 | 62 |
-| *Abşeron rayonu (bütün)* | 4,018 | 1,095 | 0.153 | 0.203 | 40.5 | 42.4 | 45.0 | 20 | 55 |
-| *Bakı (bütün)* | 14,103 | 5,798 | 0.172 | 0.219 | 42.5 | 42.7 | 45.1 | 35 | 54 |
+| Binəqədi rayonu | 910 | 562 | 0.188 | 0.197 | 41.9 | 42.9 | 44.8 | 22 | 48 |
+| Nizami rayonu | 178 | 110 | 0.191 | 0.215 | 42.6 | 42.2 | 44.5 | 48 | 66 |
+| Nərimanov rayonu | 192 | 106 | 0.184 | 0.207 | 41.8 | 41.7 | 44.1 | 45 | 72 |
+| Nəsimi rayonu | 96 | 88 | 0.203 | 0.210 | 41.3 | 41.4 | 43.4 | 52 | 72 |
+| Yasamal rayonu | 141 | 117 | 0.202 | 0.194 | 41.8 | 42.1 | 44.0 | 42 | 62 |
+| *Abşeron rayonu (bütün)* | 4,018 | 1,095 | 0.153 | 0.203 | 40.5 | 42.4 | 45.0 | 22 | 55 |
+| *Bakı (bütün)* | 14,103 | 5,798 | 0.172 | 0.219 | 42.5 | 42.7 | 45.1 | 29 | 54 |
 
 ## 4. Məhdudiyyətlər
 

@@ -13,32 +13,31 @@ park:
   min_area_ha: 0.5
 
 scores:
-  metro:
-    full_min: 5
-    zero_min: 30
-  bus_stop:
-    full_min: 3
-    zero_min: 15
+  decay_tau_min:
+    metro: 12
+    bus_stop: 6
+    school: 8
+    kindergarten: 8
+    market: 5
+    pharmacy: 6
+    clinic: 10
+    park: 8
+  count:
+    window_min: 15
+    k:
+      school: 3
+      kindergarten: 3
+      market: 8
+      pharmacy: 3
+  mix:
+    time: 0.6
+    count: 0.4
   transport:
     bus_factor: 0.8
   education:
     categories: [school, kindergarten]
-    time:
-      full_min: 5
-      zero_min: 20
-    count:
-      window_min: 15
-      full_count: 3
-    weights:
-      time: 0.7
-      count: 0.3
   daily:
     categories: [market, pharmacy, clinic]
-    full_min: 5
-    zero_min: 20
-  park:
-    full_min: 5
-    zero_min: 20
   noise:
     highway: [motorway, trunk, primary]
     railway: [rail, light_rail]
@@ -89,6 +88,17 @@ final:
       min_buildings: 7
       min_poi: 3
     estimate_levels: [low]
+  weakest:
+    enabled: true
+    n: 2
+    share: 0.3
+  targets:
+    population: {reliability: [high]}
+    p90_max: 85
+    median_min: 40
+    median_max: 60
+    top_score: 95
+    top_max_pct: 1
   place_types: [city, town, village, suburb, quarter, neighbourhood, hamlet]
 
 search:
