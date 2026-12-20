@@ -45,6 +45,14 @@
   --map-hex-low-opacity: 0.25;
   --map-hex-outline-opacity: 0.12;
   --map-hatch-opacity: 0.55;
+  --map-sat-hex-opacity: 0.45;
+  --map-sat-hex-low-opacity: 0.2;
+  --map-sat-hex-outline-opacity: 0.35;
+  --map-sat-hex-line: #ffffff;
+  --map-sat-selected-line: #ffffff;
+  --map-sat-selected-halo: #000000;
+  --map-sat-label: #ffffff;
+  --map-sat-label-halo: rgba(0, 0, 0, 0.85);
 
   --shadow-color: 220 25% 10%;
   --sh-sm: 0 1px 2px hsl(var(--shadow-color) / 0.08);

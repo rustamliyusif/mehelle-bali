@@ -222,6 +222,68 @@ async function mobileSheet(browser, errors) {
   await ctx.close();
 }
 
+const SAT = process.env.E2E_ARCGIS === "1";
+const TILE = fs.readFileSync(path.resolve(__dirname, "../public/icons/icon-512.png"));
+
+async function basemap(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  const tiles = [];
+  await ctx.route(/static-map-tiles-api\.arcgis\.com/, (route) => {
+    tiles.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: "image/png", body: TILE });
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const map = page.locator('[data-testid="map"]');
+
+  if (!SAT) {
+    await page.goto(`${BASE}/?base=sat`);
+    await mapIdle(page);
+    assert((await page.locator('[data-testid="basemap-switch"]').count()) === 0, "fon: açar yoxdursa 'Peyk' düyməsi gizlidir");
+    assert((await map.getAttribute("data-basemap")) === "map", "fon: açarsız ?base=sat nəzərə alınmır, xəritə fonu qalır");
+    assert(tiles.length === 0, "fon: açarsız peyk sorğusu getmir");
+    await ctx.close();
+    return;
+  }
+
+  await page.goto(BASE);
+  await mapIdle(page);
+  assert(await page.isVisible('[data-testid="basemap-switch"]'), "fon: açar varsa düymə görünür");
+  assert((await map.getAttribute("data-basemap")) === "map", "fon: default 'Xəritə'");
+  assert(tiles.length === 0, "fon: 'Peyk' seçilməyənə qədər peyk sorğusu yoxdur (lazy)");
+  const mapOpacity = Number(await map.getAttribute("data-hex-opacity"));
+
+  await page.click('[data-testid="basemap-sat"]');
+  await page.waitForSelector('[data-testid="map"][data-basemap="sat"]');
+  await mapIdle(page);
+  assert(tiles.length > 0, `fon: peyk tile-ları yüklənir (${tiles.length} sorğu)`);
+  assert(tiles.every((u) => /\/arcgis\/imagery\/static\/tile\/\d+\/\d+\/\d+\?token=/.test(u)), "fon: tile URL-i ArcGIS Static Basemap Tiles formatındadır");
+  assert((await page.getAttribute('[data-testid="basemap-sat"]', "aria-checked")) === "true", "fon: 'Peyk' seçilib");
+  const satOpacity = Number(await map.getAttribute("data-hex-opacity"));
+  assert(satOpacity === 0.45 && satOpacity < mapOpacity, `fon: peykdə hexagon şəffaflığı ${mapOpacity} → ${satOpacity}`);
+  const attrib = await page.textContent(".maplibregl-ctrl-attrib");
+  assert(attrib.includes("Powered by Esri") && attrib.includes("Maxar") && attrib.includes("OpenStreetMap contributors"), "fon: Esri və OSM atribusiyası");
+  assert(new URL(page.url()).searchParams.get("base") === "sat", "fon: URL-də ?base=sat");
+  assert((await page.evaluate(() => localStorage.getItem("mehelle-bali:basemap"))) === "sat", "fon: seçim localStorage-də");
+
+  await page.click('[data-testid="toggle-hexes"]');
+  assert((await map.getAttribute("data-hex-visibility")) === "none", "fon: peykdə hexagon toggle gizlədir");
+  await page.click('[data-testid="toggle-hexes"]');
+  assert((await map.getAttribute("data-hex-visibility")) === "visible", "fon: peykdə hexagon toggle göstərir");
+
+  const q = await ctx.newPage();
+  await q.goto(BASE);
+  await q.waitForSelector('[data-testid="map"][data-basemap="sat"]');
+  assert(true, "fon: localStorage seçimi yeni səhifədə bərpa olunur");
+  await q.close();
+
+  await page.keyboard.press("b");
+  await page.waitForSelector('[data-testid="map"][data-basemap="map"]');
+  assert(!new URL(page.url()).searchParams.has("base"), "fon: B qısayolu 'Xəritə'yə qaytarır, URL təmizlənir");
+  await ctx.close();
+}
+
 async function screenshots(browser) {
   fs.mkdirSync(OUT, { recursive: true });
   const shots = [
@@ -258,6 +320,7 @@ async function screenshots(browser) {
     await toggleAndTheme(browser, errors);
     await compare(browser, errors);
     await mobileSheet(browser, errors);
+    await basemap(browser, errors);
     if (SHOTS) await screenshots(browser);
     assert(errors.length === 0, `səhifədə JS xətası yoxdur${errors.length ? `: ${errors.join(" | ")}` : ""}`);
     console.log(`\n${passed} yoxlama keçdi`);

@@ -49,15 +49,16 @@ e2e/a11y.cjs                 axe-core yoxlaması
 | Əlçatanlıq | Görünən focus ring, "Axtarışa keç" linki, azərbaycanca `aria-label`-lər, kartın xülasəsi ekran oxuyucu üçün `aria-live`-da, `prefers-reduced-motion`, `prefers-contrast`. `npm run a11y`: axe-core 6 vəziyyət × 2 tema × desktop/mobil |
 | SEO, PWA | title/description azərbaycanca, `lang="az"`, canonical, dinamik OG şəkli (`/api/card`), favicon dəsti, apple-touch-icon, manifest, service worker, offline "İnternet yoxdur" səhifəsi, robots.txt, sitemap.xml |
 | Performans | MapLibre və ağır komponentlər `next/dynamic`, statik ana səhifə, `/hexes` client cache (bbox 0.02°-yə yuvarlaqlaşdırılır, LRU), API gzip. İlk girişdə onboarding açıq olanda xəritə yüklənmir. Hesabat: [08-frontend/lighthouse.md](08-frontend/lighthouse.md) |
+| Peyk fonu | Xəritənin sol aşağı küncündə (mobildə sağda, alətlər sırasının altında) "Xəritə / Peyk" açarı, qısayol `B`. "Peyk" Esri World Imagery-dir: ArcGIS Static Basemap Tiles, `…/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=…`, 512 px raster. Açar `NEXT_PUBLIC_ARCGIS_KEY`-dən gəlir; yoxdursa düymə göstərilmir, `?base=sat` nəzərə alınmır və heç bir sorğu getmir. Raster mənbə yalnız "Peyk" seçiləndə əlavə olunur (lazy). Etiketlər: OpenFreeMap `dark` stilinin yalnız simvol qatları (`name:az`) peykin üstündə, ağ mətn + qara halo; qalan qatlar gizlədilir. Peykdə hexagon şəffaflığı 0.45, kontur nazik və ağdır, seçilmiş hexagon ağ xətt + qara halo; hexagon toggle işləyir. Seçim URL-də (`?base=sat`) və `localStorage`-də (`mehelle-bali:basemap`). Atribusiya: "Powered by Esri \| Source: Esri, Maxar, Earthstar Geographics" və "© OpenStreetMap contributors" |
 | Mikro detallar | Düymələrdə hover/active/disabled, 150–200 ms keçidlər; "?" ilə qısayollar pəncərəsi; footer (Haqqında, Data mənbələri, © Yusif Rustamli); 404 səhifəsi |
 
 ### Klaviatura qısayolları
 
-`/` axtarış · `?` qısayollar · `H` hexagonlar · `W` çəkilər · `C` müqayisə · `S` saxlanılanlar · `L` mənim yerim · `Esc` bağla · xəritə fokusda: `Enter` mərkəzi seç, `+`/`−`, oxlar.
+`/` axtarış · `?` qısayollar · `B` fon (açar varsa) · `H` hexagonlar · `W` çəkilər · `C` müqayisə · `S` saxlanılanlar · `L` mənim yerim · `Esc` bağla · xəritə fokusda: `Enter` mərkəzi seç, `+`/`−`, oxlar.
 
 ### localStorage açarları
 
-`mehelle-bali:theme`, `:hexes`, `:onboarded`, `:recent-searches`, `:saved`. Şəxsi data serverə göndərilmir.
+`mehelle-bali:theme`, `:basemap`, `:hexes`, `:onboarded`, `:recent-searches`, `:saved`. Şəxsi data serverə göndərilmir.
 
 ## İşə salma
 
@@ -98,7 +99,7 @@ cd web && npm run a11y
 Nəticələr (2026-12-20):
 
 - `npm run build` və `npm run lint` xətasız, `tsc --noEmit` təmiz, API `pytest` 54/54.
-- `npm run e2e`: 42 yoxlama keçir:
+- `npm run e2e`: açarsız build-də 45 yoxlama keçir:
   - axtarış: "/" fokus, nəticələr, vurğulama, tip, ↓/Enter, son axtarışlar, Esc
   - kart: bal, xülasə, 6 komponent, ⓘ popover, saxlanılanlar
   - paylaşma: link kopyalanır, eyni yeri açır, dinamik OG şəkli PNG qaytarır
@@ -106,7 +107,9 @@ Nəticələr (2026-12-20):
   - tema: sistem → tünd (xəritə `dark` stilinə keçir) → reload-da qalır → sistem
   - müqayisə: 3 sütun, qaliblər, radar, 4-cü yerə bildiriş, link 3 yeri bərpa edir, silmə
   - mobil: bottom sheet yarım → tam → kiçilmə → bağlama, 44 px-dən kiçik hədəf yoxdur
+  - fon: açar yoxdursa "Peyk" düyməsi gizlidir, `?base=sat` nəzərə alınmır, peyk sorğusu getmir
   - JS xətası yoxdur
+- `E2E_ARCGIS=1 npm run e2e` (build `NEXT_PUBLIC_ARCGIS_KEY=<test dəyəri>` ilə): peyk ssenarisi də işləyir. Cloud mühitində real açar olmadığı üçün tile sorğuları Playwright-da yerli şəkillə əvəz olunur. Yoxlanılanlar: "Peyk" seçilməyənə qədər sorğu yoxdur, tile URL formatı, hexagon şəffaflığı 0.62 → 0.45, Esri və OSM atribusiyası, `?base=sat`, localStorage, peykdə hexagon toggle, `B` qısayolu. Hamısı keçir (screenshot-suz 52 yoxlama). Real Esri şəkilləri ilə görünüş yalnız açarlı Vercel production-da yoxlana bilər
 - `npm run a11y`: 24 vəziyyətin hamısında 0 pozuntu (critical, serious, moderate).
 - `npm run check:contrast`: bütün token cütləri hər iki temada WCAG AA.
 - Lighthouse (mobil): bax [08-frontend/lighthouse.md](08-frontend/lighthouse.md). İlk girişdə 96 / 100 / 100 / 100; təkrar girişdə Performance 65-dir (headless brauzerdə WebGL proqram səviyyəsində işlədiyi üçün TBT yüksəkdir), hədəf 85 bu halda əldə olunmayıb.

@@ -44,6 +44,7 @@ const SOURCES = [
   ["Microsoft Planetary Computer", "Peyk şəkillərinin əldə edilməsi", "Mənbə lisenziyaları qüvvədədir"],
   ["geoBoundaries gbOpen", "Bakı və Abşeron sərhədi", "CC BY-SA 3.0"],
   ["OpenFreeMap / OpenMapTiles", "Fon xəritəsi və kafellər", "© OpenMapTiles, © OpenStreetMap contributors"],
+  ["Esri World Imagery", "Peyk fonu (ArcGIS Static Basemap Tiles)", "Powered by Esri. Source: Esri, Maxar, Earthstar Geographics; Esri istifadə şərtləri"],
 ];
 
 const LIMITS = [

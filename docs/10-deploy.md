@@ -57,6 +57,7 @@ Data faylları (`06_final.parquet` 1.3 MB, `search_index.parquet` 1.9 MB) git-d�
    | Dəyişən | Dəyər | Mühit |
    |---|---|---|
    | `NEXT_PUBLIC_API_URL` | `https://<ad>.up.railway.app` (sonda `/` olmadan, mütləq `https`) | Production **və** Preview |
+   | `NEXT_PUBLIC_ARCGIS_KEY` | ArcGIS Location Platform API açarı (isteğe bağlı, "Peyk" fonu üçün) | Production |
 
    Dəyər build zamanı brauzer koduna yazılır. Onu dəyişəndən sonra **Deployments → … → Redeploy** etmək lazımdır, yalnız env-i saxlamaq kifayət deyil. Dəyişən yoxdursa, build bu xəta ilə dayanır: `NEXT_PUBLIC_API_URL təyin edilməyib…`.
 4. **Deploy.** Alınan domeni (`https://<layihə>.vercel.app`) Railway-də `CORS_ORIGINS`-ə yazın və Railway-də dəyişikliyi tətbiq edin (**Deploy**).
@@ -69,6 +70,7 @@ Data faylları (`06_final.parquet` 1.3 MB, `search_index.parquet` 1.9 MB) git-d�
 | Railway → Variables | `CORS_ORIGINS` | bəli (production) | Vercel domen(lər)i, vergüllə |
 | Railway | `PORT` | avtomatik | Railway təyin edir |
 | Vercel → Settings → Environment Variables | `NEXT_PUBLIC_API_URL` | bəli | Railway domeni, `https://…` |
+| Vercel → Settings → Environment Variables | `NEXT_PUBLIC_ARCGIS_KEY` | xeyr | ArcGIS API açarı. Yoxdursa "Peyk" düyməsi gizlənir. Açar brauzer koduna yazılır, ona görə ArcGIS-də referrer məhdudiyyəti qoyulmalıdır: `https://mehelle-bali.vercel.app`, `http://localhost:3000`. Açarın icazəsində "Static basemap tiles" xidməti aktiv olmalıdır |
 | Lokal `web/.env.local` | `NEXT_PUBLIC_API_URL` | bəli (`npm run build` üçün) | `http://localhost:8000` (`cp .env.example .env.local`) |
 
 ## 5. Deploy-dan sonra yoxlama siyahısı

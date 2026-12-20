@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Footer from "./Footer";
+import BasemapSwitch from "./BasemapSwitch";
+import { initialBasemap, satelliteAvailable, storeBasemap, type Basemap } from "@/lib/basemap";
 import {
   fetchHealth,
   isAbort,
@@ -200,6 +202,11 @@ function MapApp({ info }: { info: Info }) {
     weightsFromParams(new URLSearchParams(searchParams.toString()), info.config.weights),
   );
   const [hexVisible, setHexVisible] = useState<boolean>(() => initialHexVisible(new URLSearchParams(searchParams.toString())));
+  const [basemap, setBasemapState] = useState<Basemap>(() => initialBasemap(new URLSearchParams(searchParams.toString())));
+  const setBasemap = useCallback((b: Basemap) => {
+    setBasemapState(b);
+    storeBasemap(b);
+  }, []);
   const effWeights = useDebounced(weights, 200);
   const validWeights = weightsSum(effWeights) > 0;
 
@@ -263,6 +270,8 @@ function MapApp({ info }: { info: Info }) {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
     if (hexVisible) p.delete("hex");
     else p.set("hex", "0");
+    if (basemap === "sat") p.set("base", "sat");
+    else p.delete("base");
     p.delete("lat");
     p.delete("lon");
     p.delete("cmp");
@@ -276,7 +285,7 @@ function MapApp({ info }: { info: Info }) {
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults, hexVisible, point, compareMode, cmpPoints]);
+  }, [effWeights, defaults, hexVisible, basemap, point, compareMode, cmpPoints]);
 
   useEffect(() => {
     try {
@@ -299,7 +308,7 @@ function MapApp({ info }: { info: Info }) {
         setShortcutsOpen(true);
         return;
       }
-      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate", KeyS: "saved" };
+      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate", KeyS: "saved", KeyB: "basemap" };
       const action = keyActions.current[map[e.code] ?? ""];
       if (action) {
         e.preventDefault();
@@ -524,6 +533,7 @@ function MapApp({ info }: { info: Info }) {
       saved: () => setSavedOpen((o) => !o),
       compare: toggleCompare,
       locate,
+      ...(satelliteAvailable ? { basemap: () => setBasemap(basemap === "sat" ? "map" : "sat") } : {}),
     };
   });
 
@@ -558,6 +568,7 @@ function MapApp({ info }: { info: Info }) {
       {mapEnabled ? (
       <MapView
         theme={theme}
+        basemap={basemap}
         hexes={hexes}
         showHexes={hexVisible}
         selected={selectedGeom}
@@ -672,15 +683,23 @@ function MapApp({ info }: { info: Info }) {
 
       {hexVisible && hexLoading && <MapLayerSkeleton />}
 
+      {satelliteAvailable && mapEnabled && (
+        <BasemapSwitch
+          value={basemap}
+          onChange={setBasemap}
+          className="absolute z-(--z-overlay) max-md:top-[7.5rem] max-md:right-3 md:bottom-8 md:left-4"
+        />
+      )}
+
       {!point && !cmpPoints.length && !panelOpen && !weightsOpen && !savedOpen && (
-        <div className="absolute inset-x-3 top-32 z-(--z-overlay) md:inset-x-auto md:top-20 md:left-4 md:w-[26rem]">
+        <div className={`absolute top-32 left-3 z-(--z-overlay) md:top-20 md:left-4 md:w-[26rem] ${satelliteAvailable ? "max-md:right-16" : "max-md:right-3"}`}>
           <SampleSearches onPick={runSample} busy={sampleBusy} />
           <Footer compact className="mt-2 w-fit md:hidden" />
         </div>
       )}
 
       {!panelOpen && !weightsOpen && !savedOpen && (
-        <Footer compact className="absolute bottom-2 left-1/2 z-(--z-overlay) -translate-x-1/2 max-md:hidden" />
+        <Footer compact className="absolute bottom-8 left-1/2 z-(--z-overlay) -translate-x-1/2 max-md:hidden" />
       )}
 
       {shortcutsOpen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
@@ -736,7 +755,7 @@ function MapApp({ info }: { info: Info }) {
       )}
 
       {hexVisible && (
-        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:bottom-8 md:left-4 ${panelOpen || weightsOpen || savedOpen ? "hidden md:block" : ""}`}>
+        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:left-4 ${satelliteAvailable ? "md:bottom-[5.25rem]" : "md:bottom-8"} ${panelOpen || weightsOpen || savedOpen ? "hidden md:block" : ""}`}>
           <Legend />
         </div>
       )}

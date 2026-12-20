@@ -1,6 +1,7 @@
 "use client";
 
 import Dialog from "./Dialog";
+import { satelliteAvailable } from "@/lib/basemap";
 
 const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = [
   {
@@ -18,6 +19,7 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
       { keys: ["W"], label: "Çəkilər paneli" },
       { keys: ["C"], label: "Müqayisə rejimi" },
       { keys: ["S"], label: "Saxlanılanlar" },
+      ...(satelliteAvailable ? [{ keys: ["B"], label: "Fon: Xəritə / Peyk" }] : []),
       { keys: ["L"], label: "Mənim yerim" },
       { keys: ["Enter"], label: "Xəritə fokusdadırsa, mərkəzdəki nöqtəni seç" },
       { keys: ["+", "−"], label: "Yaxınlaşdır / uzaqlaşdır" },

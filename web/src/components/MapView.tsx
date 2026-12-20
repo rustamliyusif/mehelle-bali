@@ -6,7 +6,8 @@ import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HexFeatureCollection, LatLon } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
-import { cssNumber, cssVar, MAP_STYLES, parseHex } from "@/styles/tokens";
+import { cssNumber, cssVar, ESRI_ATTRIBUTION, MAP_STYLES, OSM_ATTRIBUTION, parseHex } from "@/styles/tokens";
+import { imageryTileUrl, type Basemap } from "@/lib/basemap";
 import type { ResolvedTheme } from "@/lib/theme";
 import { COMPONENT_LABELS } from "@/lib/weights";
 
@@ -71,6 +72,7 @@ const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline", "hex-hover"] as cons
 
 interface Props {
   theme: ResolvedTheme;
+  basemap: Basemap;
   hexes: HexFeatureCollection | null;
   showHexes: boolean;
   selected: GeoJSON.Polygon | null;
@@ -116,6 +118,34 @@ function selectedData(g: GeoJSON.Polygon | null): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features: g ? [{ type: "Feature", geometry: g, properties: {} }] : [] };
 }
 
+function styleUrl(theme: ResolvedTheme, base: Basemap): string {
+  return base === "sat" ? MAP_STYLES.dark : MAP_STYLES[theme];
+}
+
+function installImagery(map: MLMap) {
+  const layers = map.getStyle().layers ?? [];
+  const label = cssVar("--map-sat-label");
+  const halo = cssVar("--map-sat-label-halo");
+  for (const l of layers) {
+    if (l.type !== "symbol") {
+      map.setLayoutProperty(l.id, "visibility", "none");
+      continue;
+    }
+    if (map.getLayoutProperty(l.id, "text-field") === undefined) continue;
+    map.setPaintProperty(l.id, "text-color", label);
+    map.setPaintProperty(l.id, "text-halo-color", halo);
+    map.setPaintProperty(l.id, "text-halo-width", 1.4);
+  }
+  map.addSource("esri-imagery", {
+    type: "raster",
+    tiles: [imageryTileUrl()],
+    tileSize: 512,
+    maxzoom: 19,
+    attribution: ESRI_ATTRIBUTION,
+  });
+  map.addLayer({ id: "esri-imagery", type: "raster", source: "esri-imagery", paint: { "raster-fade-duration": 150 } }, layers[0]?.id);
+}
+
 function localizeLabels(map: MLMap) {
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.type !== "symbol") continue;
@@ -125,8 +155,10 @@ function localizeLabels(map: MLMap) {
   }
 }
 
-function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean) {
+function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean, base: Basemap) {
+  const sat = base === "sat";
   localizeLabels(map);
+  if (sat) installImagery(map);
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage());
   map.addSource("hexes", { type: "geojson", data: withColors(hexes), promoteId: "h3_id" });
   map.addSource("selected", { type: "geojson", data: selectedData(selected) });
@@ -136,8 +168,11 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
     if (l.type !== "symbol") lastGeom = i;
   });
   const before = layers[lastGeom + 1]?.id;
-  const fillOpacity = cssNumber("--map-hex-opacity", 0.62);
-  const lowOpacity = cssNumber("--map-hex-low-opacity", 0.25);
+  const fillOpacity = sat ? cssNumber("--map-sat-hex-opacity", 0.45) : cssNumber("--map-hex-opacity", 0.62);
+  const lowOpacity = sat ? cssNumber("--map-sat-hex-low-opacity", 0.2) : cssNumber("--map-hex-low-opacity", 0.25);
+  const hexLine = sat ? cssVar("--map-sat-hex-line") : cssVar("--c-hex-line");
+  const selLine = sat ? cssVar("--map-sat-selected-line") : cssVar("--c-hex-line");
+  const selHalo = sat ? cssVar("--map-sat-selected-halo") : cssVar("--c-hex-halo");
   map.addLayer(
     {
       id: "hex-fill",
@@ -175,9 +210,9 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       source: "hexes",
       minzoom: 12,
       paint: {
-        "line-color": cssVar("--c-hex-line"),
-        "line-opacity": cssNumber("--map-hex-outline-opacity", 0.12),
-        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.3, 16, 1],
+        "line-color": hexLine,
+        "line-opacity": sat ? cssNumber("--map-sat-hex-outline-opacity", 0.35) : cssNumber("--map-hex-outline-opacity", 0.12),
+        "line-width": sat ? ["interpolate", ["linear"], ["zoom"], 12, 0.15, 16, 0.5] : ["interpolate", ["linear"], ["zoom"], 12, 0.3, 16, 1],
       },
     },
     before,
@@ -188,8 +223,8 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       type: "line",
       source: "hexes",
       paint: {
-        "line-color": cssVar("--c-hex-line"),
-        "line-width": 2,
+        "line-color": hexLine,
+        "line-width": sat ? 1.5 : 2,
         "line-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0.9, 0],
       },
     },
@@ -201,7 +236,7 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       id: "hex-selected-halo",
       type: "line",
       source: "selected",
-      paint: { "line-color": cssVar("--c-hex-halo"), "line-width": 6, "line-opacity": 0.9 },
+      paint: { "line-color": selHalo, "line-width": sat ? 5 : 6, "line-opacity": sat ? 0.6 : 0.9 },
     },
     before,
   );
@@ -210,13 +245,13 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       id: "hex-selected",
       type: "line",
       source: "selected",
-      paint: { "line-color": cssVar("--c-hex-line"), "line-width": 3 },
+      paint: { "line-color": selLine, "line-width": sat ? 2.5 : 3 },
     },
     before,
   );
 }
 
-export default function MapView({ theme, hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick, onLocate, locating }: Props) {
+export default function MapView({ theme, basemap, hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick, onLocate, locating }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const readyRef = useRef(false);
@@ -227,6 +262,7 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
   const selRef = useRef(selected);
   const showRef = useRef(showHexes);
   const themeRef = useRef(theme);
+  const baseRef = useRef(basemap);
 
   useEffect(() => {
     cbRef.current = { onBoundsChange, onMapClick, onLocate };
@@ -243,7 +279,7 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: MAP_STYLES[themeRef.current],
+      style: styleUrl(themeRef.current, baseRef.current),
       center: BAKU_CENTER,
       zoom: 12,
       minZoom: 9,
@@ -259,9 +295,7 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
     map.addControl(
       new maplibregl.AttributionControl({
         compact: false,
-        customAttribution: [
-          '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
-        ],
+        customAttribution: [OSM_ATTRIBUTION],
       }),
       "bottom-right",
     );
@@ -275,9 +309,11 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
     };
 
     map.on("style.load", () => {
-      installLayers(map, hexRef.current, selRef.current, showRef.current);
+      installLayers(map, hexRef.current, selRef.current, showRef.current, baseRef.current);
       containerRef.current?.setAttribute("data-hex-visibility", String(map.getLayoutProperty("hex-fill", "visibility")));
       containerRef.current?.setAttribute("data-theme", themeRef.current);
+      containerRef.current?.setAttribute("data-basemap", baseRef.current);
+      containerRef.current?.setAttribute("data-hex-opacity", String(map.getLayer("hex-fill") ? cssNumber(baseRef.current === "sat" ? "--map-sat-hex-opacity" : "--map-hex-opacity", 0) : 0));
       if (!readyRef.current) {
         readyRef.current = true;
         emitBounds();
@@ -351,14 +387,15 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
   }, []);
 
   useEffect(() => {
-    if (themeRef.current === theme) return;
+    if (themeRef.current === theme && baseRef.current === basemap) return;
     themeRef.current = theme;
+    baseRef.current = basemap;
     const map = mapRef.current;
     if (!map) return;
     containerRef.current?.setAttribute("data-theme-loading", "1");
-    map.setStyle(MAP_STYLES[theme], { diff: false });
+    map.setStyle(styleUrl(theme, basemap), { diff: false });
     map.once("style.load", () => containerRef.current?.removeAttribute("data-theme-loading"));
-  }, [theme]);
+  }, [theme, basemap]);
 
   useEffect(() => {
     hexRef.current = hexes;
