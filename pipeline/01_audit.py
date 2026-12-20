@@ -46,10 +46,15 @@ def main():
     data = {c: gpd.read_parquet(RAW / f"{c}.parquet") for c in fetch.CATEGORIES}
     L = []
     L.append("# 01 — OSM data auditi (Bakı + Abşeron)\n")
-    L.append(f"- Mənbə: OpenStreetMap, Overpass API (`{meta['source']}`), OSMnx {meta['osmnx']}")
+    kind = "Overpass API" if meta.get("source_kind", "overpass") == "overpass" else ".pbf extract"
+    L.append(f"- Mənbə: OpenStreetMap, {kind} (`{meta['source']}`), OSMnx {meta['osmnx']}")
+    if meta.get("data_timestamp"):
+        L.append(f"- Data tarixi (fayl Last-Modified): {meta['data_timestamp']}")
     L.append(f"- Çəkilmə tarixi (UTC): {meta['fetched_at']}")
-    L.append(f"- Ərazi: {', '.join(meta['areas'])} — {area_km2:,.0f} km²; inzibati rayon sayı (admin_level=7): {meta['districts']}")
+    L.append(f"- Ərazi: {', '.join(meta['areas'])} — {area_km2:,.0f} km²; sərhədi tam olan inzibati rayon sayı: {meta['districts']}")
     L.append("- Lisenziya: ODbL, © OpenStreetMap contributors")
+    for n in meta.get("notes", []):
+        L.append(f"- Qeyd: {n}")
     L.append("- Xam fayllar: `data/raw/*.parquet`, `data/raw/boundary.gpkg`, `data/raw/districts.gpkg` (gitə düşmür)\n")
 
     L.append("## 1. Kateqoriyalar üzrə say\n")
@@ -115,9 +120,12 @@ def main():
             for k, v in zero.items():
                 L.append(f"- {k}: {', '.join(map(str, v))}")
 
-    L.append("\n## 4. Nəticələr və boşluqlar\n")
-    L.append("<!-- FINDINGS -->")
-    (DOCS / "01-data-audit.md").write_text("\n".join(L) + "\n")
+    head = "## 4. Nəticələr və boşluqlar\n"
+    out = DOCS / "01-data-audit.md"
+    prev = out.read_text().split(head, 1)[1].strip() if out.exists() and head in out.read_text() else ""
+    L.append("\n" + head)
+    L.append(prev or "<!-- FINDINGS -->")
+    out.write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
 
