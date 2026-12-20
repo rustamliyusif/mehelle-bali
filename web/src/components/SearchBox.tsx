@@ -112,19 +112,19 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
-        className="h-11 w-full rounded-xl border border-gray-300 bg-white px-4 pr-10 text-[15px] text-gray-900 shadow-md outline-none placeholder:text-gray-500 focus:border-gray-900 focus:ring-2 focus:ring-gray-900/20"
+        className="h-11 w-full rounded-xl border border-border-strong bg-surface px-4 pr-10 text-base text-fg shadow-md placeholder:text-fg-subtle focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-focus"
       />
       {status === "loading" && (
-        <span className="absolute top-3 right-3 h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-800" />
+        <span className="absolute top-3 right-3 h-5 w-5 animate-spin rounded-full border-2 border-border-strong border-t-fg" />
       )}
       {showList && (
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-80 w-full overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl"
+          className="absolute z-(--z-header) mt-1 max-h-80 w-full overflow-auto rounded-xl border border-border bg-surface py-1 shadow-xl"
         >
-          {status === "error" && <li className="px-4 py-3 text-sm text-gray-600">API ilə əlaqə alınmadı</li>}
-          {status === "empty" && <li className="px-4 py-3 text-sm text-gray-600">Heç nə tapılmadı</li>}
+          {status === "error" && <li className="px-4 py-3 text-sm text-fg-muted">API ilə əlaqə alınmadı</li>}
+          {status === "empty" && <li className="px-4 py-3 text-sm text-fg-muted">Heç nə tapılmadı</li>}
           {results.map((r, i) => (
             <li
               key={`${r.h3_id}-${r.label}-${i}`}
@@ -135,21 +135,21 @@ export default function SearchBox({ onSelect }: { onSelect: (r: SearchResult) =>
                 choose(r);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-center gap-3 px-4 py-2 ${i === active ? "bg-gray-100" : ""}`}
+              className={`flex cursor-pointer items-center gap-3 px-4 py-2 ${i === active ? "bg-surface-2" : ""}`}
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-gray-900">{r.label}</div>
-                <div className="truncate text-xs text-gray-600">{subtitle(r)}</div>
+                <div className="truncate text-sm font-medium text-fg">{r.label}</div>
+                <div className="truncate text-xs text-fg-muted">{subtitle(r)}</div>
               </div>
               {r.final_score !== undefined && r.final_score !== null ? (
                 <span
-                  className="rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                  className="rounded-md px-2 py-1 text-xs font-semibold tnum"
                   style={{ background: scoreColor(r.final_score), color: textOn(r.final_score) }}
                 >
                   {Math.round(r.final_score)}
                 </span>
               ) : (
-                <span className="text-xs text-gray-500">—</span>
+                <span className="text-xs text-fg-subtle">—</span>
               )}
             </li>
           ))}

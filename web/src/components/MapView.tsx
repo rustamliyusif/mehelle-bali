@@ -6,6 +6,7 @@ import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HexFeatureCollection, LatLon } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
+import { cssVar, parseHex } from "@/styles/tokens";
 
 export const BAKU_CENTER: [number, number] = [49.8671, 40.4093];
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -33,13 +34,14 @@ interface Props {
 function hatchImage(): { width: number; height: number; data: Uint8Array } {
   const size = 8;
   const data = new Uint8Array(size * size * 4);
+  const rgb = parseHex(cssVar("--c-fg-muted"));
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4;
       const on = (x + y) % size === 0 || (x + y) % size === 1;
-      data[i] = 55;
-      data[i + 1] = 65;
-      data[i + 2] = 81;
+      data[i] = rgb[0];
+      data[i + 1] = rgb[1];
+      data[i + 2] = rgb[2];
       data[i + 3] = on ? 200 : 0;
     }
   }
@@ -150,7 +152,7 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
           id: "hex-selected-halo",
           type: "line",
           source: "selected",
-          paint: { "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.9 },
+          paint: { "line-color": cssVar("--c-hex-halo"), "line-width": 6, "line-opacity": 0.9 },
         },
         before,
       );
@@ -159,7 +161,7 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
           id: "hex-selected",
           type: "line",
           source: "selected",
-          paint: { "line-color": "#111827", "line-width": 3 },
+          paint: { "line-color": cssVar("--c-hex-line"), "line-width": 3 },
         },
         before,
       );
@@ -234,7 +236,7 @@ export default function MapView({ hexes, showHexes, selected, markers, flyTo, on
       wrap.style.pointerEvents = "none";
       const el = document.createElement("div");
       el.className =
-        "flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-sm font-bold text-white shadow-lg";
+        "flex h-8 w-8 items-center justify-center rounded-full border-2 border-surface bg-fg text-sm font-bold text-bg shadow-lg";
       el.textContent = mk.label;
       wrap.appendChild(el);
       existing.set(mk.id, new maplibregl.Marker({ element: wrap }).setLngLat(lngLat).addTo(map));

@@ -3,7 +3,7 @@ import App from "@/components/App";
 
 function Loading() {
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-gray-100 text-sm text-gray-600">
+    <div className="flex h-dvh w-full items-center justify-center bg-surface-2 text-sm text-fg-muted">
       Xəritə yüklənir…
     </div>
   );

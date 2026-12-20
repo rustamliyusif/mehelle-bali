@@ -74,11 +74,11 @@ export default function App() {
   }, [attempt]);
   if (!info) {
     return (
-      <div className="flex h-dvh w-full flex-col items-center justify-center gap-3 bg-gray-100 text-sm text-gray-700" data-testid="config-loading">
+      <div className="flex h-dvh w-full flex-col items-center justify-center gap-3 bg-surface-2 text-sm text-fg-muted" data-testid="config-loading">
         {failed ? (
           <>
             <span>API ilə əlaqə alınmadı</span>
-            <button type="button" className="rounded-lg border border-gray-300 bg-white px-3 py-1.5" onClick={() => setAttempt((a) => a + 1)}>
+            <button type="button" className="rounded-lg border border-border-strong bg-surface px-3 py-2" onClick={() => setAttempt((a) => a + 1)}>
               Yenidən cəhd et
             </button>
           </>
@@ -267,10 +267,10 @@ function MapApp({ info }: { info: Info }) {
 
   const setWeight = (k: ComponentKey, v: number) => setWeights((w) => ({ ...w, [k]: v }));
 
-  const sheet = "fixed inset-x-0 bottom-0 z-20 max-h-[55vh] overflow-y-auto rounded-t-2xl bg-white p-4 border-t border-gray-200 md:absolute md:inset-x-auto md:bottom-auto md:max-h-[calc(100vh-6rem)] md:rounded-2xl md:shadow-xl";
+  const sheet = "fixed inset-x-0 bottom-0 z-(--z-panel) max-h-[55vh] overflow-y-auto rounded-t-2xl bg-surface p-4 border-t border-border md:absolute md:inset-x-auto md:bottom-auto md:max-h-[calc(100vh-6rem)] md:rounded-2xl md:shadow-xl";
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-gray-100">
+    <div className="relative h-dvh w-full overflow-hidden bg-surface-2">
       <MapView
         hexes={hexes}
         showHexes={hexVisible}
@@ -281,9 +281,9 @@ function MapApp({ info }: { info: Info }) {
         onMapClick={pick}
       />
 
-      <header className="absolute inset-x-0 top-0 z-30 flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
+      <header className="absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
         <div className="flex items-center gap-2 md:w-[26rem]">
-          <div className="hidden shrink-0 rounded-xl bg-white px-3 py-2.5 text-sm font-bold text-gray-900 shadow-md sm:block">
+          <div className="hidden shrink-0 rounded-xl bg-surface px-3 py-2 text-sm font-bold text-fg shadow-md sm:block">
             Məhəllə Balı
           </div>
           <SearchBox onSelect={onSearchSelect} />
@@ -295,7 +295,7 @@ function MapApp({ info }: { info: Info }) {
               setWeightsOpen((o) => !o);
             }}
             aria-pressed={weightsOpen}
-            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${weightsOpen ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${weightsOpen ? "bg-accent text-accent-fg" : "bg-surface text-fg hover:bg-surface-2"}`}
             data-testid="toggle-weights"
           >
             Çəkilər
@@ -306,7 +306,7 @@ function MapApp({ info }: { info: Info }) {
             aria-pressed={hexVisible}
             aria-keyshortcuts="h"
             title={hexVisible ? "Hexagon qatını gizlət (H)" : "Hexagon qatını göstər (H)"}
-            className={`flex h-10 items-center gap-1.5 rounded-xl border-2 border-gray-900 px-3 text-sm font-medium shadow-md ${hexVisible ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+            className={`flex h-10 items-center gap-2 rounded-xl border-2 border-accent px-3 text-sm font-medium shadow-md ${hexVisible ? "bg-accent text-accent-fg" : "bg-surface text-fg hover:bg-surface-2"}`}
             data-testid="toggle-hexes"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -324,7 +324,7 @@ function MapApp({ info }: { info: Info }) {
             type="button"
             onClick={toggleCompare}
             aria-pressed={compareMode}
-            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${compareMode ? "bg-gray-900 text-white" : "bg-white text-gray-900"}`}
+            className={`h-10 rounded-xl px-3 text-sm font-medium shadow-md ${compareMode ? "bg-accent text-accent-fg" : "bg-surface text-fg hover:bg-surface-2"}`}
             data-testid="toggle-compare"
           >
             {compareMode ? "Müqayisədən çıx" : "Müqayisə et"}
@@ -333,7 +333,7 @@ function MapApp({ info }: { info: Info }) {
       </header>
 
       {apiError && (
-        <div className="absolute top-28 left-1/2 z-30 -translate-x-1/2 rounded-lg bg-orange-100 px-3 py-2 text-sm text-orange-900 shadow md:top-20">
+        <div className="absolute top-28 left-1/2 z-(--z-header) -translate-x-1/2 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning shadow md:top-20">
           API ilə əlaqə alınmadı
         </div>
       )}
@@ -343,7 +343,7 @@ function MapApp({ info }: { info: Info }) {
           <button
             type="button"
             onClick={() => setWeightsOpen(false)}
-            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-gray-500 hover:text-gray-900"
+            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-fg-subtle hover:text-fg"
             aria-label="Bağla"
           >
             ×
@@ -357,11 +357,11 @@ function MapApp({ info }: { info: Info }) {
           className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[30rem]" : "md:w-96"} ${weightsOpen ? "hidden md:block" : ""}`}
           aria-label={compareMode ? "Müqayisə" : "Bal kartı"}
         >
-          <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-gray-300 md:hidden" />
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border md:hidden" />
           <button
             type="button"
             onClick={() => setPanelOpen(false)}
-            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-gray-500 hover:text-gray-900"
+            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-fg-subtle hover:text-fg"
             aria-label="Bağla"
           >
             ×
@@ -375,7 +375,7 @@ function MapApp({ info }: { info: Info }) {
       )}
 
       {hexVisible && (
-        <div className={`absolute bottom-8 left-3 z-10 md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
+        <div className={`absolute bottom-8 left-3 z-(--z-overlay) md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
           <Legend />
         </div>
       )}
