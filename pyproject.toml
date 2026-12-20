@@ -5,6 +5,7 @@ description = "Add your description here"
 requires-python = ">=3.12"
 dependencies = [
     "geopandas>=1.2.1",
+    "h3>=4.5.1",
     "osmium>=4.4.0",
     "osmnx>=2.2.0",
     "pandas>=3.1.2",
