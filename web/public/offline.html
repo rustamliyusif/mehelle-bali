@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>İnternet yoxdur — Məhəllə Balı</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      :root { --bg: #eef0f3; --surface: #ffffff; --fg: #111827; --muted: #4b5563; --accent: #14532d; --accent-fg: #ffffff; --focus: #1d4ed8; color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #0b1017; --surface: #141b25; --fg: #e8ebf0; --muted: #b8c0cc; --accent: #86efac; --accent-fg: #052e16; --focus: #7cb4ff; }
+      }
+      html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; }
+      main { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+      .card { max-width: 360px; background: var(--surface); border-radius: 16px; padding: 24px; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+      h1 { font-size: 20px; margin: 12px 0 8px; }
+      p { color: var(--muted); font-size: 14px; line-height: 20px; margin: 0 0 16px; }
+      button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-fg); font-weight: 600; font-size: 14px; cursor: pointer; }
+      button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="card" role="alert">
+        <svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18" /></svg>
+        <h1>İnternet yoxdur</h1>
+        <p>Məhəllə Balı xəritəsi və balları üçün internet bağlantısı lazımdır. Bağlantını yoxlayıb yenidən cəhd edin.</p>
+        <button type="button" onclick="location.reload()">Yenidən cəhd et</button>
+      </div>
+    </main>
+  </body>
+</html>

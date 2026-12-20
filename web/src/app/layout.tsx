@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import { THEME_SCRIPT, ThemeProvider } from "@/lib/theme";
 import { THEME_COLOR } from "@/styles/tokens";
 import { ToastProvider } from "@/lib/toast";
+import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+import PwaRegister from "@/components/PwaRegister";
 import "./globals.css";
 
 const inter = Inter({
@@ -12,9 +14,31 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Məhəllə Balı — Bakı məhəllələrinin şəffaf balı",
-  description:
-    "Bakı və Abşeronda istənilən ünvan üçün 0–100 arası bal: nəqliyyat, təhsil, gündəlik ehtiyac, yaşıllıq, səs-küy və istilik. Açıq data: OpenStreetMap və peyk.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: `%s — ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  authors: [{ name: AUTHOR }],
+  creator: AUTHOR,
+  keywords: ["Bakı", "mənzil", "məhəllə", "kirayə", "metro", "məktəb", "yaşıllıq", "səs-küy", "OpenStreetMap"],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "az_AZ",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    images: [{ url: "/api/card", width: 1200, height: 630, alt: SITE_TITLE }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ["/api/card"],
+  },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -36,7 +60,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="h-full">
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            {children}
+            <PwaRegister />
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>
