@@ -94,8 +94,8 @@ def main():
                         "n_buildings": df["n_buildings"], "residential_landuse": df["residential_landuse"]})
     out["metro_score"] = time_score(df["metro_min"], sc["metro"]["full_min"], sc["metro"]["zero_min"])
     out["bus_stop_score"] = time_score(df["bus_stop_min"], sc["bus_stop"]["full_min"], sc["bus_stop"]["zero_min"])
-    tw = sc["transport"]["weights"]
-    out["transport_score"] = sum(out[f"{k}_score"] * w for k, w in tw.items()) / sum(tw.values())
+    bf = sc["transport"]["bus_factor"]
+    out["transport_score"] = np.maximum(out["metro_score"], out["bus_stop_score"] * bf)
 
     ed = sc["education"]
     for c in ed["categories"]:
@@ -161,12 +161,12 @@ def write_doc(cfg, df, out, n_roads, n_rail, grid):
 
     L.append("## 2. Normallaşdırma (mütləq hədlər, piecewise linear)\n")
     L.append("Vaxt balı: `t ≤ tam` → 100, `t ≥ sıfır` → 0, aralıqda xətti. 60 dəqiqədən uzaq (`NaN`) olan hexagon 0 alır.\n")
-    ed, dl, nz, tw = sc["education"], sc["daily"], sc["noise"], sc["transport"]["weights"]
+    ed, dl, nz, bf = sc["education"], sc["daily"], sc["noise"], sc["transport"]["bus_factor"]
     L.append("| Komponent | Giriş | Qayda |")
     L.append("|---|---|---|")
     L.append(f"| Metro | `metro_min` | ≤{sc['metro']['full_min']} dəq → 100, ≥{sc['metro']['zero_min']} dəq → 0 |")
     L.append(f"| Avtobus | `bus_stop_min` | ≤{sc['bus_stop']['full_min']} dəq → 100, ≥{sc['bus_stop']['zero_min']} dəq → 0 |")
-    L.append(f"| **Nəqliyyat** | metro, avtobus | çəkili ortalama: " + ", ".join(f"{k} {v}" for k, v in tw.items()) + " |")
+    L.append(f"| **Nəqliyyat** | metro, avtobus | max(metro, avtobus × {bf}) |")
     L.append(f"| Məktəb, bağça (hər biri) | `*_min`, `*_n{ed['count']['window_min']}` | vaxt (≤{ed['time']['full_min']}→100, ≥{ed['time']['zero_min']}→0) × {ed['weights']['time']} + "
              f"{ed['count']['window_min']} dəqiqədəki say (0→0, ≥{ed['count']['full_count']}→100) × {ed['weights']['count']} |")
     L.append("| **Təhsil** | məktəb, bağça | ortalama |")
@@ -175,7 +175,7 @@ def write_doc(cfg, df, out, n_roads, n_rail, grid):
     L.append(f"| **Səs-küy** | `noise_dist_m` | hexagon mərkəzindən `highway={'|'.join(nz['highway'])}` və `railway={'|'.join(nz['railway'])}` xəttinə ən qısa düz məsafə; ≤{nz['zero_m']} m → 0, ≥{nz['full_m']} m → 100 |")
     L.append(f"\nSəs-küy üçün {n_roads:,} yol seqmenti və {n_rail:,} rels seqmenti istifadə olunub"
              + (", `tunnel=yes` olanlar çıxarılıb." if nz.get("exclude_tunnel") else "."))
-    L.append("Nəqliyyat komponentində metro ilə avtobusun necə birləşəcəyi açıq qoyulmuşdu. Bərabər çəkili ortalama seçilib, `config.yaml`-da `scores.transport.weights` ilə dəyişmək olar.")
+    L.append(f"Nəqliyyat: metrosu olmayan ərazilər avtobusla ən çox {bf * 100:.0f} bal ala bilər. Əmsal `config.yaml`-da `scores.transport.bus_factor`-dadır.")
     L.append("İstilik (LST) və NDVI 5-ci mərhələdə əlavə olunacaq.\n")
 
     L.append("## 3. Paylanma (yalnız yaşayış hexagonları)\n")

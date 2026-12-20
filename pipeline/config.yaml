@@ -15,9 +15,7 @@ scores:
     full_min: 3
     zero_min: 15
   transport:
-    weights:
-      metro: 0.5
-      bus_stop: 0.5
+    bus_factor: 0.8
   education:
     categories: [school, kindergarten]
     time:
