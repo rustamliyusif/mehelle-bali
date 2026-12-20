@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Footer from "./Footer";
 import {
   fetchHealth,
   isAbort,
@@ -41,6 +42,7 @@ import { CMP_TAGS, CMP_TONES, MAX_COMPARE } from "@/lib/compare";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false, loading: () => <MapSkeleton /> });
 const CompareCard = dynamic(() => import("./CompareCard"), { ssr: false, loading: () => <ScoreCardSkeleton /> });
+const ShortcutsDialog = dynamic(() => import("./ShortcutsDialog"), { ssr: false });
 const Onboarding = dynamic(() => import("./Onboarding"), { ssr: false });
 const SavedPanel = dynamic(() => import("./SavedPanel"), { ssr: false });
 import { locationTitle, round } from "@/lib/format";
@@ -244,6 +246,7 @@ function MapApp({ info }: { info: Info }) {
   const searchRef = useRef<SearchBoxHandle>(null);
   const [locating, setLocating] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [mapEnabled, setMapEnabled] = useState(() => !onboardingOpenInitial());
   const [sampleBusy, setSampleBusy] = useState<string | null>(null);
 
@@ -291,6 +294,11 @@ function MapApp({ info }: { info: Info }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
       if (document.querySelector("dialog[open]")) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate", KeyS: "saved" };
       const action = keyActions.current[map[e.code] ?? ""];
       if (action) {
@@ -647,6 +655,17 @@ function MapApp({ info }: { info: Info }) {
             </svg>
             <span className="max-lg:sr-only">Saxlanılanlar</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-keyshortcuts="?"
+            aria-label="Klaviatura qısayolları"
+            title="Klaviatura qısayolları (?)"
+            className="tool max-md:hidden"
+            data-testid="open-shortcuts"
+          >
+            <span aria-hidden="true" className="text-base leading-none">?</span>
+          </button>
           <ThemeSwitcher className="ml-auto md:ml-0" />
         </nav>
       </header>
@@ -656,8 +675,15 @@ function MapApp({ info }: { info: Info }) {
       {!point && !cmpPoints.length && !panelOpen && !weightsOpen && !savedOpen && (
         <div className="absolute inset-x-3 top-32 z-(--z-overlay) md:inset-x-auto md:top-20 md:left-4 md:w-[26rem]">
           <SampleSearches onPick={runSample} busy={sampleBusy} />
+          <Footer compact className="mt-2 w-fit md:hidden" />
         </div>
       )}
+
+      {!panelOpen && !weightsOpen && !savedOpen && (
+        <Footer compact className="absolute bottom-2 left-1/2 z-(--z-overlay) -translate-x-1/2 max-md:hidden" />
+      )}
+
+      {shortcutsOpen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
 
       {onboardingOpen && <Onboarding open={onboardingOpen} onClose={closeOnboarding} />}
 

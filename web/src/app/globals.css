@@ -260,6 +260,42 @@
   .tool[aria-pressed="true"]:hover {
     background: var(--c-accent-hover);
   }
+  .footer-link {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    border-radius: var(--radius-md);
+    padding-inline: calc(var(--spacing) * 1.5);
+    color: var(--c-fg-muted);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 3px;
+  }
+  .footer-link:hover {
+    color: var(--c-fg);
+    text-decoration-color: currentColor;
+  }
+  @media (pointer: coarse) {
+    .footer-link {
+      min-height: 44px;
+    }
+  }
+  .kbd {
+    display: inline-flex;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--c-border-strong);
+    border-bottom-width: 2px;
+    background: var(--c-surface-2);
+    padding-inline: calc(var(--spacing) * 1.5);
+    color: var(--c-fg);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    font-family: inherit;
+  }
   .safe-top {
     padding-top: max(calc(var(--spacing) * 3), var(--safe-top));
     padding-left: max(calc(var(--spacing) * 3), var(--safe-left));
