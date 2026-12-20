@@ -253,3 +253,25 @@ def test_score_has_hex_geometry(client):
     lons = [p[0] for p in g["coordinates"][0]]
     lats = [p[1] for p in g["coordinates"][0]]
     assert min(lons) <= j["center"]["lon"] <= max(lons) and min(lats) <= j["center"]["lat"] <= max(lats)
+
+
+def test_profiles_in_config(client):
+    c = client.get("/").json()["config"]
+    ids = [p["id"] for p in c["profiles"]]
+    assert ids == ["balanced", "family", "carfree", "quiet"]
+    by = {p["id"]: p["weights"] for p in c["profiles"]}
+    assert by["balanced"] == c["weights"]["default"]
+    for p in c["profiles"]:
+        assert set(p["weights"]) == set(c["weights"]["default"])
+        assert all(c["weights"]["min"] <= v <= c["weights"]["max"] for v in p["weights"].values())
+        assert sum(p["weights"].values()) > 0
+    assert by["family"]["education"] > by["balanced"]["education"] and by["family"]["green"] > by["balanced"]["green"]
+    assert by["carfree"]["transport"] == max(by["carfree"].values())
+    assert by["quiet"]["noise"] > by["balanced"]["noise"] and by["quiet"]["green"] > by["balanced"]["green"]
+
+
+def test_profile_weights_accepted_by_score(client):
+    c = client.get("/").json()["config"]
+    for p in c["profiles"]:
+        params = {"lat": 40.4093, "lon": 49.8671, **{f"w_{k}": v for k, v in p["weights"].items()}}
+        assert client.get("/score", params=params).status_code == 200

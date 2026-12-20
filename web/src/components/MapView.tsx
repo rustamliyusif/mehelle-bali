@@ -129,7 +129,12 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage());
   map.addSource("hexes", { type: "geojson", data: withColors(hexes), promoteId: "h3_id" });
   map.addSource("selected", { type: "geojson", data: selectedData(selected) });
-  const before = (map.getStyle().layers ?? []).find((l) => l.type === "symbol")?.id;
+  const layers = map.getStyle().layers ?? [];
+  let lastGeom = -1;
+  layers.forEach((l, i) => {
+    if (l.type !== "symbol") lastGeom = i;
+  });
+  const before = layers[lastGeom + 1]?.id;
   const fillOpacity = cssNumber("--map-hex-opacity", 0.62);
   const lowOpacity = cssNumber("--map-hex-low-opacity", 0.25);
   map.addLayer(
@@ -139,7 +144,15 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       source: "hexes",
       paint: {
         "fill-color": ["get", "color"],
-        "fill-opacity": ["case", ["==", ["get", "reliability"], "low"], lowOpacity, fillOpacity],
+        "fill-opacity": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          13,
+          ["case", ["==", ["get", "reliability"], "low"], lowOpacity, fillOpacity],
+          16,
+          ["case", ["==", ["get", "reliability"], "low"], lowOpacity * 0.6, fillOpacity * 0.6],
+        ],
       },
     },
     before,

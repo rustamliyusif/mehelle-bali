@@ -87,6 +87,23 @@ final:
     green: 15
     noise: 10
     heat: 10
+  profiles:
+    - id: balanced
+      label: Balanslı
+      description: Default çəkilər, bütün komponentlər tarazlı
+      weights: default
+    - id: family
+      label: Ailə
+      description: Təhsil və yaşıllıq önə çıxır
+      weights: {transport: 15, education: 30, daily: 15, green: 25, noise: 10, heat: 5}
+    - id: carfree
+      label: Avtomobilsiz
+      description: Metro, avtobus və piyada əlçatan gündəlik ehtiyac
+      weights: {transport: 40, education: 10, daily: 25, green: 10, noise: 10, heat: 5}
+    - id: quiet
+      label: Sakit həyat
+      description: Səs-küydən uzaq, yaşıl məhəllə
+      weights: {transport: 10, education: 10, daily: 10, green: 30, noise: 30, heat: 10}
   reliability:
     ring_k: 1
     poi_categories: [metro, bus_stop, school, kindergarten, market, pharmacy, clinic, park]

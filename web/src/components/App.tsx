@@ -183,7 +183,7 @@ function MapApp({ info }: { info: Info }) {
     weightsFromParams(new URLSearchParams(searchParams.toString()), info.config.weights),
   );
   const [hexVisible, setHexVisible] = useState<boolean>(() => initialHexVisible(new URLSearchParams(searchParams.toString())));
-  const effWeights = useDebounced(weights, 350);
+  const effWeights = useDebounced(weights, 200);
   const validWeights = weightsSum(effWeights) > 0;
 
   const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
@@ -611,15 +611,10 @@ function MapApp({ info }: { info: Info }) {
 
       {weightsOpen && (
         <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Çəki slayderləri">
-          <button
-            type="button"
-            onClick={() => setWeightsOpen(false)}
-            className="absolute top-3 right-3 rounded-full px-2 text-lg leading-none text-fg-subtle hover:text-fg"
-            aria-label="Bağla"
-          >
+          <button type="button" onClick={() => setWeightsOpen(false)} className="btn btn-ghost btn-icon absolute top-2 right-2" aria-label="Çəkiləri bağla">
             ×
           </button>
-          <WeightPanel weights={weights} onChange={setWeight} onReset={() => setWeights({ ...defaults })} />
+          <WeightPanel weights={weights} onChange={setWeight} onSet={setWeights} />
         </aside>
       )}
 

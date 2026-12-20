@@ -107,8 +107,16 @@ class NoiseSource(BaseModel):
     tau_m: float
 
 
+class WeightProfile(BaseModel):
+    id: str
+    label: str
+    description: str
+    weights: dict[str, float]
+
+
 class ScoringConfig(BaseModel):
     weights: WeightsConfig
+    profiles: list[WeightProfile] = []
     weakest: WeakestConfig
     bus_factor: float
     decay_tau_min: dict[str, float]

@@ -131,8 +131,16 @@ export function fetchSearch(q: string, signal?: AbortSignal) {
   return getJson<{ query: string; results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}&limit=8`, signal);
 }
 
+export interface WeightProfile {
+  id: string;
+  label: string;
+  description: string;
+  weights: Weights;
+}
+
 export interface ScoringConfig {
   weights: WeightLimits;
+  profiles: WeightProfile[];
   weakest: { enabled: boolean; n: number; share: number };
   bus_factor: number;
   decay_tau_min: Record<string, number>;

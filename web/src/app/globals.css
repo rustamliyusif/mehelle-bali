@@ -307,3 +307,13 @@
 .bar-fill {
   transition: width var(--dur-slow) var(--ease-standard), background-color var(--dur-slow) var(--ease-standard);
 }
+
+.share-seg {
+  transition: width var(--dur-base) var(--ease-standard);
+}
+
+.range {
+  height: 44px;
+  accent-color: var(--c-accent);
+  cursor: pointer;
+}

@@ -34,6 +34,12 @@
   --c-skeleton: #e3e6eb;
   --c-skeleton-shine: #f3f4f6;
   --c-na: #9ca3af;
+  --c-comp-transport: #2563eb;
+  --c-comp-education: #9333ea;
+  --c-comp-daily: #b45309;
+  --c-comp-green: #15803d;
+  --c-comp-noise: #dc2626;
+  --c-comp-heat: #0e7490;
 
   --map-hex-opacity: 0.62;
   --map-hex-low-opacity: 0.25;
@@ -101,6 +107,12 @@
   --c-skeleton: #222c39;
   --c-skeleton-shine: #2c3747;
   --c-na: #6b7280;
+  --c-comp-transport: #60a5fa;
+  --c-comp-education: #c084fc;
+  --c-comp-daily: #fbbf24;
+  --c-comp-green: #4ade80;
+  --c-comp-noise: #f87171;
+  --c-comp-heat: #22d3ee;
 
   --map-hex-opacity: 0.74;
   --map-hex-low-opacity: 0.38;

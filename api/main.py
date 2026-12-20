@@ -110,11 +110,21 @@ def parse_point(s: str, name: str) -> tuple[float, float]:
     return lat, lon
 
 
+def weight_profiles(store: Store) -> list[dict]:
+    out = []
+    for p in store.cfg["final"].get("profiles", []):
+        w = p["weights"]
+        weights = dict(store.default_weights) if w == "default" else {k: float(w[k]) for k in store.default_weights}
+        out.append({"id": p["id"], "label": p["label"], "description": p.get("description", ""), "weights": weights})
+    return out
+
+
 def scoring_config(store: Store) -> ScoringConfig:
     c, sc = store.cfg, store.cfg["scores"]
     wk = c["final"].get("weakest", {"enabled": False, "n": 0, "share": 0.0})
     return ScoringConfig(
         weights={"default": store.default_weights, "min": WEIGHT_MIN, "max": WEIGHT_MAX},
+        profiles=weight_profiles(store),
         weakest={"enabled": bool(wk.get("enabled")), "n": int(wk.get("n", 0)), "share": float(wk.get("share", 0.0))},
         bus_factor=sc["transport"]["bus_factor"], decay_tau_min=sc["decay_tau_min"],
         count_window_min=sc["count"]["window_min"], count_k=sc["count"]["k"], mix=sc["mix"],
