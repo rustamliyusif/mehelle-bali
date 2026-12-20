@@ -1,1 +1,99 @@
-# mehelle-bali
+# Məhəllə Balı
+
+Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mənzil elanında adətən qiymət, otaq sayı və şəkillər olur. Əsas suallara isə cavab yoxdur: metroya piyada neçə dəqiqədir, məktəb, bağça və market haradadır, küçə səs-küylüdürmü, yayda nə qədər isti olur. Məhəllə Balı bu sualları açıq datadan (OpenStreetMap və peyk görüntüləri) ölçür və hər komponentin necə alındığını izah edir.
+
+![Bal kartı, çəki slayderləri və hexagon xəritəsi](docs/08-frontend/01-desktop-card-weights.png)
+
+## Necə işləyir
+
+1. **Grid.** Bakı və Abşeron Uber H3 hexagonlarına (resolution 9, ~0.1 km²) bölünüb: 18,121 hexagon, onlardan 6,893-ü yaşayış ərazisidir. Bal yalnız yaşayış hexagonlarına verilir və əvvəlcədən hesablanır.
+2. **Piyada əlçatanlıq.** OSM piyada şəbəkəsi üzərində hər hexagon mərkəzindən metro, avtobus dayanacağı, məktəb, bağça, market, aptek, poliklinika və parka qədər piyada vaxtı hesablanır (multi-source Dijkstra, 4.8 km/s).
+3. **Komponentlər** (hər biri 0–100):
+
+   | Komponent | Default çəki | Necə hesablanır |
+   |---|---:|---|
+   | Nəqliyyat | 25 | metro və avtobusa piyada vaxt, `100 × exp(−t/τ)`; metrosuz ərazidə avtobus × 0.8 |
+   | Təhsil | 20 | məktəb və bağçaya vaxt (60%) + 15 dəqiqədə say, `100 × (1 − exp(−n/k))` (40%) |
+   | Gündəlik ehtiyac | 20 | market, aptek (vaxt + say), poliklinika (vaxt) |
+   | Yaşıllıq | 15 | ≥0.5 ha parka vaxt (60%) + Sentinel-2 NDVI (40%) |
+   | Səs-küy | 10 | magistral, əsas küçə və dəmiryoluna məsafə, `100 × (1 − exp(−d/τ))`, ən pis mənbə |
+   | İstilik | 10 | Landsat 8/9 yay səth temperaturu (LST) |
+
+4. **Yekun bal** = 80% çəkili ortalama + 20% ən zəif iki komponentin ortalaması. Beləcə bir pis komponent (məsələn, prospektin kənarı) balı hiss olunacaq qədər aşağı salır. Çəkiləri istifadəçi slayderlərlə dəyişə bilir. Data olmayan komponentin çəkisi qalanlara paylanır.
+5. **İzah.** Hər hexagonun kartında "metroya 7 dəq piyada", "15 dəqiqədə 8 məktəb, 2 bağça" kimi sətirlər, data mənbəyi, hesablama tarixi və etibarlılıq səviyyəsi göstərilir. Etibarlılıq OSM-in həmin ərazidə nə qədər dolu olduğunu bildirir.
+
+Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. API onları `GET /` cavabında qaytarır, frontend də oradan oxuyur.
+
+Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10).
+
+## Struktur
+
+```
+pipeline/   Python data pipeline (01–09), config.yaml
+api/        FastAPI: /score, /hex/{h3_id}, /compare, /hexes, /search, /health, /
+web/        Next.js + MapLibre GL frontend
+data/       yerli data (git-də yalnız data/processed/06_final.parquet və search_index.parquet)
+docs/       mərhələ hesabatları
+```
+
+## Lokal işə salma
+
+Tələblər: [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.9.
+
+API (repo kökündə; lazım olan data faylları git-dədir):
+
+```bash
+uv sync
+```
+
+```bash
+uv run uvicorn api.main:app --port 8000
+```
+
+Frontend:
+
+```bash
+cd web && cp .env.example .env.local && npm install && npm run dev
+```
+
+Brauzerdə `http://localhost:3000` açın.
+
+Testlər:
+
+```bash
+uv run pytest
+```
+
+```bash
+cd web && npm run build && npm run start
+```
+
+```bash
+cd web && npm run e2e
+```
+
+e2e testi API-nin `:8000`-da, frontend-in `:3000`-da işlədiyini gözləyir.
+
+Pipeline-ı sıfırdan işlətmək üçün skriptlər `pipeline/01_fetch_osm.py`-dan `pipeline/09_validation.py`-a qədər ardıcıl işlədilir (`uv run python pipeline/<skript>.py`). Xam data `data/raw`-a yüklənir və git-ə düşmür.
+
+Deploy (Railway + Vercel): `docs/10-deploy.md`.
+
+## Data mənbələri və lisenziyalar
+
+| Mənbə | Nə üçün | Lisenziya / atribusiya |
+|---|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) (BBBike Baku extract) | yollar, binalar, metro, məktəb, market, park və s. | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Hesablanmış ballar OSM-dən törəmə verilənlər bazasıdır və ODbL şərtlərinə tabedir. |
+| [geoBoundaries](https://www.geoboundaries.org/) gbOpen AZE ADM2 | Bakı və Abşeron sərhədi | geoBoundaries layihəsi ümumilikdə [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) altındadır. İstifadə olunan AZE ADM2 faylının metadatası (mənbə: Wikipedia) isə [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) göstərir, bu fayl üçün o tətbiq olunur. |
+| Copernicus Sentinel-2 L2A (Microsoft Planetary Computer vasitəsilə) | NDVI, yaşıllıq | Copernicus Sentinel data, pulsuz və açıq istifadə: "Contains modified Copernicus Sentinel data 2025–2026" |
+| USGS Landsat 8/9 Collection 2 Level-2 (Microsoft Planetary Computer vasitəsilə) | yay səth temperaturu | ictimai mülkiyyət (public domain): "Landsat imagery courtesy of the U.S. Geological Survey" |
+| [OpenFreeMap](https://openfreemap.org/) / OpenMapTiles | fon xəritəsi | © OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors |
+
+Hər xəritədə "© OpenStreetMap contributors" atribusiyası göstərilir. Şəxsi data toplanmır, ünvan sorğuları saxlanmır.
+
+## Məhdudiyyətlər
+
+- MVP yalnız Bakı və Abşeron üçündür, OSM datası BBBike Baku kəsiyi ilə məhdudlaşır.
+- Bal OSM-in dolğunluğundan asılıdır: xəritələnməmiş məktəb və ya market balı aşağı salır. Ona görə hər balın yanında etibarlılıq səviyyəsi göstərilir.
+- Səs-küy ölçülmür, yollara məsafə ilə qiymətləndirilir. İstilik hava yox, səth temperaturudur.
+
+Ətraflı: `docs/09-validation.md`.

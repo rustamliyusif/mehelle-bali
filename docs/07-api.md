@@ -902,15 +902,18 @@ Status `200`
 
 ## Deploy (Railway)
 
-- `Dockerfile`: `python:3.12-slim` + `uv`. Image-ə yalnız API asılılıqları quraşdırılır (`uv sync --no-default-groups`): fastapi, uvicorn, pandas, pyarrow, h3, pyyaml, rapidfuzz. Pipeline asılılıqları (osmnx, dask, rasterio və s.) `pipeline` qrupundadır və image-ə daxil deyil. Lokal `uv sync` isə hər iki qrupu quraşdırır.
-- `railway.json`: Dockerfile builder, healthcheck `/`.
-- Docker daemon bu mühitdə olmadığı üçün image qurulmayıb. Dockerfile addımları ayrıca mühitdə təkrarlanıb yoxlanıb: yalnız API asılılıqları quraşdırılıb, uvicorn qalxıb və `/score`, `/search` cavab verib.
-- **API data faylları repodadır:** `data/processed/06_final.parquet` və `data/processed/search_index.parquet` (cəmi ~3.3 MB). `.gitignore` `data/*` qaydası ilə qalan bütün datanı ignore edir, yalnız bu iki fayl istisnadır. Bu yolla Railway GitHub-dan build edəndə fayllar build kontekstində olur. Pipeline yenidən işlədiləndə (06 və ya 07) bu iki faylı da commit etmək lazımdır, əks halda API köhnə balları göstərəcək.
+Ətraflı: `docs/10-deploy.md`. Qısa:
+
+- `Dockerfile`: `python:3.12-slim` + `uv 0.11.32`. Image-ə yalnız API asılılıqları düşür (`uv sync --frozen --no-default-groups`). `PORT` env dəyişənindən oxunur.
+- `railway.json`: Dockerfile builder, healthcheck `/health`.
+- `GET /health` yüngül yoxlamadır: `{"status":"ok","hexagons":…,"residential":…,"computed_at":…}`.
+- `CORS_ORIGINS`: vergüllə ayrılmış origin siyahısıdır, boş və ya `*` olarsa, hamısına icazə verilir.
+- **API data faylları repodadır:** `data/processed/06_final.parquet` və `data/processed/search_index.parquet` (~3.3 MB). Pipeline yenidən işlədiləndə bu iki faylı da commit etmək lazımdır.
 - Deploy edilməyib.
 
 ## Testlər
 
-`api/tests/test_api.py`: 32 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 34 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;

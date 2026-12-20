@@ -127,3 +127,10 @@ class Info(BaseModel):
     sources: str
     computed_at: str
     attribution: str
+
+
+class Health(BaseModel):
+    status: Literal["ok"]
+    hexagons: int
+    residential: int
+    computed_at: str

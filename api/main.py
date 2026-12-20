@@ -7,7 +7,7 @@ import numpy as np
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.models import (CompareResponse, Component, Feature, FeatureCollection, HexProperties, Info, Location,
+from api.models import (CompareResponse, Component, Feature, FeatureCollection, Health, HexProperties, Info, Location,
                         ScoreResponse, ScoringConfig, SearchResponse, SearchResult)
 from api.store import COMPONENTS, WEIGHT_MAX, WEIGHT_MIN, Store
 
@@ -22,9 +22,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Məhəllə Balı API", version="0.1.0", lifespan=lifespan)
+def cors_origins(raw: str | None) -> list[str]:
+    items = [o.strip().rstrip("/") for o in (raw or "*").split(",")]
+    items = [o for o in items if o]
+    return ["*"] if not items or "*" in items else items
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",")],
+    allow_origins=cors_origins(os.environ.get("CORS_ORIGINS")),
     allow_methods=["GET"],
     allow_headers=["*"],
 )
@@ -108,6 +114,12 @@ def scoring_config(store: Store) -> ScoringConfig:
         noise_sources={k: {"tag": v["tag"], "values": v["values"], "tau_m": v["tau_m"]} for k, v in sc["noise"]["sources"].items()},
         park_min_area_ha=c["park"]["min_area_ha"], reliability=c["final"]["reliability"], targets=c["final"].get("targets", {}),
     )
+
+
+@app.get("/health", response_model=Health)
+def health(store: Store = Depends(get_store)):
+    return Health(status="ok", hexagons=len(store.df), residential=int(store.residential.sum()),
+                  computed_at=store.df["computed_at"].iloc[0])
 
 
 @app.get("/", response_model=Info)

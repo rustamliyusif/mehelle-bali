@@ -211,3 +211,18 @@ def test_search_ranking(client, q, kind, subtype, label):
         assert top["subtype"] == subtype
     street_ranks = [i for i, r in enumerate(res) if r["kind"] == "street"]
     assert all(i > 0 for i in street_ranks)
+
+
+def test_health(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    j = r.json()
+    assert j["status"] == "ok" and j["hexagons"] > 0 and j["residential"] > 0
+
+
+def test_cors_origins_parsing():
+    from api.main import cors_origins
+    assert cors_origins(None) == ["*"]
+    assert cors_origins("") == ["*"]
+    assert cors_origins("https://a.vercel.app, https://b.az/ ,") == ["https://a.vercel.app", "https://b.az"]
+    assert cors_origins("https://a.vercel.app,*") == ["*"]

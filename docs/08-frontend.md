@@ -71,7 +71,7 @@ cd web && NEXT_PUBLIC_API_URL=http://localhost:8000 npm run build && npm run sta
 
 `predev`/`prebuild` skripti `maplibre-gl-worker.mjs`-i `public/maplibre/`-ə kopyalayır və `maplibregl.setWorkerUrl` onu göstərir. Səbəb: MapLibre 6 worker-i `import.meta.url`-ə nisbətən axtarır, Turbopack bundle-ında isə bu yol işləmir ("Worker failed to load"). Fayl `.gitignore`-dadır, hər build-də paket versiyası ilə yenidən kopyalanır.
 
-Deploy (Vercel) zamanı `NEXT_PUBLIC_API_URL` Railway API ünvanı olmalı, API tərəfində isə `CORS_ORIGINS` Vercel domenini daxil etməlidir.
+Deploy (Vercel, Root Directory `web`) zamanı `NEXT_PUBLIC_API_URL` Railway API ünvanı olmalıdır. Dəyişən yoxdursa, `next build` xəta ilə dayanır (`next.config.ts`). API tərəfində `CORS_ORIGINS` Vercel domenini daxil etməlidir. Ətraflı: `docs/10-deploy.md`.
 
 ## Test
 
