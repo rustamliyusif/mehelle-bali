@@ -8,8 +8,8 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.models import (CompareResponse, Component, Feature, FeatureCollection, HexProperties, Info, Location,
-                        ScoreResponse, SearchResponse, SearchResult)
-from api.store import COMPONENTS, Store
+                        ScoreResponse, ScoringConfig, SearchResponse, SearchResult)
+from api.store import COMPONENTS, WEIGHT_MAX, WEIGHT_MIN, Store
 
 ATTRIBUTION = "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
 MAX_FEATURES = 20000
@@ -35,12 +35,12 @@ def get_store(request: Request) -> Store:
 
 
 def weight_params(
-    w_transport: float | None = Query(None, ge=0, le=100),
-    w_education: float | None = Query(None, ge=0, le=100),
-    w_daily: float | None = Query(None, ge=0, le=100),
-    w_green: float | None = Query(None, ge=0, le=100),
-    w_noise: float | None = Query(None, ge=0, le=100),
-    w_heat: float | None = Query(None, ge=0, le=100),
+    w_transport: float | None = Query(None, ge=WEIGHT_MIN, le=WEIGHT_MAX),
+    w_education: float | None = Query(None, ge=WEIGHT_MIN, le=WEIGHT_MAX),
+    w_daily: float | None = Query(None, ge=WEIGHT_MIN, le=WEIGHT_MAX),
+    w_green: float | None = Query(None, ge=WEIGHT_MIN, le=WEIGHT_MAX),
+    w_noise: float | None = Query(None, ge=WEIGHT_MIN, le=WEIGHT_MAX),
+    w_heat: float | None = Query(None, ge=WEIGHT_MIN, le=WEIGHT_MAX),
     store: Store = Depends(get_store),
 ) -> dict[str, float]:
     w = store.weights({"transport": w_transport, "education": w_education, "daily": w_daily,
@@ -97,11 +97,24 @@ def parse_point(s: str, name: str) -> tuple[float, float]:
     return lat, lon
 
 
+def scoring_config(store: Store) -> ScoringConfig:
+    c, sc = store.cfg, store.cfg["scores"]
+    wk = c["final"].get("weakest", {"enabled": False, "n": 0, "share": 0.0})
+    return ScoringConfig(
+        weights={"default": store.default_weights, "min": WEIGHT_MIN, "max": WEIGHT_MAX},
+        weakest={"enabled": bool(wk.get("enabled")), "n": int(wk.get("n", 0)), "share": float(wk.get("share", 0.0))},
+        bus_factor=sc["transport"]["bus_factor"], decay_tau_min=sc["decay_tau_min"],
+        count_window_min=sc["count"]["window_min"], count_k=sc["count"]["k"], mix=sc["mix"],
+        noise_sources={k: {"tag": v["tag"], "values": v["values"], "tau_m": v["tau_m"]} for k, v in sc["noise"]["sources"].items()},
+        park_min_area_ha=c["park"]["min_area_ha"], reliability=c["final"]["reliability"], targets=c["final"].get("targets", {}),
+    )
+
+
 @app.get("/", response_model=Info)
 def info(store: Store = Depends(get_store)):
     r = store.df.iloc[0]
     return Info(name="Məhəllə Balı API", hexagons=len(store.df), residential=int(store.residential.sum()),
-                default_weights=store.default_weights, sources=r["sources"], computed_at=r["computed_at"],
+                default_weights=store.default_weights, config=scoring_config(store), sources=r["sources"], computed_at=r["computed_at"],
                 attribution=ATTRIBUTION)
 
 

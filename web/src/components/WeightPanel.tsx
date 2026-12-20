@@ -1,5 +1,6 @@
 "use client";
 
+import { formulaText, useConfig } from "@/lib/config";
 import { COMPONENT_KEYS, COMPONENT_LABELS, isDefault, weightsSum, type ComponentKey, type Weights } from "@/lib/weights";
 
 export default function WeightPanel({
@@ -11,6 +12,7 @@ export default function WeightPanel({
   onChange: (k: ComponentKey, v: number) => void;
   onReset: () => void;
 }) {
+  const cfg = useConfig();
   const sum = weightsSum(weights);
   return (
     <div className="space-y-3" data-testid="weights">
@@ -19,7 +21,7 @@ export default function WeightPanel({
         <button
           type="button"
           onClick={onReset}
-          disabled={isDefault(weights)}
+          disabled={isDefault(weights, cfg.weights.default)}
           className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-40"
         >
           Default-a qaytar
@@ -37,8 +39,8 @@ export default function WeightPanel({
             </div>
             <input
               type="range"
-              min={0}
-              max={100}
+              min={cfg.weights.min}
+              max={cfg.weights.max}
               step={1}
               value={weights[k]}
               onChange={(e) => onChange(k, Number(e.target.value))}
@@ -50,9 +52,11 @@ export default function WeightPanel({
         );
       })}
       {sum === 0 ? (
-        <p className="text-xs font-medium text-orange-700">Ən azı bir komponentin çəkisi 0-dan böyük olmalıdır.</p>
+        <p className="text-xs font-medium text-orange-700">Ən azı bir komponentin çəkisi {cfg.weights.min}-dan böyük olmalıdır.</p>
       ) : (
-        <p className="text-xs text-gray-600">Çəkilər nisbidir: bal çəkili ortalama (80%) və ən zəif iki komponentin ortalamasından (20%) hesablanır. Link çəkiləri saxlayır.</p>
+        <p className="text-xs text-gray-600" data-testid="formula-text">
+          Çəkilər nisbidir: {formulaText(cfg)}. Link çəkiləri saxlayır.
+        </p>
       )}
     </div>
   );

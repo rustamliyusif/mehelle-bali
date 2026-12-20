@@ -16,7 +16,8 @@ web/
   src/components/WeightPanel.tsx 6 slayder + "Default-a qaytar"
   src/components/Legend.tsx      rəng şkalası və "təxmini" işarəsi
   src/lib/api.ts             API tipləri və sorğular
-  src/lib/weights.ts         komponent açarları, default çəkilər, URL parse/serialize
+  src/lib/weights.ts         komponent açarları, URL parse/serialize (default və hədlər API-dən)
+  src/lib/config.tsx         GET / config konteksti (useConfig), düstur mətni
   src/lib/colors.ts          viridis şkalası (0–100)
   src/lib/format.ts          izahların komponentlərə bölünməsi, tarix formatı
   scripts/copy-maplibre-worker.mjs  MapLibre worker faylını public/maplibre/-ə kopyalayır
@@ -27,6 +28,7 @@ web/
 
 | Tələb | Həll |
 |---|---|
+| Konfiqurasiya | açılışda `GET /` yüklənir; default çəkilər, slayder min/max, zəif komponent payı və düstur mətni `config`-dən gəlir, frontend-də sabit rəqəm yoxdur; API əlçatan deyilsə "Yenidən cəhd et" düyməsi |
 | Xəritə | MapLibre, mərkəz Bakı (49.867, 40.409), zoom 12, minZoom 9 |
 | Hexagon qatı | `moveend` → bbox → 300 ms debounce → `/hexes?bbox=…&w_*=…`; köhnə sorğu `AbortController` ilə ləğv olunur |
 | Rəng | viridis (0 `#440154` → 100 `#fde725`), rəng korluğuna uyğun və boz tonda da monoton. Hexagon, bal nişanı, komponent zolaqları, axtarış nişanları və leqenda eyni `scoreColor()` funksiyasından gəlir: hexagon rəngi JS-də hesablanıb feature-a `color` kimi yazılır |
@@ -79,7 +81,7 @@ API (8000) və `npm run start` (3000) işləyərkən:
 cd web && npm run e2e
 ```
 
-Ssenari (Playwright, Chromium) 23 yoxlama edir:
+Ssenari (Playwright, Chromium) 28 yoxlama edir (o cümlədən düstur mətni, slayder hədləri və default çəkilərin `GET /` config-i ilə eyniliyi):
 
 1. Səhifə açılır, `/hexes` yüklənir, atribusiya və leqenda görünür.
 2. "Nerimanov" (diakritiksiz) yazılır → autocomplete "Nərimanov rayonu" qaytarır → seçilir → `/score` → kart açılır, 6 komponent, mənbə və tarix var.

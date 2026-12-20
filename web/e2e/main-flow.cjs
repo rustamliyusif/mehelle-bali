@@ -2,6 +2,7 @@ const { chromium } = require("playwright");
 const path = require("path");
 
 const BASE = process.env.WEB_URL || "http://localhost:3000";
+const API = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const OUT = path.resolve(__dirname, "../../docs/08-frontend");
 
 function assert(cond, msg) {
@@ -29,9 +30,12 @@ async function waitTiles(page) {
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "az-AZ" });
   const page = await desktop.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
+  const infoResp = page.waitForResponse((r) => r.url() === `${API}/` && r.ok());
   const hexesLoaded = waitHexes(page);
   await page.goto(BASE);
+  const info = await (await infoResp).json();
   await hexesLoaded;
+  assert(info.config && info.config.weights && info.config.weakest, "konfiqurasiya GET / cavabından yükləndi");
   assert(true, "hexagon qatı /hexes ilə yükləndi");
 
   const attrib = await page.locator(".maplibregl-ctrl-attrib").innerText();
@@ -58,6 +62,15 @@ async function waitTiles(page) {
   assert((await wp.isVisible()) && /Zəif komponentlərə görə[\s\S]*−\d+,\d bal/.test(await wp.innerText()), `zəif komponent sətri: ${(await wp.innerText()).replace(/\s+/g, " ")}`);
 
   await page.getByTestId("toggle-weights").click();
+  {
+    const cfg = info.config;
+    const pct = (x) => `${Math.round(x * 100)}%`;
+    const ft = await page.getByTestId("formula-text").innerText();
+    assert(ft.includes(pct(1 - cfg.weakest.share)) && ft.includes(pct(cfg.weakest.share)) && ft.includes(`ən zəif ${cfg.weakest.n}`), `düstur mətni config-dən: ${ft}`);
+    const sl = page.getByTestId("slider-transport");
+    assert(Number(await sl.getAttribute("max")) === cfg.weights.max && Number(await sl.getAttribute("min")) === cfg.weights.min, "slayder hədləri config-dən");
+    assert(Number(await sl.inputValue()) === cfg.weights.default.transport, "default çəki config-dən");
+  }
   const rescored = page.waitForResponse((r) => r.url().includes("/score?") && r.url().includes("w_transport=0"));
   const rehexed = page.waitForResponse((r) => r.url().includes("/hexes?") && r.url().includes("w_transport=0"));
   await page.getByTestId("slider-transport").fill("0");

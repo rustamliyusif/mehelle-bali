@@ -47,11 +47,15 @@ def blend(S: np.ndarray, W: np.ndarray, weakest: dict) -> np.ndarray:
     return blend_parts(S, W, weakest)[1]
 
 
+WEIGHT_MIN, WEIGHT_MAX = 0.0, 100.0
+
+
 class Store:
     def __init__(self, data_dir: Path = DATA_DIR, config_path: Path = CONFIG_PATH):
         cfg = yaml.safe_load(config_path.read_text())
         self.default_weights = {k: float(cfg["final"]["weights"][k]) for k in COMPONENTS}
         self.weakest = cfg["final"].get("weakest", {"enabled": False})
+        self.cfg = cfg
         self.df = pd.read_parquet(data_dir / "06_final.parquet")
         self.idx = {h: i for i, h in enumerate(self.df["h3_id"])}
         self.S = self.df[[COMPONENTS[k][0] for k in COMPONENTS]].to_numpy(dtype=float)

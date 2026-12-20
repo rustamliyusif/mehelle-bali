@@ -30,6 +30,22 @@ def test_info(client):
     assert "OpenStreetMap" in j["attribution"]
 
 
+def test_info_exposes_config(client):
+    import yaml
+    from api.store import CONFIG_PATH
+    cfg = yaml.safe_load(CONFIG_PATH.read_text())
+    c = client.get("/").json()["config"]
+    assert c["weights"]["default"] == {k: float(v) for k, v in cfg["final"]["weights"].items()}
+    assert c["weights"]["min"] == 0 and c["weights"]["max"] == 100
+    assert c["weakest"] == {k: cfg["final"]["weakest"][k] for k in ("enabled", "n", "share")}
+    assert c["bus_factor"] == cfg["scores"]["transport"]["bus_factor"]
+    assert c["decay_tau_min"] == cfg["scores"]["decay_tau_min"]
+    assert c["count_k"] == cfg["scores"]["count"]["k"]
+    assert set(c["noise_sources"]) == set(cfg["scores"]["noise"]["sources"])
+    over = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1], "w_noise": c["weights"]["max"] + 1})
+    assert over.status_code == 422
+
+
 def test_score_residential(client):
     r = client.get("/score", params={"lat": NARIMANOV[0], "lon": NARIMANOV[1]})
     assert r.status_code == 200

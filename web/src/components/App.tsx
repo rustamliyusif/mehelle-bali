@@ -5,15 +5,17 @@ import { useSearchParams } from "next/navigation";
 import {
   fetchCompare,
   fetchHexes,
+  fetchInfo,
   fetchScore,
+  type Info,
   type CompareResponse,
   type HexFeatureCollection,
   type LatLon,
   type ScoreResponse,
   type SearchResult,
 } from "@/lib/api";
+import { ConfigContext } from "@/lib/config";
 import {
-  DEFAULT_WEIGHTS,
   weightsFromParams,
   weightsSum,
   weightsToParams,
@@ -37,8 +39,50 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export default function App() {
+  const [info, setInfo] = useState<Info | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetchInfo(ctrl.signal)
+      .then((r) => {
+        setInfo(r);
+        setFailed(false);
+      })
+      .catch((e) => {
+        if (e.name !== "AbortError") setFailed(true);
+      });
+    return () => ctrl.abort();
+  }, [attempt]);
+  if (!info) {
+    return (
+      <div className="flex h-dvh w-full flex-col items-center justify-center gap-3 bg-gray-100 text-sm text-gray-700" data-testid="config-loading">
+        {failed ? (
+          <>
+            <span>API ilə əlaqə alınmadı</span>
+            <button type="button" className="rounded-lg border border-gray-300 bg-white px-3 py-1.5" onClick={() => setAttempt((a) => a + 1)}>
+              Yenidən cəhd et
+            </button>
+          </>
+        ) : (
+          "Xəritə yüklənir…"
+        )}
+      </div>
+    );
+  }
+  return (
+    <ConfigContext.Provider value={info.config}>
+      <MapApp info={info} />
+    </ConfigContext.Provider>
+  );
+}
+
+function MapApp({ info }: { info: Info }) {
+  const defaults = info.config.weights.default;
   const searchParams = useSearchParams();
-  const [weights, setWeights] = useState<Weights>(() => weightsFromParams(new URLSearchParams(searchParams.toString())));
+  const [weights, setWeights] = useState<Weights>(() =>
+    weightsFromParams(new URLSearchParams(searchParams.toString()), info.config.weights),
+  );
   const effWeights = useDebounced(weights, 350);
   const validWeights = weightsSum(effWeights) > 0;
 
@@ -67,13 +111,13 @@ export default function App() {
   const loading = requestKey !== null && requestKey !== loadedKey;
 
   useEffect(() => {
-    const p = weightsToParams(effWeights, new URLSearchParams(window.location.search));
+    const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
     const qs = p.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights]);
+  }, [effWeights, defaults]);
 
   useEffect(() => {
     if (!debBbox || !validWeights) return;
@@ -239,7 +283,7 @@ export default function App() {
           >
             ×
           </button>
-          <WeightPanel weights={weights} onChange={setWeight} onReset={() => setWeights({ ...DEFAULT_WEIGHTS })} />
+          <WeightPanel weights={weights} onChange={setWeight} onReset={() => setWeights({ ...defaults })} />
         </aside>
       )}
 

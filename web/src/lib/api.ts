@@ -1,4 +1,4 @@
-import { COMPONENT_KEYS, type ComponentKey, type Weights } from "./weights";
+import { COMPONENT_KEYS, type ComponentKey, type WeightLimits, type Weights } from "./weights";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -97,4 +97,33 @@ export function fetchHexes(bbox: [number, number, number, number], w: Weights, s
 
 export function fetchSearch(q: string, signal?: AbortSignal) {
   return getJson<{ query: string; results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}&limit=8`, signal);
+}
+
+export interface ScoringConfig {
+  weights: WeightLimits;
+  weakest: { enabled: boolean; n: number; share: number };
+  bus_factor: number;
+  decay_tau_min: Record<string, number>;
+  count_window_min: number;
+  count_k: Record<string, number>;
+  mix: { time: number; count: number };
+  noise_sources: Record<string, { tag: string; values: string[]; tau_m: number }>;
+  park_min_area_ha: number;
+  reliability: Record<string, unknown>;
+  targets: Record<string, unknown>;
+}
+
+export interface Info {
+  name: string;
+  hexagons: number;
+  residential: number;
+  default_weights: Weights;
+  config: ScoringConfig;
+  sources: string;
+  computed_at: string;
+  attribution: string;
+}
+
+export function fetchInfo(signal?: AbortSignal) {
+  return getJson<Info>("/", signal);
 }

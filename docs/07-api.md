@@ -28,7 +28,7 @@ Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (de
 
 ## GET /
 
-Servis haqqında məlumat və default çəkilər.
+Servis haqqında məlumat və `config`: bal hesablamasının bütün parametrləri `pipeline/config.yaml`-dan. `weights` (default, min, max), `weakest` (enabled, n, share), `bus_factor`, `decay_tau_min`, `count_window_min`, `count_k`, `mix`, `noise_sources`, `park_min_area_ha`, `reliability`, `targets`. Frontend çəkiləri, slayder hədlərini və düstur mətnini buradan oxuyur. Config dəyişəndə frontend-i yenidən build etmək lazım deyil, API-ni yenidən başlatmaq kifayətdir. `default_weights` köhnə klientlər üçün saxlanılıb.
 
 ```
 GET /
@@ -48,6 +48,109 @@ Status `200`
     "green": 15.0,
     "noise": 10.0,
     "heat": 10.0
+  },
+  "config": {
+    "weights": {
+      "default": {
+        "transport": 25.0,
+        "education": 20.0,
+        "daily": 20.0,
+        "green": 15.0,
+        "noise": 10.0,
+        "heat": 10.0
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    "weakest": {
+      "enabled": true,
+      "n": 2,
+      "share": 0.2
+    },
+    "bus_factor": 0.8,
+    "decay_tau_min": {
+      "metro": 12.0,
+      "bus_stop": 6.0,
+      "school": 8.0,
+      "kindergarten": 8.0,
+      "market": 5.0,
+      "pharmacy": 6.0,
+      "clinic": 10.0,
+      "park": 8.0
+    },
+    "count_window_min": 15,
+    "count_k": {
+      "school": 3.0,
+      "kindergarten": 3.0,
+      "market": 8.0,
+      "pharmacy": 3.0
+    },
+    "mix": {
+      "time": 0.6,
+      "count": 0.4
+    },
+    "noise_sources": {
+      "motorway_trunk": {
+        "tag": "highway",
+        "values": [
+          "motorway",
+          "trunk"
+        ],
+        "tau_m": 150.0
+      },
+      "primary": {
+        "tag": "highway",
+        "values": [
+          "primary"
+        ],
+        "tau_m": 100.0
+      },
+      "railway": {
+        "tag": "railway",
+        "values": [
+          "rail",
+          "light_rail"
+        ],
+        "tau_m": 120.0
+      }
+    },
+    "park_min_area_ha": 0.5,
+    "reliability": {
+      "ring_k": 1,
+      "poi_categories": [
+        "metro",
+        "bus_stop",
+        "school",
+        "kindergarten",
+        "market",
+        "pharmacy",
+        "clinic",
+        "park"
+      ],
+      "high": {
+        "min_buildings": 30,
+        "min_poi": 10
+      },
+      "medium": {
+        "min_buildings": 7,
+        "min_poi": 3
+      },
+      "estimate_levels": [
+        "low"
+      ]
+    },
+    "targets": {
+      "population": {
+        "reliability": [
+          "high"
+        ]
+      },
+      "p90_max": 85,
+      "median_min": 40,
+      "median_max": 60,
+      "top_score": 95,
+      "top_max_pct": 1
+    }
   },
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
   "computed_at": "2026-12-19T17:37:41+00:00",
@@ -807,7 +910,7 @@ Status `200`
 
 ## Testlər
 
-`api/tests/test_api.py`: 31 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 32 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;

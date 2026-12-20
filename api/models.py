@@ -86,11 +86,44 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
 
 
+class WeakestConfig(BaseModel):
+    enabled: bool
+    n: int = Field(description="Neçə ən zəif komponent götürülür")
+    share: float = Field(description="Ən zəif komponentlərin yekun baldakı payı, 0–1")
+
+
+class WeightsConfig(BaseModel):
+    default: dict[str, float]
+    min: float
+    max: float
+
+
+class NoiseSource(BaseModel):
+    tag: str
+    values: list[str]
+    tau_m: float
+
+
+class ScoringConfig(BaseModel):
+    weights: WeightsConfig
+    weakest: WeakestConfig
+    bus_factor: float
+    decay_tau_min: dict[str, float]
+    count_window_min: int
+    count_k: dict[str, float]
+    mix: dict[str, float]
+    noise_sources: dict[str, NoiseSource]
+    park_min_area_ha: float
+    reliability: dict[str, Any]
+    targets: dict[str, Any]
+
+
 class Info(BaseModel):
     name: str
     hexagons: int
     residential: int
     default_weights: dict[str, float]
+    config: ScoringConfig
     sources: str
     computed_at: str
     attribution: str
