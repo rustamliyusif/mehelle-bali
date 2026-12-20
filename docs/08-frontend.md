@@ -1,51 +1,63 @@
 # 8. Frontend
 
-`web/` qovluğunda Next.js 16 (App Router, TypeScript, Tailwind 4) tətbiqi. Xəritə MapLibre GL 6, fon OpenFreeMap `positron` stili (`https://tiles.openfreemap.org/styles/positron`). Bütün data 7-ci mərhələnin FastAPI-sindən gəlir; API ünvanı `NEXT_PUBLIC_API_URL` dəyişənidir (build zamanı bundle-a yazılır).
+`web/` qovluğunda Next.js 16 (App Router, TypeScript, Tailwind 4) tətbiqi. Xəritə MapLibre GL 6, fon OpenFreeMap stilləri: açıq temada `positron`, tünd temada `dark`. Bütün data 7-ci mərhələnin FastAPI-sindən gəlir; API ünvanı `NEXT_PUBLIC_API_URL` dəyişənidir (build zamanı bundle-a yazılır).
+
+![Desktop, açıq tema](08-frontend/desktop-light.png)
 
 ## Struktur
 
 ```
-web/
-  src/app/layout.tsx         lang="az", metadata, qlobal stil
-  src/app/page.tsx           <Suspense> + <App/> (useSearchParams üçün)
-  src/components/App.tsx     vəziyyət: çəkilər (URL ilə sinxron), seçilmiş nöqtə, müqayisə, panellər
-  src/components/MapView.tsx MapLibre: hexagon qatı, ştrix (low), seçilmiş hexagon, markerlər, atribusiya
-  src/components/SearchBox.tsx   /search autocomplete (debounce 250 ms, klaviatura ilə seçim)
-  src/components/ScoreCard.tsx   bal kartı
-  src/components/CompareCard.tsx A/B müqayisə cədvəli
-  src/components/WeightPanel.tsx 6 slayder + "Default-a qaytar"
-  src/components/Legend.tsx      rəng şkalası və "təxmini" işarəsi
-  src/lib/api.ts             API tipləri və sorğular
-  src/lib/weights.ts         komponent açarları, URL parse/serialize (default və hədlər API-dən)
-  src/lib/config.tsx         GET / config konteksti (useConfig), düstur mətni
-  src/lib/colors.ts          viridis şkalası (0–100)
-  src/lib/format.ts          izahların komponentlərə bölünməsi, tarix formatı
-  scripts/copy-maplibre-worker.mjs  MapLibre worker faylını public/maplibre/-ə kopyalayır
-  e2e/main-flow.cjs          Playwright ssenarisi
+web/src/
+  styles/tokens.css        dizayn tokenləri: rənglər (açıq/tünd), 4 px boşluq şkalası, radius, kölgə, şrift ölçüləri, z-index, animasiya müddətləri
+  styles/tokens.ts         JS tərəfi üçün eyni dəyərlər: viridis, xəritə stilləri, theme-color, PNG kart rəngləri
+  app/layout.tsx           lang="az", Inter (next/font), metadata, OG/Twitter, viewport, tema skripti (flash-sız)
+  app/page.tsx             statik ana səhifə: AppShell skeleton + <App/>
+  app/yer/page.tsx         paylaşılan link marşrutu: yerin adı və balı ilə dinamik title/OG
+  app/haqqinda/page.tsx    Haqqında və metodologiya
+  app/not-found.tsx        404
+  app/api/card/route.tsx   bal kartının PNG şəkli (next/og) — OG şəkli və "PNG yüklə"
+  app/manifest.ts, robots.ts, sitemap.ts, icon.svg, apple-icon.png, favicon.ico
+  components/App.tsx       vəziyyət, URL sinxronu, qısayollar, server oyanma axını
+  components/MapView.tsx   MapLibre: tema stili, hexagon qatları, hover tooltip, seçilmiş hexagon, kontrollar
+  components/Panel.tsx     desktop yan panel / mobil bottom sheet (peek, yarım, tam)
+  components/ScoreCard.tsx, Gauge.tsx, InfoPopover.tsx, SavedPanel.tsx
+  components/CompareCard.tsx, Radar.tsx
+  components/WeightPanel.tsx, SearchBox.tsx, KindIcon.tsx, SampleSearches.tsx
+  components/WakeScreen.tsx, StateMessage.tsx, Skeleton.tsx, AppShell.tsx
+  components/Onboarding.tsx, ShortcutsDialog.tsx, Dialog.tsx, ThemeSwitcher.tsx, Footer.tsx, PwaRegister.tsx
+  lib/                     api, hexCache, search, share, saved, storage, theme, toast, explain, compare, cardImage, site
+public/sw.js, offline.html, icons/
+scripts/check-contrast.mjs   token cütlərinin WCAG kontrast yoxlaması
+e2e/main-flow.cjs            Playwright ssenariləri + screenshot-lar
+e2e/a11y.cjs                 axe-core yoxlaması
 ```
 
 ## Funksiyalar
 
-| Tələb | Həll |
+| Bölmə | Həll |
 |---|---|
-| Konfiqurasiya | açılışda `GET /` yüklənir; default çəkilər, slayder min/max, zəif komponent payı və düstur mətni `config`-dən gəlir, frontend-də sabit rəqəm yoxdur; API əlçatan deyilsə "Yenidən cəhd et" düyməsi |
-| Xəritə | MapLibre, mərkəz Bakı (49.867, 40.409), zoom 12, minZoom 9 |
-| Hexagon qatı | `moveend` → bbox → 300 ms debounce → `/hexes?bbox=…&w_*=…`; köhnə sorğu `AbortController` ilə ləğv olunur |
-| Rəng | viridis (0 `#440154` → 100 `#fde725`), rəng korluğuna uyğun və boz tonda da monoton. Hexagon, bal nişanı, komponent zolaqları, axtarış nişanları və leqenda eyni `scoreColor()` funksiyasından gəlir: hexagon rəngi JS-də hesablanıb feature-a `color` kimi yazılır |
-| `low` etibarlılıq | dolğu şəffaflığı 0.25 (digərləri 0.62) + diaqonal ştrix pattern |
-| Hexagon qatı (açıb-bağlama) | yuxarıdakı "Hexagonlar" düyməsi və ya `H` qısayolu (input fokusda deyilkən). Aktiv olanda düymə doludur, söndürüləndə yalnız konturu qalır (`aria-pressed`). Söndürüləndə `hex-fill` və `hex-hatch` qatları `setLayoutProperty(…, "visibility", "none")` ilə gizlənir, fon xəritəsi açıq qalır, leqenda gizlənir və `/hexes` sorğusu göndərilmir. Yenidən açılanda görünən ərazi üçün yüklənir. Klik və axtarış işləməyə davam edir: seçilmiş nöqtənin hexagonu `/score` cavabındakı `geometry` ilə ayrıca `selected` mənbəyindən kontur kimi çəkilir, bal kartı açılır. Vəziyyət URL-də (`?hex=0`) və `localStorage`-də (`mehelle-bali:hexes`) saxlanır, URL parametri üstündür. Mobil görünüşdə düymə digər düymələrlə bir sırada, 40 px hündürlükdədir |
-| Leqenda | sol aşağıda; mobil panel açıq olanda və hexagon qatı söndürüləndə gizlənir |
-| Axtarış | `/search`, nəticədə növ (rayon/metro stansiyası/yer/küçə/obyekt/ünvan), yaxın yer və default bal; seçiləndə `flyTo` + kart |
-| Bal kartı | böyük yekun bal, 6 komponent zolağı, çəki faizi (çəkisi 0 olan komponent `opacity: 0.4`), azərbaycanca izah, "təxmini" nişanı, "Zəif komponentlərə görə −X bal" sətri (`weakest_penalty` > 0 olanda), "data yoxdur" (ştrixli zolaq), mənbə və hesablama tarixi, H3 id |
-| Yaşayış olmayan / əhatədən kənar | API-nin `message` mətni göstərilir |
-| Çəkilər | slayder dərhal dəyişir, sorğular 350 ms debounce ilə; kart və xəritə rəngləri yenilənir; cəm 0 olsa sorğu getmir, xəbərdarlıq çıxır |
-| Paylaşma | çəkilər default-dan fərqlidirsə URL-də `?w_transport=…&w_green=…` (`history.replaceState`); link açılanda bərpa olunur; "Default-a qaytar" URL-i təmizləyir |
-| Müqayisə | "Müqayisə et" → mövcud nöqtə A olur, növbəti klik/axtarış B; `/compare` cavabı yan-yana cədvəl, fərq ▲/▼ işarəsi ilə (yalnız rəngə güvənmir) |
-| Mobil | <768 px: kart və slayderlər aşağıdan çıxan panel (max 55vh), `flyTo` paneli nəzərə alıb nöqtəni yuxarı yerləşdirir |
-| Etiketlər | stildəki bütün simvol qatlarında `text-field = coalesce(name:az, name)` (default `name:en` əvəzinə) |
-| Atribusiya | `© OpenStreetMap contributors` və `© OpenFreeMap` (açıq, yığılmamış atribusiya kontrolu) |
+| Dizayn sistemi | Bütün rənglər `tokens.css`-dədir; Tailwind-in standart palitrası `@theme`-də sıfırlanıb, ona görə komponentlərdə sabit rəng kodu yoxdur (`bg-surface`, `text-fg-muted`, `z-(--z-panel)` və s.). Şrift Inter (latin-ext: ə, ğ, ı, ş, ç, ö, ü), rəqəmlər `tabular-nums`. Bal rəngləri viridis şkalasındandır; bal mətninin rəngi fona görə qara/ağ seçilir (kontrast ≥ 4.5). `npm run check:contrast` bütün token cütlərini hər iki temada yoxlayır |
+| Tema | Sistem (default), Açıq, Tünd. Seçim `localStorage`-də (`mehelle-bali:theme`); `<head>`-dəki kiçik skript `data-theme`-i render-dən əvvəl qoyur, flash yoxdur. Xəritə `setStyle` ilə positron ↔ dark keçir, qatlar `style.load`-da yenidən əlavə olunur, etiketlər `name:az`. Tünd fonda hexagon şəffaflığı və konturu ayrıca tokenlərdir. `prefers-contrast: more` dəstəklənir |
+| Yüklənmə və xətalar | `/health` 2.5 s-də cavab verməsə "Server oyanır, bir dəqiqəyə hazır olacaq" ekranı və irəliləyiş zolağı; hazır olanda avtomatik davam edir və "Server hazırdır" bildirişi. Kart, axtarış və xəritə qatı üçün skeleton. Şəbəkə xətası, əhatədən kənar nöqtə və yaşayış olmayan ərazi üçün ayrıca mesaj + "Yenidən cəhd et". Toast bildirişləri `aria-live` regionlarındadır |
+| Onboarding | İlk girişdə 3 addımlı, bağlana bilən izah (bir dəfə). Boş vəziyyətdə "28 May", "Nərimanov", "Xırdalan" düymələri. `/haqqinda`: hesablama, komponentlər, cari çəkilər (API-dən canlı), mənbələr, lisenziyalar, məhdudiyyətlər, yenilənmə tarixi |
+| Axtarış | ↑↓, Enter, Esc, "/" qısayolu; tip ikonu (rayon, metro, məhəllə, küçə, obyekt); uyğun hissə `<mark>` ilə; son 5 axtarış boş inputda, tək-tək və ya hamısı silinir (Delete); debounce və `AbortController` |
+| Xəritə | "Mənim yerim" (icazə rədd ediləndə izah), hover tooltip (bal + ən güclü/zəif komponent, yalnız siçanla), seçilmiş hexagon halo + kontur, yumşaq `flyTo` (`prefers-reduced-motion`-da `jumpTo`), zoom, kompas, miqyas xətti, hər iki temada oxunaqlı atribusiya, hexagon toggle (`H`) |
+| Bal kartı | Dairəvi göstərici, bir cümləlik xülasə, hər komponentdə ⓘ popover, "təxmini" və "data yoxdur" izahları, Paylaş (Web Share API / kopyala; link `/yer?lat&lon&w_*`), PNG yüklə, Saxlanılanlar (ad vermək mümkün, `localStorage`) |
+| Çəkilər | Profillər API-dən (`GET /` → `config.profiles`): Balanslı, Ailə, Avtomobilsiz, Sakit həyat; seçiləndə slayderlər animasiya ilə dəyişir. Faiz cəmi və rəngli pay zolağı; xəritə və kart canlı yenilənir |
+| Müqayisə | 3 yerə qədər, yan-yana sütunlar, hər komponentdə qalib vurğulanır (fona əlavə olaraq ulduz işarəsi və ekran oxuyucu üçün "qalib"), SVG radar, müqayisə linki (`cmp=`) |
+| Mobil | Bottom sheet: peek / yarım / tam, sürüşdürmə jesti, aşağı çəkib bağlama. Toxunma hədəfləri ≥ 44 px, `safe-area-inset`, `interactive-widget=resizes-content` ilə klaviatura açılanda axtarış yerində qalır |
+| Əlçatanlıq | Görünən focus ring, "Axtarışa keç" linki, azərbaycanca `aria-label`-lər, kartın xülasəsi ekran oxuyucu üçün `aria-live`-da, `prefers-reduced-motion`, `prefers-contrast`. `npm run a11y`: axe-core 6 vəziyyət × 2 tema × desktop/mobil |
+| SEO, PWA | title/description azərbaycanca, `lang="az"`, canonical, dinamik OG şəkli (`/api/card`), favicon dəsti, apple-touch-icon, manifest, service worker, offline "İnternet yoxdur" səhifəsi, robots.txt, sitemap.xml |
+| Performans | MapLibre və ağır komponentlər `next/dynamic`, statik ana səhifə, `/hexes` client cache (bbox 0.02°-yə yuvarlaqlaşdırılır, LRU), API gzip. İlk girişdə onboarding açıq olanda xəritə yüklənmir. Hesabat: [08-frontend/lighthouse.md](08-frontend/lighthouse.md) |
+| Mikro detallar | Düymələrdə hover/active/disabled, 150–200 ms keçidlər; "?" ilə qısayollar pəncərəsi; footer (Haqqında, Data mənbələri, © Yusif Rustamli); 404 səhifəsi |
 
-İzahlar API-də siyahı kimi gəlir; frontend onları açar sözlərlə (metro/avtobus, məktəb/bağça, market/aptek/poliklinika, park/NDVI, magistral/dəmiryolu, temperatur) komponentlərə bölür.
+### Klaviatura qısayolları
+
+`/` axtarış · `?` qısayollar · `H` hexagonlar · `W` çəkilər · `C` müqayisə · `S` saxlanılanlar · `L` mənim yerim · `Esc` bağla · xəritə fokusda: `Enter` mərkəzi seç, `+`/`−`, oxlar.
+
+### localStorage açarları
+
+`mehelle-bali:theme`, `:hexes`, `:onboarded`, `:recent-searches`, `:saved`. Şəxsi data serverə göndərilmir.
 
 ## İşə salma
 
@@ -58,23 +70,20 @@ uv run uvicorn api.main:app --port 8000
 Frontend:
 
 ```bash
-cd web
-cp .env.example .env.local
-npm install
-npm run dev
+cd web && cp .env.example .env.local && npm install && npm run dev
 ```
 
-Brauzerdə `http://localhost:3000`. Production build:
+Production build:
 
 ```bash
-cd web && NEXT_PUBLIC_API_URL=http://localhost:8000 npm run build && npm run start
+cd web && npm run build && npm run start
 ```
 
-`predev`/`prebuild` skripti `maplibre-gl-worker.mjs`-i `public/maplibre/`-ə kopyalayır və `maplibregl.setWorkerUrl` onu göstərir. Səbəb: MapLibre 6 worker-i `import.meta.url`-ə nisbətən axtarır, Turbopack bundle-ında isə bu yol işləmir ("Worker failed to load"). Fayl `.gitignore`-dadır, hər build-də paket versiyası ilə yenidən kopyalanır.
+`predev`/`prebuild` skripti `maplibre-gl-worker.mjs`-i `public/maplibre/`-ə kopyalayır (Turbopack bundle-ında MapLibre 6 worker-i `import.meta.url` ilə tapılmır).
 
-Deploy (Vercel, Root Directory `web`) zamanı `NEXT_PUBLIC_API_URL` Railway API ünvanı olmalıdır. Dəyişən yoxdursa, `next build` xəta ilə dayanır (`next.config.ts`). API tərəfində `CORS_ORIGINS` Vercel domenini daxil etməlidir. Ətraflı: `docs/10-deploy.md`.
+Deploy (Vercel, Root Directory `web`): `NEXT_PUBLIC_API_URL` məcburidir. `NEXT_PUBLIC_SITE_URL` isteğe bağlıdır: verilməsə canonical və OG linkləri üçün Vercel-in `VERCEL_PROJECT_PRODUCTION_URL` dəyişəni götürülür. Ətraflı: `docs/10-deploy.md`.
 
-## Test
+## Yoxlama
 
 API (8000) və `npm run start` (3000) işləyərkən:
 
@@ -82,27 +91,36 @@ API (8000) və `npm run start` (3000) işləyərkən:
 cd web && npm run e2e
 ```
 
-Ssenari (Playwright, Chromium) 45 yoxlama edir. Bunlara düstur mətni, slayder hədləri və default çəkilərin `GET /` config-i ilə eyniliyi, eləcə də hexagon qatının açıb-bağlanması daxildir: visibility, leqenda, söndürülü halda `/hexes` sorğusunun olmaması, klik və axtarış, URL/localStorage, səhifənin yenilənməsi, `H` qısayolu və mobil düymə:
+```bash
+cd web && npm run a11y
+```
 
-1. Səhifə açılır, `/hexes` yüklənir, atribusiya və leqenda görünür.
-2. "Nerimanov" (diakritiksiz) yazılır → autocomplete "Nərimanov rayonu" qaytarır → seçilir → `/score` → kart açılır, 6 komponent, mənbə və tarix var.
-3. Nəqliyyat çəkisi 0, yaşıllıq 60 edilir → `/score` və `/hexes` yeni çəkilərlə çağırılır, URL yenilənir, yekun bal 75 → 68 dəyişir, nəqliyyat komponenti solğunlaşır.
-4. URL yeni səhifədə açılır → slayderlər bərpa olunur; "Default-a qaytar" URL-dən çəkiləri silir.
-5. Müqayisə: əvvəlki nöqtə A, axtarışla B seçilir → `/compare` və yan-yana kart.
-6. Mobil (iPhone 13): "Yasamal" axtarışı → kart ekranın altına yapışan tam enli paneldir; seçimdən sonra autocomplete bağlanır.
-7. Brauzerdə JS xətası yoxdur.
+Nəticələr (2026-12-20):
 
-`npm run build` xətasız keçir, `npx eslint .` təmizdir.
+- `npm run build` və `npm run lint` xətasız, `tsc --noEmit` təmiz, API `pytest` 54/54.
+- `npm run e2e`: 42 yoxlama keçir:
+  - axtarış: "/" fokus, nəticələr, vurğulama, tip, ↓/Enter, son axtarışlar, Esc
+  - kart: bal, xülasə, 6 komponent, ⓘ popover, saxlanılanlar
+  - paylaşma: link kopyalanır, eyni yeri açır, dinamik OG şəkli PNG qaytarır
+  - toggle: hexagon düyməsi, localStorage, `H`
+  - tema: sistem → tünd (xəritə `dark` stilinə keçir) → reload-da qalır → sistem
+  - müqayisə: 3 sütun, qaliblər, radar, 4-cü yerə bildiriş, link 3 yeri bərpa edir, silmə
+  - mobil: bottom sheet yarım → tam → kiçilmə → bağlama, 44 px-dən kiçik hədəf yoxdur
+  - JS xətası yoxdur
+- `npm run a11y`: 24 vəziyyətin hamısında 0 pozuntu (critical, serious, moderate).
+- `npm run check:contrast`: bütün token cütləri hər iki temada WCAG AA.
+- Lighthouse (mobil): bax [08-frontend/lighthouse.md](08-frontend/lighthouse.md). İlk girişdə 96 / 100 / 100 / 100; təkrar girişdə Performance 65-dir (headless brauzerdə WebGL proqram səviyyəsində işlədiyi üçün TBT yüksəkdir), hədəf 85 bu halda əldə olunmayıb.
 
-Screenshot-lar:
+Screenshot-lar (`npm run e2e` yaradır):
 
-- [01-desktop-card-weights.png](08-frontend/01-desktop-card-weights.png) — desktop: Nərimanov kartı, dəyişdirilmiş çəkilər (nəqliyyat 0, yaşıllıq 60), seçilmiş hexagon
-- [02-mobile-bottom-sheet.png](08-frontend/02-mobile-bottom-sheet.png) — mobil: Yasamal, aşağıdan çıxan bal kartı
-- [03-hexes-off.png](08-frontend/03-hexes-off.png) — hexagon qatı söndürülüb: fon xəritəsi, seçilmiş hexagonun konturu və bal kartı
+| | Açıq | Tünd |
+|---|---|---|
+| Desktop | [desktop-light.png](08-frontend/desktop-light.png) | [desktop-dark.png](08-frontend/desktop-dark.png) |
+| Mobil | [mobile-light.png](08-frontend/mobile-light.png) | [mobile-dark.png](08-frontend/mobile-dark.png) |
 
 ## Qeydlər və məhdudiyyətlər
 
 - Axtarış nəticəsindəki bal default çəkilərlədir; kart açılanda cari çəkilərlə yenidən hesablanır.
-- Mərkəzdə `place` (ən yaxın yaşayış məntəqəsi) adı çaşdıra bilər (06-final), ona görə kartda rayon məlum olanda yalnız rayon göstərilir.
-- OpenFreeMap stilində `highway-shield-*` filtrlərinə aid konsol xəbərdarlıqları stilin özündəndir, işə təsir etmir.
-- Mobil paneldə qutu kölgəsi istifadə olunmur: headless Chromium-da WebGL kətanı üzərində kompozisiya xətası yaradırdı.
+- Kartda rayon məlum olanda yalnız rayon göstərilir (ən yaxın `place` adı çaşdıra bilər, 06-final).
+- OpenFreeMap stilində `highway-shield-*` filtrlərinə aid konsol xəbərdarlıqları stilin özündəndir.
+- Service worker yalnız production build-də qeydiyyatdan keçir.

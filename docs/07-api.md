@@ -25,6 +25,7 @@ Mühit dəyişənləri: `DATA_DIR` (default `data/processed`), `CONFIG_PATH` (de
 - **Yaşayış olmayan hexagon** 404 deyil, `200` qaytarır: `{"is_residential": false, "in_coverage": true, ...}`.
 - **Əhatədən kənar nöqtə** üçün `in_coverage=false` qaytarılır, çünki grid hazırda BBBike kəsiyi ilə məhdudlaşır (02-h3-grid).
 - `null` sahələr cavablardan çıxarılır. Komponentin `score`-u `null`-dursa, o da cavabda görünmür, `available=false` qalır.
+- **Sıxılma.** 1 KB-dan böyük cavablar `Accept-Encoding: gzip` olanda gzip ilə qaytarılır (`GZipMiddleware`); `/hexes` cavabı ~8 dəfə kiçilir (867 KB → 105 KB).
 - Atribusiya `GET /`-dadır: © OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0).
 
 ## GET /
@@ -156,6 +157,17 @@ Status `200`
   "sources": "OSM (BBBike Baku extract, Sat, 12 Dec 2026 16:53:23 GMT); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2",
   "computed_at": "2026-12-19T17:37:41+00:00",
   "attribution": "© OpenStreetMap contributors (ODbL); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)"
+}
+```
+
+`config.profiles` çəki panelindəki hazır profillərdir (`config.yaml` → `final.profiles`): `balanced` (Balanslı, default çəkilər), `family` (Ailə), `carfree` (Avtomobilsiz), `quiet` (Sakit həyat). Nümunə element:
+
+```json
+{
+  "id": "family",
+  "label": "Ailə",
+  "description": "Təhsil və yaşıllıq önə çıxır",
+  "weights": { "transport": 15.0, "education": 30.0, "daily": 15.0, "green": 25.0, "noise": 10.0, "heat": 5.0 }
 }
 ```
 
@@ -959,7 +971,7 @@ Status `200`
 
 ## GET /hexes?bbox=minlon,minlat,maxlon,maxlat
 
-Xəritə üçün GeoJSON `FeatureCollection`. Yalnız mərkəzi bbox-a düşən yaşayış hexagonları qaytarılır. Hər feature-un `properties`-ində yalnız `h3_id`, `final_score`, `reliability` var. Limit 20,000 feature-dur, bütün grid bu limitə sığır. Yanlış bbox üçün 422, limiti aşanda 413 qaytarılır. Nümunədə yalnız ilk feature göstərilib.
+Xəritə üçün GeoJSON `FeatureCollection`. Yalnız mərkəzi bbox-a düşən yaşayış hexagonları qaytarılır. Hər feature-un `properties`-ində `h3_id`, `final_score`, `reliability`, `best` və `worst` var. `best`/`worst` cari çəkilərlə ən güclü və ən zəif komponentin açarıdır (yalnız datası olan və çəkisi > 0 olan komponentlərdən; xəritədəki hover tooltip-i üçün). Limit 20,000 feature-dur, bütün grid bu limitə sığır. Yanlış bbox üçün 422, limiti aşanda 413 qaytarılır. Nümunədə yalnız ilk feature göstərilib.
 
 ```
 GET /hexes?bbox=49.86,40.40,49.88,40.41
@@ -1011,7 +1023,9 @@ Status `200`
       "properties": {
         "h3_id": "892ce580a03ffff",
         "final_score": 30.6,
-        "reliability": "high"
+        "reliability": "high",
+        "best": "education",
+        "worst": "noise"
       }
     }
   ],
@@ -1159,11 +1173,12 @@ Status `200`
 
 ## Testlər
 
-`api/tests/test_api.py`: 35 test, `api/tests/test_sanity.py`: 14 test, hamısı keçir. Yoxlanılanlar:
+`api/tests/test_api.py`: 40 test, `api/tests/test_sanity.py`: 14 test, cəmi 54, hamısı keçir. Yoxlanılanlar:
 - info, `/score`, `/hex`, `/compare`, `/hexes`, `/search` endpointləri;
 - yaşayış olmayan və əhatədən kənar hexagonlar;
 - xüsusi çəkilər, sıfır və mənfi çəkilər;
 - çatışmayan komponentin çəkisinin paylanması;
 - API balının pipeline balı ilə eyni çıxması;
 - azərbaycan hərfləri və kiril yazılışı ilə axtarış;
+- `/hexes` `best`/`worst` sahələri, çəki profilləri, gzip;
 - CORS. Testlər real data fayllarından istifadə edir, fayllar yoxdursa skip olunur.
