@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:03,967
+Metroya yaxın! İnfrastruktur var! Sakit məhəllə!
+
+2
+00:00:04,000 --> 00:00:07,967
+Bəs bunu kim ölçür?
+
+3
+00:00:08,000 --> 00:00:13,967
+Məhəllə Balı: Bakı və Abşeronun hər yaşayış məhəlləsinə 0–100 bal.
+
+4
+00:00:14,000 --> 00:00:23,967
+28 May: altı komponent, hər biri real datadan və izahı ilə.
+
+5
+00:00:24,000 --> 00:00:30,967
+Sənin üçün vacib olanı seç: çəkiləri dəyiş, xəritə dərhal yenilənir.
+
+6
+00:00:31,000 --> 00:00:35,967
+İki ünvanı yan-yana qoy: hansı komponentdə kim qalibdir.
+
+7
+00:00:36,000 --> 00:00:39,967
+Açıq data. Şəffaf hesablama. OpenStreetMap, Sentinel-2, Landsat.
+
+8
+00:00:40,000 --> 00:00:44,967
+Məhəllə Balı. mehelle-bali.vercel.app. Bakı və Abşeron üçün.
