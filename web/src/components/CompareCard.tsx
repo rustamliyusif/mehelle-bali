@@ -9,9 +9,7 @@ import StateMessage, { networkMessage } from "./StateMessage";
 import Radar from "./Radar";
 import { Skeleton } from "./Skeleton";
 
-export const MAX_COMPARE = 3;
-export const CMP_TAGS = ["A", "B", "C"] as const;
-export const CMP_TONES = ["cmp-a", "cmp-b", "cmp-c"] as const;
+import { CMP_TAGS, CMP_TONES } from "@/lib/compare";
 
 function compScore(d: ScoreResponse | null, k: ComponentKey | "final"): number | null {
   if (!d || !d.is_residential) return null;

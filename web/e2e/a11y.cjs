@@ -1,5 +1,4 @@
 const { chromium, devices } = require("playwright");
-const path = require("path");
 
 const BASE = process.env.WEB_URL || "http://localhost:3000";
 const AXE = require.resolve("axe-core/axe.min.js");

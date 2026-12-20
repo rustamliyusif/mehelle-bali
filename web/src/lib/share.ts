@@ -37,7 +37,7 @@ export function shareUrl(opts: { point?: LatLon | null; compare?: LatLon[]; weig
     p.set("lon", fmtCoord(opts.point.lon));
   }
   const qs = p.toString();
-  return `${window.location.origin}/${qs ? `?${qs}` : ""}`;
+  return `${window.location.origin}/yer${qs ? `?${qs}` : ""}`;
 }
 
 export function canNativeShare(): boolean {

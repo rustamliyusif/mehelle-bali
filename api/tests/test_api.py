@@ -275,3 +275,8 @@ def test_profile_weights_accepted_by_score(client):
     for p in c["profiles"]:
         params = {"lat": 40.4093, "lon": 49.8671, **{f"w_{k}": v for k, v in p["weights"].items()}}
         assert client.get("/score", params=params).status_code == 200
+
+
+def test_hexes_gzip(client):
+    r = client.get("/hexes", params={"bbox": "49.80,40.36,49.92,40.44"}, headers={"Accept-Encoding": "gzip"})
+    assert r.status_code == 200 and r.headers.get("content-encoding") == "gzip"

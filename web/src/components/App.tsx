@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   fetchHealth,
   isAbort,
-  fetchHexes,
   fetchInfo,
   fetchScore,
   fetchSearch,
@@ -25,28 +24,36 @@ import {
   type ComponentKey,
   type Weights,
 } from "@/lib/weights";
-import MapView, { type MapMarker } from "./MapView";
+import dynamic from "next/dynamic";
+import type { MapMarker } from "./MapView";
+import { getHexes } from "@/lib/hexCache";
 import SearchBox, { type SearchBoxHandle } from "./SearchBox";
 import ScoreCard from "./ScoreCard";
-import CompareCard from "./CompareCard";
+
 import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
 import ThemeSwitcher from "./ThemeSwitcher";
-import SavedPanel from "./SavedPanel";
+
 import Panel from "./Panel";
 import { MOBILE_QUERY, useMedia } from "@/lib/useMedia";
 import { fmtCoord, formatCompare, parseCompare, parsePoint, shareOrCopy, shareUrl } from "@/lib/share";
-import { CMP_TAGS, CMP_TONES, MAX_COMPARE } from "./CompareCard";
+import { CMP_TAGS, CMP_TONES, MAX_COMPARE } from "@/lib/compare";
+
+const MapView = dynamic(() => import("./MapView"), { ssr: false, loading: () => <MapSkeleton /> });
+const CompareCard = dynamic(() => import("./CompareCard"), { ssr: false, loading: () => <ScoreCardSkeleton /> });
+const Onboarding = dynamic(() => import("./Onboarding"), { ssr: false });
+const SavedPanel = dynamic(() => import("./SavedPanel"), { ssr: false });
 import { locationTitle, round } from "@/lib/format";
 import { summarize } from "@/lib/explain";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
 import WakeScreen from "./WakeScreen";
-import Onboarding from "./Onboarding";
+import AppShell from "./AppShell";
+
 import SampleSearches from "./SampleSearches";
 import { readFlag, STORAGE, writeFlag } from "@/lib/storage";
 import StateMessage, { networkMessage } from "./StateMessage";
-import { MapLayerSkeleton } from "./Skeleton";
+import { MapLayerSkeleton, MapSkeleton, ScoreCardSkeleton } from "./Skeleton";
 
 const HEX_STORAGE_KEY = "mehelle-bali:hexes";
 
@@ -73,6 +80,10 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t);
   }, [value, ms]);
   return v;
+}
+
+function onboardingOpenInitial(): boolean {
+  return readFlag(STORAGE.onboarded) !== "1";
 }
 
 function slugify(s: string): string {
@@ -169,7 +180,7 @@ export default function App() {
         </div>
       );
     }
-    return <WakeScreen key={attempt} waking={waking} />;
+    return waking ? <WakeScreen key={attempt} waking /> : <AppShell />;
   }
   return (
     <ConfigContext.Provider value={info.config}>
@@ -233,6 +244,7 @@ function MapApp({ info }: { info: Info }) {
   const searchRef = useRef<SearchBoxHandle>(null);
   const [locating, setLocating] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
+  const [mapEnabled, setMapEnabled] = useState(() => !onboardingOpenInitial());
   const [sampleBusy, setSampleBusy] = useState<string | null>(null);
 
   const requestKey = useMemo(() => {
@@ -294,9 +306,9 @@ function MapApp({ info }: { info: Info }) {
     if (!hexVisible || !debBbox || !validWeights) return;
     const ctrl = new AbortController();
     const key = hexKey;
-    fetchHexes(debBbox, effWeights, ctrl.signal)
-      .then((fc) => {
-        setHexes(fc);
+    getHexes(debBbox, effWeights, ctrl.signal)
+      .then(({ data }) => {
+        setHexes(data);
         setHexLoadedKey(key);
       })
       .catch((e) => {
@@ -451,6 +463,7 @@ function MapApp({ info }: { info: Info }) {
   const closeOnboarding = useCallback(() => {
     writeFlag(STORAGE.onboarded, "1");
     setOnboardingOpen(false);
+    setMapEnabled(true);
   }, []);
 
   const runSample = useCallback(
@@ -534,6 +547,7 @@ function MapApp({ info }: { info: Info }) {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-bg">
+      {mapEnabled ? (
       <MapView
         theme={theme}
         hexes={hexes}
@@ -546,6 +560,9 @@ function MapApp({ info }: { info: Info }) {
         onLocate={locate}
         locating={locating}
       />
+      ) : (
+        <MapSkeleton />
+      )}
 
       <a href="#search-input" className="skip-link btn btn-primary" data-testid="skip-link">
         Axtarışa keç
@@ -642,7 +659,7 @@ function MapApp({ info }: { info: Info }) {
         </div>
       )}
 
-      <Onboarding open={onboardingOpen} onClose={closeOnboarding} />
+      {onboardingOpen && <Onboarding open={onboardingOpen} onClose={closeOnboarding} />}
 
       {weightsOpen && (
         <Panel label="Çəkilər" closeLabel="Çəkiləri bağla" onClose={() => setWeightsOpen(false)} desktopClassName="top-20 left-4 w-80" testId="weights-panel">

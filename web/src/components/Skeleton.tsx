@@ -51,3 +51,14 @@ export function MapLayerSkeleton() {
     </div>
   );
 }
+
+export function MapSkeleton() {
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-surface-2" data-testid="map-skeleton" aria-busy="true" aria-label="Xəritə yüklənir">
+      <div className="skeleton absolute inset-0 rounded-none opacity-60" />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="spinner" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}

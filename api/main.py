@@ -6,6 +6,7 @@ import h3
 import numpy as np
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from api.models import (CompareResponse, Component, Feature, FeatureCollection, Health, HexProperties, Info, Location,
                         ScoreResponse, ScoringConfig, SearchResponse, SearchResult)
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Məhəllə Balı API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 def cors_origins(raw: str | None) -> list[str]:
     items = [o.strip().rstrip("/") for o in (raw or "*").split(",")]
     items = [o for o in items if o]

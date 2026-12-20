@@ -33,7 +33,7 @@ function loadFonts() {
   return fontsPromise;
 }
 
-export async function fetchScoreServer(params: URLSearchParams): Promise<ScoreResponse | null> {
+export async function fetchScoreServer(params: URLSearchParams, timeoutMs = 8000): Promise<ScoreResponse | null> {
   const lat = Number(params.get("lat"));
   const lon = Number(params.get("lon"));
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
@@ -43,7 +43,7 @@ export async function fetchScoreServer(params: URLSearchParams): Promise<ScoreRe
     if (v !== null && /^\d+(\.\d+)?$/.test(v)) q.set(`w_${k}`, v);
   }
   try {
-    const res = await fetch(`${API_URL}/score?${q}`, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(`${API_URL}/score?${q}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     return (await res.json()) as ScoreResponse;
   } catch {

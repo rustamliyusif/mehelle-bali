@@ -250,7 +250,10 @@ export default function MapView({ theme, hexes, showHexes, selected, markers, fl
       maxZoom: 17,
       attributionControl: false,
       locale: MAP_LOCALE,
-      fadeDuration: prefersReducedMotion() ? 0 : 300,
+      fadeDuration: prefersReducedMotion() ? 0 : 150,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      refreshExpiredTiles: false,
+      maxTileCacheSize: 200,
     });
     mapRef.current = map;
     map.addControl(
