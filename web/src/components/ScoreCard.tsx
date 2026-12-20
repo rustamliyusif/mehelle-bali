@@ -1,48 +1,74 @@
 "use client";
 
+import { useState } from "react";
 import type { ScoreResponse } from "@/lib/api";
-import { scoreColor, textOn } from "@/lib/colors";
+import { scoreColor } from "@/lib/colors";
 import { formatDate, groupExplanations, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
 import { COMPONENT_LABELS } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
+import { componentInfo, summarize } from "@/lib/explain";
+import { useSaved } from "@/lib/saved";
 import StateMessage, { networkMessage } from "./StateMessage";
 import { ScoreCardSkeleton } from "./Skeleton";
+import Gauge from "./Gauge";
+import InfoPopover from "./InfoPopover";
 
-export function ScoreBadge({ score, size = "lg" }: { score?: number | null; size?: "lg" | "md" }) {
-  const cls = size === "lg" ? "h-20 w-20 text-4xl" : "h-12 w-12 text-xl";
-  return (
-    <div
-      className={`flex shrink-0 items-center justify-center rounded-2xl font-bold tnum ${cls}`}
-      style={{ background: scoreColor(score), color: textOn(score) }}
-      data-testid="final-score"
-    >
-      {round(score)}
-    </div>
-  );
+export function ScoreBadge({ score, size = "md" }: { score?: number | null; size?: "lg" | "md" | "sm" }) {
+  const px = size === "lg" ? 96 : size === "md" ? 56 : 44;
+  return <Gauge score={score} size={px} stroke={size === "lg" ? 10 : 6} />;
 }
 
 export function ComponentBar({ score, available }: { score?: number | null; available: boolean }) {
   if (!available || score === null || score === undefined) {
-    return (
-      <div className="flex h-2 w-full items-center rounded-full pattern-na" />
-    );
+    return <div className="pattern-na h-2 w-full rounded-full" aria-hidden="true" />;
   }
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3">
-      <div className="h-full rounded-full" style={{ width: `${Math.max(2, score)}%`, background: scoreColor(score) }} />
+    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+      <div className="bar-fill h-full rounded-full" style={{ width: `${Math.max(2, score)}%`, background: scoreColor(score) }} />
     </div>
   );
 }
 
+const badge = "inline-flex min-h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold";
+
 export function EstimateBadge({ data }: { data: ScoreResponse }) {
   if (!data.is_estimate) return null;
   return (
-    <span
-      className="inline-flex items-center rounded-full border border-warning-border bg-warning-soft px-2 py-1 text-xs font-semibold text-warning"
-      title="Bu ərazidə OSM-də bina və obyekt azdır, bal təxminidir"
+    <InfoPopover
+      label="Təxmini bal: izah"
+      title="Təxmini bal"
+      triggerClassName={`${badge} border-warning-border bg-warning-soft text-warning`}
+      trigger={
+        <>
+          təxmini
+          <span aria-hidden="true">ⓘ</span>
+        </>
+      }
+      testId="estimate-badge"
     >
-      təxmini
-    </span>
+      <p>Bu ərazidə OpenStreetMap-də bina və obyekt azdır, ona görə bal real vəziyyətdən fərqli ola bilər.</p>
+      <p>Xəritədə belə hexagonlar zolaqlı və daha şəffaf göstərilir.</p>
+    </InfoPopover>
+  );
+}
+
+function NoDataBadge({ label }: { label: string }) {
+  return (
+    <InfoPopover
+      label={`${label}: data yoxdur, izah`}
+      title="Data yoxdur"
+      triggerClassName={`${badge} border-border bg-surface-2 text-fg-muted`}
+      trigger={
+        <>
+          data yoxdur
+          <span aria-hidden="true">ⓘ</span>
+        </>
+      }
+      testId="nodata-badge"
+    >
+      <p>Bu nöqtə üçün {label.toLocaleLowerCase("az")} datası yoxdur (məsələn, peyk məhsulunda boşluq).</p>
+      <p>Bu komponentin çəkisi qalan komponentlərə mütənasib paylanıb, yekun bal ondan asılı deyil.</p>
+    </InfoPopover>
   );
 }
 
@@ -51,17 +77,19 @@ export function WeakestLine({ data }: { data: ScoreResponse }) {
   if (data.weakest_penalty === undefined || data.weakest_penalty === null || data.weakest_penalty <= 0) return null;
   const names = (data.weakest_components ?? []).map((k) => COMPONENT_LABELS[k] ?? k);
   return (
-    <p
-      className="flex items-baseline justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-fg"
-      data-testid="weakest-penalty"
-      title={`Çəkili ortalama ${data.weighted_mean?.toFixed(1)}; yekun bal = ${pct(1 - cfg.weakest.share)} çəkili ortalama + ${pct(cfg.weakest.share)} ən zəif ${cfg.weakest.n} komponentin ortalaması`}
-    >
+    <div className="flex items-start justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm text-fg" data-testid="weakest-penalty">
       <span>
         Zəif komponentlərə görə
         {names.length > 0 && <span className="text-xs text-fg-muted"> ({names.join(", ")})</span>}
+        <InfoPopover label="Zəif komponent cəzası: izah" title="Niyə bal azalır?">
+          <p>
+            Yekun bal = {pct(1 - cfg.weakest.share)} çəkili ortalama + {pct(cfg.weakest.share)} ən zəif {cfg.weakest.n} komponentin ortalaması.
+          </p>
+          <p>Çəkili ortalama burada {data.weighted_mean?.toFixed(1).replace(".", ",")}. Bir pis tərəf (məsələn, magistral yaxınlığı) belə balda hiss olunur.</p>
+        </InfoPopover>
       </span>
-      <span className="font-semibold tnum">−{data.weakest_penalty.toFixed(1).replace(".", ",")} bal</span>
-    </p>
+      <span className="tnum font-semibold whitespace-nowrap">−{data.weakest_penalty.toFixed(1).replace(".", ",")} bal</span>
+    </div>
   );
 }
 
@@ -72,7 +100,7 @@ export function SourceFooter({ data }: { data: ScoreResponse }) {
         <span className="font-semibold text-fg-muted">Mənbə:</span> {data.sources ?? "—"}
       </div>
       <div className="mt-1">
-        <span className="font-semibold text-fg-muted">Hesablanıb:</span> {formatDate(data.computed_at)}
+        <span className="font-semibold text-fg-muted">Hesablanıb:</span> <span className="tnum">{formatDate(data.computed_at)}</span>
         {data.h3_id && <span className="ml-2 font-mono text-fg-subtle">H3 {data.h3_id}</span>}
       </div>
     </div>
@@ -98,17 +126,84 @@ export function NoScore({ data }: { data: ScoreResponse }) {
   );
 }
 
+function SaveControl({ data }: { data: ScoreResponse }) {
+  const { find, add, remove } = useSaved();
+  const point = data.query ?? data.center;
+  const existing = find(point, data.h3_id);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(locationTitle(data));
+  if (!point) return null;
+  if (existing) {
+    return (
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => remove(existing.id)} aria-pressed="true" data-testid="save-toggle">
+        <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+          <path d="M6 3h12v18l-6-4-6 4z" fill="currentColor" />
+        </svg>
+        Saxlanılıb
+      </button>
+    );
+  }
+  if (editing) {
+    return (
+      <form
+        className="flex w-full items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add({ name: name.trim() || locationTitle(data), point, score: data.final_score ?? null, h3_id: data.h3_id });
+          setEditing(false);
+        }}
+        data-testid="save-form"
+      >
+        <label className="sr-only" htmlFor="save-name">
+          Yerin adı
+        </label>
+        <input
+          id="save-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          autoFocus
+          className="h-11 min-w-0 flex-1 rounded-lg border border-border-strong bg-surface px-3 text-base text-fg"
+        />
+        <button type="submit" className="btn btn-primary btn-sm min-h-11">
+          Saxla
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => setEditing(false)}>
+          Ləğv et
+        </button>
+      </form>
+    );
+  }
+  return (
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} aria-pressed="false" data-testid="save-toggle">
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 3h12v18l-6-4-6 4z" />
+      </svg>
+      Saxla
+    </button>
+  );
+}
+
+export interface CardActions {
+  onShare: () => void;
+  onDownload: () => void;
+  downloading: boolean;
+}
+
 export default function ScoreCard({
   data,
   loading,
   error,
   onRetry,
+  actions,
 }: {
   data: ScoreResponse | null;
   loading: boolean;
   error?: unknown;
   onRetry?: () => void;
+  actions?: CardActions;
 }) {
+  const cfg = useConfig();
   if (error) {
     const m = networkMessage(error);
     return <StateMessage kind={m.kind} title={m.title} body={m.body} onRetry={onRetry} />;
@@ -117,67 +212,116 @@ export default function ScoreCard({
     return loading ? <ScoreCardSkeleton /> : <div className="p-4 text-sm text-fg-muted">Xəritədə bir nöqtə seçin</div>;
   }
   const groups = groupExplanations(data.explanations);
+  const title = locationTitle(data);
+  const sub = [!data.raion && data.place && data.place !== title ? `${data.place} yaxınlığı` : null, data.region].filter(Boolean).join(" · ");
+  const summary = data.is_residential ? summarize(data.components, data.weights) : "";
   return (
-    <div className={`space-y-4 transition-opacity duration-(--dur-base) ${loading ? "opacity-60" : ""}`} data-testid="score-card" aria-busy={loading}>
+    <article
+      className={`space-y-4 transition-opacity duration-(--dur-base) ${loading ? "opacity-60" : ""}`}
+      data-testid="score-card"
+      aria-busy={loading}
+      aria-labelledby="score-title"
+    >
       <div className="flex items-start gap-4">
-        <ScoreBadge score={data.final_score} />
-        <div className="min-w-0 flex-1">
-          <div className="text-xs font-medium tracking-wide text-fg-subtle uppercase">Məhəllə Balı</div>
-          <h2 className="truncate text-lg font-semibold text-fg">{locationTitle(data)}</h2>
-          <div className="truncate text-sm text-fg-muted">
-            {[!data.raion && data.place && data.place !== locationTitle(data) ? `${data.place} yaxınlığı` : null, data.region]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
+        {data.is_residential ? <ScoreBadge score={data.final_score} size="lg" /> : null}
+        <div className="min-w-0 flex-1 pr-8">
+          <div className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">Məhəllə Balı</div>
+          <h2 id="score-title" className="truncate text-lg font-semibold text-fg">
+            {title}
+          </h2>
+          {sub && <div className="truncate text-sm text-fg-muted">{sub}</div>}
           {data.is_residential && (
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <EstimateBadge data={data} />
-              {data.reliability && (
-                <span className="text-xs text-fg-muted">Etibarlılıq: {RELIABILITY_AZ[data.reliability]}</span>
-              )}
+              {data.reliability && <span className="text-xs text-fg-muted">Etibarlılıq: {RELIABILITY_AZ[data.reliability]}</span>}
             </div>
           )}
         </div>
       </div>
 
+      {summary && (
+        <p className="text-sm font-medium text-fg" data-testid="score-summary">
+          {summary}
+        </p>
+      )}
+
       {!data.is_residential || !data.components ? (
         <NoScore data={data} />
       ) : (
-        <ul className="space-y-3">
-          {data.components.map((c) => (
-            <li
-              key={c.key}
-              data-testid={`comp-${c.key}`}
-              data-zero-weight={data.weights?.[c.key] === 0 ? "1" : undefined}
-              className={data.weights?.[c.key] === 0 ? "opacity-40" : undefined}
-              title={data.weights?.[c.key] === 0 ? "Bu komponentin çəkisi 0-dır, yekun bala təsir etmir" : undefined}
-            >
-              <div className="mb-1 flex items-baseline justify-between gap-2">
-                <span className="text-sm font-medium text-fg">{COMPONENT_LABELS[c.key] ?? c.label}</span>
-                <span className="text-sm tnum text-fg">
-                  {c.available ? (
-                    <>
-                      <span className="font-semibold">{round(c.score)}</span>
-                      <span className="ml-1 text-xs text-fg-subtle">· çəki {Math.round(c.weight_pct)}%</span>
-                    </>
-                  ) : (
-                    <span className="rounded bg-surface-2 px-2 py-1 text-xs font-medium text-fg-muted">data yoxdur</span>
-                  )}
-                </span>
-              </div>
-              <ComponentBar score={c.score} available={c.available} />
-              {groups[c.key] && <p className="mt-1 text-xs text-fg-muted">{groups[c.key]!.join(" · ")}</p>}
-            </li>
-          ))}
+        <ul className="space-y-3" aria-label="Komponentlər">
+          {data.components.map((c) => {
+            const label = COMPONENT_LABELS[c.key] ?? c.label;
+            const zero = data.weights?.[c.key] === 0;
+            const info = componentInfo(c.key, cfg);
+            return (
+              <li
+                key={c.key}
+                data-testid={`comp-${c.key}`}
+                data-zero-weight={zero ? "1" : undefined}
+                className={zero ? "opacity-50" : undefined}
+                aria-label={`${label}: ${c.available ? `${round(c.score)} bal, çəki ${Math.round(c.weight_pct)}%` : "data yoxdur"}${zero ? ", çəkisi 0" : ""}`}
+              >
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1 text-sm font-medium text-fg">
+                    {label}
+                    <InfoPopover label={`${label} necə hesablanır`} title={label} testId={`info-${c.key}`}>
+                      <p>
+                        <span className="font-medium text-fg">Nə ölçür: </span>
+                        {info.measures}
+                      </p>
+                      <p>
+                        <span className="font-medium text-fg">Necə hesablanır: </span>
+                        {info.how}
+                      </p>
+                    </InfoPopover>
+                  </span>
+                  <span className="tnum text-sm text-fg">
+                    {c.available ? (
+                      <>
+                        <span className="font-semibold">{round(c.score)}</span>
+                        <span className="ml-1 text-xs text-fg-muted">· çəki {Math.round(c.weight_pct)}%</span>
+                      </>
+                    ) : (
+                      <NoDataBadge label={label} />
+                    )}
+                  </span>
+                </div>
+                <ComponentBar score={c.score} available={c.available} />
+                {groups[c.key] && <p className="mt-1 text-xs text-fg-muted">{groups[c.key]!.join(" · ")}</p>}
+                {zero && <p className="mt-1 text-xs text-fg-subtle">Çəkisi 0-dır, yekun bala təsir etmir</p>}
+              </li>
+            );
+          })}
         </ul>
       )}
       {data.is_residential && <WeakestLine data={data} />}
       {data.missing_components && data.missing_components.length > 0 && (
-        <p className="text-xs text-fg-muted">
-          Data olmayan komponentlərin çəkisi qalanlara mütənasib paylanıb: {data.missing_components.join(", ")}.
-        </p>
+        <p className="text-xs text-fg-muted">Data olmayan komponentlərin çəkisi qalanlara mütənasib paylanıb: {data.missing_components.join(", ")}.</p>
+      )}
+      {actions && (
+        <div className="flex flex-wrap gap-2" data-testid="card-actions">
+          <button type="button" className="btn btn-primary btn-sm" onClick={actions.onShare} data-testid="share">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
+            </svg>
+            Paylaş
+          </button>
+          {data.is_residential && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={actions.onDownload} disabled={actions.downloading} aria-busy={actions.downloading} data-testid="download-png">
+              {actions.downloading ? (
+                <span className="spinner" aria-hidden="true" />
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3v12M7 10l5 5 5-5M4 19h16" />
+                </svg>
+              )}
+              PNG
+            </button>
+          )}
+          {data.is_residential && <SaveControl key={data.h3_id} data={data} />}
+        </div>
       )}
       <SourceFooter data={data} />
-    </div>
+    </article>
   );
 }

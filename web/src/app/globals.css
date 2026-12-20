@@ -289,3 +289,21 @@
   bottom: var(--safe-bottom);
   right: var(--safe-right);
 }
+
+.info-pop {
+  position: fixed;
+  inset: auto;
+  z-index: var(--z-popover);
+}
+
+.info-pop:popover-open {
+  animation: toast-in var(--dur-fast) var(--ease-standard);
+}
+
+.gauge-arc {
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-standard), stroke var(--dur-slow) var(--ease-standard);
+}
+
+.bar-fill {
+  transition: width var(--dur-slow) var(--ease-standard), background-color var(--dur-slow) var(--ease-standard);
+}

@@ -14,6 +14,14 @@ export const MAP_STYLES = {
 
 export const THEME_COLOR = { light: "#eef0f3", dark: "#0b1017" } as const;
 
+export const IMAGE_COLORS = {
+  ink: "#111827",
+  muted: "#4b5563",
+  paper: "#ffffff",
+  track: "#e6e8ec",
+  brand: "#14532d",
+} as const;
+
 export const SCORE_NA = "#9ca3af";
 export const INK_DARK = "#000000";
 export const INK_LIGHT = "#ffffff";

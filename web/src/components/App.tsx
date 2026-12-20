@@ -33,6 +33,9 @@ import CompareCard from "./CompareCard";
 import WeightPanel from "./WeightPanel";
 import Legend from "./Legend";
 import ThemeSwitcher from "./ThemeSwitcher";
+import SavedPanel from "./SavedPanel";
+import { fmtCoord, parsePoint, shareOrCopy, shareUrl } from "@/lib/share";
+import { locationTitle, round } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
 import WakeScreen from "./WakeScreen";
@@ -67,6 +70,23 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t);
   }, [value, ms]);
   return v;
+}
+
+function slugify(s: string): string {
+  return (
+    s
+      .toLocaleLowerCase("az")
+      .replace(/[əä]/g, "e")
+      .replace(/ı/g, "i")
+      .replace(/ş/g, "s")
+      .replace(/ç/g, "c")
+      .replace(/ö/g, "o")
+      .replace(/ü/g, "u")
+      .replace(/ğ/g, "g")
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "yer"
+  );
 }
 
 const WAKE_AFTER_MS = 2500;
@@ -176,16 +196,33 @@ function MapApp({ info }: { info: Info }) {
   const [scoreError, setScoreError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
   const [compareMode, setCompareMode] = useState(false);
-  const [point, setPoint] = useState<LatLon | null>(null);
+  const [initialPoint] = useState(() => parsePoint(searchParams.get("lat"), searchParams.get("lon")));
+  const [point, setPoint] = useState<LatLon | null>(initialPoint);
   const [pointA, setPointA] = useState<LatLon | null>(null);
   const [pointB, setPointB] = useState<LatLon | null>(null);
   const [score, setScore] = useState<ScoreResponse | null>(null);
   const [compare, setCompare] = useState<CompareResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [weightsOpen, setWeightsOpen] = useState(false);
-  const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(null);
-  const flySeq = useRef(0);
+  const [panelOpen, setPanelOpen] = useState(initialPoint !== null);
+  const [weightsOpen, setWeightsOpenState] = useState(false);
+  const [savedOpen, setSavedOpenState] = useState(false);
+  const setWeightsOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
+    setWeightsOpenState((o) => {
+      const n = typeof v === "function" ? v(o) : v;
+      if (n) setSavedOpenState(false);
+      return n;
+    });
+  }, []);
+  const setSavedOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
+    setSavedOpenState((o) => {
+      const n = typeof v === "function" ? v(o) : v;
+      if (n) setWeightsOpenState(false);
+      return n;
+    });
+  }, []);
+  const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(initialPoint ? { point: initialPoint, seq: 1 } : null);
+  const flySeq = useRef(1);
+  const [downloading, setDownloading] = useState(false);
   const searchRef = useRef<SearchBoxHandle>(null);
   const [locating, setLocating] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
@@ -204,12 +241,19 @@ function MapApp({ info }: { info: Info }) {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
     if (hexVisible) p.delete("hex");
     else p.set("hex", "0");
+    if (!compareMode && point) {
+      p.set("lat", fmtCoord(point.lat));
+      p.set("lon", fmtCoord(point.lon));
+    } else {
+      p.delete("lat");
+      p.delete("lon");
+    }
     const qs = p.toString();
     const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults, hexVisible]);
+  }, [effWeights, defaults, hexVisible, point, compareMode]);
 
   useEffect(() => {
     try {
@@ -227,7 +271,7 @@ function MapApp({ info }: { info: Info }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
       if (document.querySelector("dialog[open]")) return;
-      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate" };
+      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate", KeyS: "saved" };
       const action = keyActions.current[map[e.code] ?? ""];
       if (action) {
         e.preventDefault();
@@ -298,7 +342,10 @@ function MapApp({ info }: { info: Info }) {
   const pick = useCallback(
     (p: LatLon) => {
       setPanelOpen(true);
-      if (window.matchMedia("(max-width: 767px)").matches) setWeightsOpen(false);
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        setWeightsOpen(false);
+        setSavedOpen(false);
+      }
       if (!compareMode) {
         setPoint(p);
         return;
@@ -311,7 +358,7 @@ function MapApp({ info }: { info: Info }) {
         setPointB(p);
       }
     },
-    [compareMode, pointA, pointB],
+    [compareMode, pointA, pointB, setWeightsOpen, setSavedOpen],
   );
 
   const onSearchSelect = useCallback(
@@ -352,6 +399,49 @@ function MapApp({ info }: { info: Info }) {
     );
   }, [pick, toast]);
 
+  const flyAndPick = useCallback(
+    (p: LatLon) => {
+      flySeq.current += 1;
+      setFlyTo({ point: p, seq: flySeq.current });
+      pick(p);
+    },
+    [pick],
+  );
+
+  const onShare = useCallback(async () => {
+    if (!point) return;
+    const url = shareUrl({ point, weights: effWeights, defaults });
+    const title = score ? `${locationTitle(score)}: Məhəllə Balı ${round(score.final_score)}` : "Məhəllə Balı";
+    const r = await shareOrCopy(url, title, `${title}. Nəqliyyat, təhsil, yaşıllıq və s. üzrə şəffaf bal.`).catch(() => null);
+    if (r === "copied") toast({ kind: "success", text: "Link kopyalandı" });
+    else if (r === null) toast({ kind: "error", text: "Linki kopyalamaq alınmadı" });
+  }, [point, effWeights, defaults, score, toast]);
+
+  const onDownload = useCallback(async () => {
+    if (!point) return;
+    setDownloading(true);
+    try {
+      const q = weightsToParams(effWeights, defaults, new URLSearchParams());
+      q.set("lat", fmtCoord(point.lat));
+      q.set("lon", fmtCoord(point.lon));
+      const res = await fetch(`/api/card?${q}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `mehelle-bali-${slugify(score ? locationTitle(score) : "yer")}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast({ kind: "success", text: "Şəkil yükləndi" });
+    } catch {
+      toast({ kind: "error", text: "Şəkli yaratmaq alınmadı. Yenidən cəhd edin." });
+    } finally {
+      setDownloading(false);
+    }
+  }, [point, effWeights, defaults, score, toast]);
+
   const closeOnboarding = useCallback(() => {
     writeFlag(STORAGE.onboarded, "1");
     setOnboardingOpen(false);
@@ -387,6 +477,7 @@ function MapApp({ info }: { info: Info }) {
     keyActions.current = {
       hex: toggleHexes,
       weights: () => setWeightsOpen((o) => !o),
+      saved: () => setSavedOpen((o) => !o),
       compare: toggleCompare,
       locate,
     };
@@ -490,13 +581,27 @@ function MapApp({ info }: { info: Info }) {
             </svg>
             <span className="max-md:sr-only">Müqayisə</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSavedOpen((o) => !o)}
+            aria-pressed={savedOpen}
+            aria-keyshortcuts="s"
+            title="Saxlanılanlar (S)"
+            className="tool"
+            data-testid="toggle-saved"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 3h12v18l-6-4-6 4z" />
+            </svg>
+            <span className="max-lg:sr-only">Saxlanılanlar</span>
+          </button>
           <ThemeSwitcher className="ml-auto md:ml-0" />
         </nav>
       </header>
 
       {hexVisible && hexLoading && <MapLayerSkeleton />}
 
-      {!point && !pointA && !panelOpen && !weightsOpen && (
+      {!point && !pointA && !panelOpen && !weightsOpen && !savedOpen && (
         <div className="absolute inset-x-3 top-32 z-(--z-overlay) md:inset-x-auto md:top-20 md:left-4 md:w-[26rem]">
           <SampleSearches onPick={runSample} busy={sampleBusy} />
         </div>
@@ -518,9 +623,23 @@ function MapApp({ info }: { info: Info }) {
         </aside>
       )}
 
+      {savedOpen && (
+        <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Saxlanılanlar">
+          <button type="button" onClick={() => setSavedOpen(false)} className="btn btn-ghost btn-icon absolute top-2 right-2" aria-label="Saxlanılanları bağla">
+            ×
+          </button>
+          <SavedPanel
+            onOpen={(p) => {
+              if (window.matchMedia("(max-width: 767px)").matches) setSavedOpen(false);
+              flyAndPick(p);
+            }}
+          />
+        </aside>
+      )}
+
       {panelOpen && (
         <aside
-          className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[30rem]" : "md:w-96"} ${weightsOpen ? "hidden md:block" : ""}`}
+          className={`${sheet} md:top-20 md:right-4 ${compareMode ? "md:w-[30rem]" : "md:w-96"} ${weightsOpen || savedOpen ? "hidden md:block" : ""}`}
           aria-label={compareMode ? "Müqayisə" : "Bal kartı"}
         >
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border md:hidden" />
@@ -541,13 +660,19 @@ function MapApp({ info }: { info: Info }) {
               onRetry={() => setRetry((n) => n + 1)}
             />
           ) : (
-            <ScoreCard data={cardData} loading={loading} error={!loading ? scoreError : null} onRetry={() => setRetry((n) => n + 1)} />
+            <ScoreCard
+              data={cardData}
+              loading={loading}
+              error={!loading ? scoreError : null}
+              onRetry={() => setRetry((n) => n + 1)}
+              actions={{ onShare, onDownload, downloading }}
+            />
           )}
         </aside>
       )}
 
       {hexVisible && (
-        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:bottom-8 md:left-4 ${panelOpen || weightsOpen ? "hidden md:block" : ""}`}>
+        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:bottom-8 md:left-4 ${panelOpen || weightsOpen || savedOpen ? "hidden md:block" : ""}`}>
           <Legend />
         </div>
       )}
