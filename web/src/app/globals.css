@@ -209,3 +209,11 @@
     animation: none;
   }
 }
+
+.dialog::backdrop {
+  background: var(--c-overlay);
+}
+
+.dialog[open] {
+  animation: toast-in var(--dur-base) var(--ease-standard);
+}

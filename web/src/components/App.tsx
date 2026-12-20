@@ -9,6 +9,7 @@ import {
   fetchHexes,
   fetchInfo,
   fetchScore,
+  fetchSearch,
   type Info,
   type CompareResponse,
   type HexFeatureCollection,
@@ -34,6 +35,9 @@ import ThemeSwitcher from "./ThemeSwitcher";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
 import WakeScreen from "./WakeScreen";
+import Onboarding from "./Onboarding";
+import SampleSearches from "./SampleSearches";
+import { readFlag, STORAGE, writeFlag } from "@/lib/storage";
 import StateMessage, { networkMessage } from "./StateMessage";
 import { MapLayerSkeleton } from "./Skeleton";
 
@@ -181,6 +185,8 @@ function MapApp({ info }: { info: Info }) {
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(null);
   const flySeq = useRef(0);
+  const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
+  const [sampleBusy, setSampleBusy] = useState<string | null>(null);
 
   const requestKey = useMemo(() => {
     if (!validWeights) return null;
@@ -311,6 +317,25 @@ function MapApp({ info }: { info: Info }) {
     [pick],
   );
 
+  const closeOnboarding = useCallback(() => {
+    writeFlag(STORAGE.onboarded, "1");
+    setOnboardingOpen(false);
+  }, []);
+
+  const runSample = useCallback(
+    (q: string) => {
+      setSampleBusy(q);
+      fetchSearch(q)
+        .then((r) => {
+          if (r.results[0]) onSearchSelect(r.results[0]);
+          else toast({ kind: "error", text: `«${q}» tapılmadı` });
+        })
+        .catch((e) => toast({ kind: "error", text: `${networkMessage(e).title}. Düyməni yenidən sınayın.` }))
+        .finally(() => setSampleBusy(null));
+    },
+    [onSearchSelect, toast],
+  );
+
   const toggleCompare = () => {
     const next = !compareMode;
     setCompareMode(next);
@@ -406,6 +431,14 @@ function MapApp({ info }: { info: Info }) {
       </header>
 
       {hexVisible && hexLoading && <MapLayerSkeleton />}
+
+      {!point && !pointA && !panelOpen && !weightsOpen && (
+        <div className="absolute inset-x-3 bottom-8 z-(--z-overlay) md:inset-x-auto md:top-20 md:bottom-auto md:left-4 md:w-[26rem]">
+          <SampleSearches onPick={runSample} busy={sampleBusy} />
+        </div>
+      )}
+
+      <Onboarding open={onboardingOpen} onClose={closeOnboarding} />
 
       {weightsOpen && (
         <aside className={`${sheet} md:top-20 md:left-4 md:w-80`} aria-label="Çəki slayderləri">
