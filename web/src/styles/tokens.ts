@@ -13,7 +13,7 @@ export const MAP_STYLES = {
 } as const;
 
 export const ARCGIS_IMAGERY_TILES =
-  "https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}";
+  "https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 
 export const ESRI_ATTRIBUTION =
   '<a href="https://www.esri.com/" target="_blank" rel="noopener">Powered by Esri</a> | Source: Esri, Maxar, Earthstar Geographics';

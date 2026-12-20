@@ -139,7 +139,7 @@ function installImagery(map: MLMap) {
   map.addSource("esri-imagery", {
     type: "raster",
     tiles: [imageryTileUrl()],
-    tileSize: 512,
+    tileSize: 256,
     maxzoom: 19,
     attribution: ESRI_ATTRIBUTION,
   });

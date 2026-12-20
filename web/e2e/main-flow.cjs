@@ -229,7 +229,7 @@ async function basemap(browser, errors) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await ctx.addInitScript(ONBOARDED);
   const tiles = [];
-  await ctx.route(/static-map-tiles-api\.arcgis\.com/, (route) => {
+  await ctx.route(/ibasemaps-api\.arcgis\.com/, (route) => {
     tiles.push(route.request().url());
     return route.fulfill({ status: 200, contentType: "image/png", body: TILE });
   });
@@ -258,7 +258,7 @@ async function basemap(browser, errors) {
   await page.waitForSelector('[data-testid="map"][data-basemap="sat"]');
   await mapIdle(page);
   assert(tiles.length > 0, `fon: peyk tile-ları yüklənir (${tiles.length} sorğu)`);
-  assert(tiles.every((u) => /\/arcgis\/imagery\/static\/tile\/\d+\/\d+\/\d+\?token=/.test(u)), "fon: tile URL-i ArcGIS Static Basemap Tiles formatındadır");
+  assert(tiles.every((u) => /^https:\/\/ibasemaps-api\.arcgis\.com\/arcgis\/rest\/services\/World_Imagery\/MapServer\/tile\/\d+\/\d+\/\d+\?token=/.test(u)), "fon: tile URL-i World Imagery map tile service formatındadır (z/y/x)");
   assert((await page.getAttribute('[data-testid="basemap-sat"]', "aria-checked")) === "true", "fon: 'Peyk' seçilib");
   const satOpacity = Number(await map.getAttribute("data-hex-opacity"));
   assert(satOpacity === 0.45 && satOpacity < mapOpacity, `fon: peykdə hexagon şəffaflığı ${mapOpacity} → ${satOpacity}`);
