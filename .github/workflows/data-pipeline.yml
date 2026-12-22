@@ -7,6 +7,10 @@ on:
         description: "Nəticələri main-ə commit et"
         type: boolean
         default: true
+      force_satellite:
+        description: "Peyk qatlarını (05) cache-dən götürmə, yenidən hesabla"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 1 * *"
 
@@ -39,7 +43,10 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --locked
+        run: |
+          uv sync --locked
+          command -v /usr/bin/time >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q time)
+          printf '| Addım | Maks. RSS | Müddət |\n|---|---:|---:|\n' > "$RUNNER_TEMP/rss.md"
 
       - name: Cache key
         id: day
@@ -70,38 +77,64 @@ jobs:
           cp data/processed/06_final.parquet "$RUNNER_TEMP/prev/06_final.parquet" || true
 
       - name: 01 fetch OSM
-        run: uv run python pipeline/01_fetch_osm.py
+        run: pipeline/measure.sh 01_fetch_osm
 
       - name: 01 audit
-        run: uv run python pipeline/01_audit.py
+        run: pipeline/measure.sh 01_audit
 
       - name: 02 H3 grid
-        run: uv run python pipeline/02_h3_grid.py
+        run: pipeline/measure.sh 02_h3_grid
 
       - name: 03 access
-        run: uv run python pipeline/03_access.py
+        run: pipeline/measure.sh 03_access
 
       - name: 04 scores
-        run: uv run python pipeline/04_scores.py
+        run: pipeline/measure.sh 04_scores
+
+      - name: Satellite cache key
+        id: satkey
+        run: echo "key=$(uv run python pipeline/05_satellite.py --cache-key)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore satellite cache
+        id: satcache
+        if: ${{ !inputs.force_satellite }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/interim/satellite/hex.*
+          key: satellite-${{ steps.satkey.outputs.key }}
 
       - name: 05 satellite (Planetary Computer)
-        run: uv run python pipeline/05_satellite.py
+        timeout-minutes: 90
+        env:
+          MB_FORCE_SATELLITE: ${{ inputs.force_satellite && '1' || '0' }}
+          MB_MEM_LIMIT_GB: "10"
+        run: pipeline/measure.sh 05_satellite
+
+      - name: Save satellite cache
+        if: ${{ steps.satcache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: data/interim/satellite/hex.*
+          key: satellite-${{ steps.satkey.outputs.key }}
 
       - name: 06 final
-        run: uv run python pipeline/06_final.py
+        run: pipeline/measure.sh 06_final
 
       - name: 07 search index
-        run: uv run python pipeline/07_search_index.py
+        run: pipeline/measure.sh 07_search_index
 
       - name: 08 reverse index
-        run: uv run python pipeline/08_reverse_index.py
+        run: pipeline/measure.sh 08_reverse_index
 
       - name: Tests
-        run: uv run pytest -q
+        run: pipeline/measure.sh pytest
 
       - name: Summary
         if: always()
-        run: uv run python pipeline/summary.py "$RUNNER_TEMP/prev/06_final.parquet" || true
+        run: |
+          uv run python pipeline/summary.py "$RUNNER_TEMP/prev/06_final.parquet" || true
+          { echo; echo "### Yaddaş (maks. RSS, /usr/bin/time -v)"; echo; cat "$RUNNER_TEMP/rss.md"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit results
         if: github.event_name == 'schedule' || inputs.commit

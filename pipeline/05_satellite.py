@@ -1,5 +1,12 @@
 import calendar
+import hashlib
 import json
+import os
+import resource
+import sys
+import threading
+import time
+import warnings
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -12,19 +19,27 @@ import planetary_computer as pc
 import pystac_client
 import rasterio
 import yaml
+from odc.geo.geobox import GeoBox
 from rasterio.features import rasterize
+from shapely.geometry import box, shape
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 INTERIM = ROOT / "data" / "interim"
+SATDIR = INTERIM / "satellite"
 OUT = ROOT / "data" / "processed"
 DOCS = ROOT / "docs"
-INTERIM.mkdir(parents=True, exist_ok=True)
 UTM = 32639
-CHUNK = 1024
+METHOD = "tiles-v2"
 
 CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 SAT = CFG["satellite"]
+TILE_M = SAT["tile_m"]
+CHUNK = SAT["chunk"]
+THREADS = int(os.environ.get("MB_DASK_THREADS", SAT["dask_threads"]))
+MEM_LIMIT = float(os.environ.get("MB_MEM_LIMIT_GB", SAT["mem_limit_gb"])) * 1024 ** 3
+SCL_DROP = [0, 1, 3, 8, 9, 10]
+QA_DROP_BITS = [0, 1, 3, 4]
 
 
 def summers(today: date | None = None) -> list[tuple[str, str]]:
@@ -36,89 +51,186 @@ def summers(today: date | None = None) -> list[tuple[str, str]]:
             for y in range(last - SAT["n_summers"] + 1, last + 1)]
 
 
+def rss() -> int:
+    for line in Path("/proc/self/status").read_text().splitlines():
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1]) * 1024
+    return 0
+
+
+def peak_rss() -> int:
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024
+
+
+def gb(v: float) -> str:
+    return f"{v / 1024 ** 3:.2f} GB"
+
+
+def watchdog():
+    def run():
+        while True:
+            cur = rss()
+            if cur > MEM_LIMIT:
+                print(f"memory limit exceeded: {gb(cur)} > {gb(MEM_LIMIT)}", file=sys.stderr, flush=True)
+                os._exit(137)
+            time.sleep(1)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def cache_key(grid: gpd.GeoDataFrame) -> str:
+    boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    cfg = {k: v for k, v in SAT.items() if k != "scores"}
+    h = hashlib.sha256()
+    h.update(METHOD.encode())
+    h.update(b"".join(g.wkb for g in boundary.geometry.normalize()))
+    h.update("|".join(sorted(grid["h3_id"])).encode())
+    h.update(json.dumps({"res": CFG.get("h3_resolution", 9), "summers": summers(), "sat": cfg}, sort_keys=True).encode())
+    return h.hexdigest()[:20]
+
+
 def search(collection: str, bbox, query: dict):
-    cat = pystac_client.Client.open(SAT["stac_url"], modifier=pc.sign_inplace)
+    cat = pystac_client.Client.open(SAT["stac_url"])
     items = []
     for a, b in summers():
         items += list(cat.search(collections=[collection], bbox=bbox, datetime=f"{a}/{b}", query=query).items())
     return items
 
 
-def write_tif(path: Path, arr: np.ndarray, geobox) -> None:
+def tiles(gu: gpd.GeoDataFrame, res: float):
+    x0, y0, x1, y1 = gu.total_bounds
+    x0, y0 = np.floor(x0 / TILE_M) * TILE_M, np.floor(y0 / TILE_M) * TILE_M
+    sidx = gu.sindex
+    out = []
+    for x in np.arange(x0, x1, TILE_M):
+        for y in np.arange(y0, y1, TILE_M):
+            t = box(x, y, x + TILE_M, y + TILE_M)
+            if len(sidx.query(t, predicate="intersects")):
+                out.append((int(x), int(y), t))
+    return out
+
+
+def pick_dates(items, tile_ll, n: int):
+    by_day = {}
+    for it in items:
+        if shape(it.geometry).intersects(tile_ll):
+            by_day.setdefault(it.datetime.date(), []).append(it)
+    ranked = sorted(by_day.items(), key=lambda kv: (np.mean([i.properties.get("eo:cloud_cover", 100) for i in kv[1]]), kv[0]))
+    return [i for _, its in ranked[:n] for i in its]
+
+
+def write_tif(path: Path, arr: np.ndarray, transform) -> None:
     with rasterio.open(path, "w", driver="GTiff", height=arr.shape[0], width=arr.shape[1], count=1,
-                       dtype="float32", crs=f"EPSG:{UTM}", transform=geobox.transform, nodata=np.nan,
-                       compress="deflate", tiled=True) as dst:
+                       dtype="float32", crs=f"EPSG:{UTM}", transform=transform, nodata=np.nan,
+                       compress="deflate", tiled=True, blockxsize=256, blockysize=256) as dst:
         dst.write(arr.astype("float32"), 1)
 
 
-def read_tif(path: Path):
-    with rasterio.open(path) as src:
-        return src.read(1), src.transform
+def nanmedian(stack: np.ndarray) -> np.ndarray:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmedian(stack, axis=0).astype("float32")
 
 
-def ndvi_composite(bbox):
-    path = INTERIM / "ndvi_median.tif"
-    meta_path = INTERIM / "ndvi_median.json"
-    if path.exists() and meta_path.exists():
-        arr, tr = read_tif(path)
-        return arr, tr, json.loads(meta_path.read_text())
-    items = search(SAT["ndvi"]["collection"], bbox, {"eo:cloud_cover": {"lte": SAT["max_cloud"]}})
-    baselines = sorted({i.properties.get("s2:processing_baseline", "00.00") for i in items})
-    if any(b < "04.00" for b in baselines):
-        raise SystemExit(f"mixed processing baselines: {baselines}")
-    ds = odc.stac.load(items, bands=["B04", "B08"], bbox=bbox, crs=f"EPSG:{UTM}",
-                       resolution=SAT["ndvi"]["resolution_m"], groupby="solar_day",
-                       chunks={"x": CHUNK, "y": CHUNK})
-    red = ds.B04.where(ds.B04 > 0).astype("float32") - 1000
-    nir = ds.B08.where(ds.B08 > 0).astype("float32") - 1000
-    red, nir = red.clip(min=0), nir.clip(min=0)
-    ndvi = ((nir - red) / (nir + red)).where((nir + red) > 0)
-    med = ndvi.chunk({"time": -1}).median("time", skipna=True)
-    with dask.config.set(scheduler="threads", num_workers=4):
-        arr = med.compute().values
-    meta = {"items": len(items), "dates": int(ds.sizes["time"]), "tiles": sorted({i.properties.get("s2:mgrs_tile") for i in items}),
-            "baselines": baselines, "first": str(min(i.datetime for i in items).date()), "last": str(max(i.datetime for i in items).date())}
-    write_tif(path, arr, ds.odc.geobox)
-    meta_path.write_text(json.dumps(meta, indent=2))
-    return arr, ds.odc.geobox.transform, meta
+def ndvi_tile(items, geobox) -> tuple[np.ndarray, int]:
+    ds = odc.stac.load([pc.sign(i) for i in items], bands=["B04", "B08", "SCL"], geobox=geobox,
+                       groupby="solar_day", chunks={"x": CHUNK, "y": CHUNK}, resampling="nearest")
+    ok = ~ds.SCL.isin(SCL_DROP) if SAT["ndvi"]["pixel_mask"] else ds.SCL >= 0
+    red = (ds.B04.where((ds.B04 > 0) & ok).astype("float32") - 1000).clip(min=0)
+    nir = (ds.B08.where((ds.B08 > 0) & ok).astype("float32") - 1000).clip(min=0)
+    den = nir + red
+    ndvi = ((nir - red) / den.where(den > 0)).astype("float32")
+    with np.errstate(divide="ignore", invalid="ignore"), dask.config.set(scheduler="threads", num_workers=THREADS):
+        stack = ndvi.compute().values
+    return nanmedian(stack), int(ds.sizes["time"])
 
 
-def lst_composite(bbox):
-    path = INTERIM / "lst_median.tif"
-    meta_path = INTERIM / "lst_median.json"
-    if path.exists() and meta_path.exists():
-        arr, tr = read_tif(path)
-        return arr, tr, json.loads(meta_path.read_text())
-    lc = SAT["lst"]
-    items = search(lc["collection"], bbox, {"eo:cloud_cover": {"lte": SAT["max_cloud"]}, "platform": {"in": lc["platforms"]}})
-    band = items[0].assets[lc["asset"]].extra_fields["raster:bands"][0]
-    scale, offset = band["scale"], band["offset"]
-    ds = odc.stac.load(items, bands=[lc["asset"]], bbox=bbox, crs=f"EPSG:{UTM}", resolution=lc["resolution_m"],
-                       groupby="solar_day", chunks={"x": CHUNK, "y": CHUNK})
-    raw = ds[lc["asset"]]
-    k = raw.where(raw > 0).astype("float32") * scale + offset
-    med = (k - 273.15).chunk({"time": -1}).median("time", skipna=True)
-    with dask.config.set(scheduler="threads", num_workers=4):
-        arr = med.compute().values
-    meta = {"items": len(items), "dates": int(ds.sizes["time"]),
-            "paths": sorted({f"{i.properties.get('landsat:wrs_path')}/{i.properties.get('landsat:wrs_row')}" for i in items}),
-            "platforms": sorted({i.properties.get("platform") for i in items}), "scale": scale, "offset": offset,
-            "first": str(min(i.datetime for i in items).date()), "last": str(max(i.datetime for i in items).date())}
-    write_tif(path, arr, ds.odc.geobox)
-    meta_path.write_text(json.dumps(meta, indent=2))
-    return arr, ds.odc.geobox.transform, meta
+def lst_tile(items, geobox, asset: str, scale: float, offset: float) -> tuple[np.ndarray, int]:
+    ds = odc.stac.load([pc.sign(i) for i in items], bands=[asset, "qa_pixel"], geobox=geobox,
+                       groupby="solar_day", chunks={"x": CHUNK, "y": CHUNK}, resampling="nearest")
+    qa = ds.qa_pixel
+    bad = sum(((qa >> b) & 1) for b in (QA_DROP_BITS if SAT["lst"]["pixel_mask"] else [0])) > 0
+    raw = ds[asset]
+    c = (raw.where((raw > 0) & ~bad).astype("float32") * scale + offset - 273.15).astype("float32")
+    with np.errstate(divide="ignore", invalid="ignore"), dask.config.set(scheduler="threads", num_workers=THREADS):
+        stack = c.compute().values
+    return nanmedian(stack), int(ds.sizes["time"])
 
 
-def hex_means(grid_utm: gpd.GeoDataFrame, arr: np.ndarray, transform):
-    labels = rasterize(((g, i + 1) for i, g in enumerate(grid_utm.geometry)), out_shape=arr.shape,
-                       transform=transform, fill=0, dtype="int32", all_touched=False)
-    ok = np.isfinite(arr) & (labels > 0)
-    n = len(grid_utm) + 1
-    s = np.bincount(labels[ok], weights=arr[ok], minlength=n)
-    c = np.bincount(labels[ok], minlength=n)
+def composite(kind: str, gu: gpd.GeoDataFrame, items, res: float, n: int, fn):
+    tdir = SATDIR / kind
+    tdir.mkdir(parents=True, exist_ok=True)
+    ts = tiles(gu, res)
+    used, dates = set(), []
+    for k, (x, y, t) in enumerate(ts, 1):
+        path = tdir / f"{x}_{y}.tif"
+        tile_ll = gpd.GeoSeries([t], crs=UTM).to_crs(4326).iloc[0]
+        sel = pick_dates(items, tile_ll, n)
+        used.update(i.id for i in sel)
+        if path.exists():
+            continue
+        geobox = GeoBox.from_bbox((x, y, x + TILE_M, y + TILE_M), crs=f"EPSG:{UTM}", resolution=res)
+        if sel:
+            arr, nd = fn(sel, geobox)
+        else:
+            arr, nd = np.full(geobox.shape, np.nan, "float32"), 0
+        dates.append(nd)
+        write_tif(path, arr, geobox.transform)
+        print(f"{kind} tile {k}/{len(ts)} ({x},{y}) dates={nd} rss={gb(rss())} peak={gb(peak_rss())}", flush=True)
+    return ts, [i for i in items if i.id in used], dates
+
+
+def hex_means(gu: gpd.GeoDataFrame, kind: str, ts):
+    n = len(gu) + 1
+    s, c = np.zeros(n), np.zeros(n, dtype="int64")
+    sidx = gu.sindex
+    for x, y, t in ts:
+        with rasterio.open(SATDIR / kind / f"{x}_{y}.tif") as src:
+            arr, tr = src.read(1), src.transform
+        idx = sidx.query(t, predicate="intersects")
+        labels = rasterize(((gu.geometry.iloc[i], i + 1) for i in idx), out_shape=arr.shape,
+                           transform=tr, fill=0, dtype="int32", all_touched=False)
+        ok = np.isfinite(arr) & (labels > 0)
+        s += np.bincount(labels[ok], weights=arr[ok], minlength=n)
+        c += np.bincount(labels[ok], minlength=n)
     with np.errstate(invalid="ignore", divide="ignore"):
         mean = s / c
     return mean[1:], c[1:]
+
+
+def compute_hex(grid: gpd.GeoDataFrame):
+    gu = grid.to_crs(UTM)
+    b = grid.total_bounds
+    bbox = [float(b[0]) - 0.01, float(b[1]) - 0.01, float(b[2]) + 0.01, float(b[3]) + 0.01]
+    nc, lc = SAT["ndvi"], SAT["lst"]
+
+    print("NDVI composite ...", flush=True)
+    s2 = search(nc["collection"], bbox, {"eo:cloud_cover": {"lt": nc["max_cloud"]}})
+    ts, s2_used, s2_dates = composite("ndvi", gu, s2, nc["resolution_m"], nc["max_scenes"], ndvi_tile)
+    baselines = sorted({i.properties.get("s2:processing_baseline", "00.00") for i in s2_used})
+    if any(x < "04.00" for x in baselines):
+        raise SystemExit(f"mixed processing baselines: {baselines}")
+    ndvi_mean, ndvi_px = hex_means(gu, "ndvi", ts)
+    nm = {"items": len(s2_used), "candidates": len(s2), "tiles_proc": len(ts),
+          "dates_max": max(s2_dates, default=0), "dates_min": min(s2_dates, default=0),
+          "tiles": sorted({i.properties.get("s2:mgrs_tile") for i in s2_used}), "baselines": baselines,
+          "first": str(min(i.datetime for i in s2_used).date()), "last": str(max(i.datetime for i in s2_used).date())}
+
+    print("LST composite ...", flush=True)
+    ls = search(lc["collection"], bbox, {"eo:cloud_cover": {"lt": lc["max_cloud"]}, "platform": {"in": lc["platforms"]}})
+    band = ls[0].assets[lc["asset"]].extra_fields["raster:bands"][0]
+    scale, offset = band["scale"], band["offset"]
+    ts_l, ls_used, ls_dates = composite("lst", gu, ls, lc["resolution_m"], lc["max_scenes"],
+                                        lambda it, g: lst_tile(it, g, lc["asset"], scale, offset))
+    lst_mean, lst_px = hex_means(gu, "lst", ts_l)
+    lm = {"items": len(ls_used), "candidates": len(ls), "tiles_proc": len(ts_l),
+          "dates_max": max(ls_dates, default=0), "dates_min": min(ls_dates, default=0),
+          "paths": sorted({f"{i.properties.get('landsat:wrs_path')}/{i.properties.get('landsat:wrs_row')}" for i in ls_used}),
+          "platforms": sorted({i.properties.get("platform") for i in ls_used}), "scale": scale, "offset": offset,
+          "first": str(min(i.datetime for i in ls_used).date()), "last": str(max(i.datetime for i in ls_used).date())}
+
+    hexdf = pd.DataFrame({"h3_id": grid["h3_id"], "ndvi_mean": np.round(ndvi_mean, 3), "ndvi_px": ndvi_px,
+                          "lst_c_mean": np.round(lst_mean, 2), "lst_px": lst_px})
+    return hexdf, nm, lm
 
 
 def lin(v: pd.Series, zero: float, full: float) -> pd.Series:
@@ -127,22 +239,33 @@ def lin(v: pd.Series, zero: float, full: float) -> pd.Series:
 
 def main():
     grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    if "--cache-key" in sys.argv:
+        print(cache_key(grid))
+        return
+    watchdog()
     scores = pd.read_parquet(OUT / "04_scores.parquet")
-    b = grid.total_bounds
-    bbox = [float(b[0]) - 0.01, float(b[1]) - 0.01, float(b[2]) + 0.01, float(b[3]) + 0.01]
-    gu = grid.to_crs(UTM)
-
-    print("NDVI composite ...", flush=True)
-    ndvi, ndvi_tr, ndvi_meta = ndvi_composite(bbox)
-    print("LST composite ...", flush=True)
-    lst, lst_tr, lst_meta = lst_composite(bbox)
-
-    ndvi_mean, ndvi_px = hex_means(gu, ndvi, ndvi_tr)
-    lst_mean, lst_px = hex_means(gu, lst, lst_tr)
-
-    out = pd.DataFrame({"h3_id": grid["h3_id"], "ndvi_mean": np.round(ndvi_mean, 3), "ndvi_px": ndvi_px,
-                        "lst_c_mean": np.round(lst_mean, 2), "lst_px": lst_px})
-    out = out.merge(scores[["h3_id", "is_residential", "green_score"]].rename(columns={"green_score": "park_score"}), on="h3_id")
+    key = cache_key(grid)
+    hex_path, hex_meta = SATDIR / "hex.parquet", SATDIR / "hex.json"
+    force = os.environ.get("MB_FORCE_SATELLITE") == "1" or "--force" in sys.argv
+    cached = None if force or not hex_meta.exists() else json.loads(hex_meta.read_text())
+    if cached and cached.get("key") == key and hex_path.exists():
+        print(f"satellite cache hit ({key}), computed {cached['computed_at']}", flush=True)
+        hexdf, ndvi_meta, lst_meta = pd.read_parquet(hex_path), cached["ndvi"], cached["lst"]
+    else:
+        for kind in ("ndvi", "lst"):
+            d = SATDIR / kind
+            if d.exists() and (force or (cached or {}).get("key") != key):
+                for f in d.glob("*.tif"):
+                    f.unlink()
+        SATDIR.mkdir(parents=True, exist_ok=True)
+        t0 = time.time()
+        hexdf, ndvi_meta, lst_meta = compute_hex(grid)
+        hexdf.to_parquet(hex_path, index=False)
+        hex_meta.write_text(json.dumps({"key": key, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                        "seconds": round(time.time() - t0), "peak_rss_gb": round(peak_rss() / 1024 ** 3, 2),
+                                        "ndvi": ndvi_meta, "lst": lst_meta}, indent=2))
+    print(f"peak rss {gb(peak_rss())}", flush=True)
+    out = hexdf.merge(scores[["h3_id", "is_residential", "green_score"]].rename(columns={"green_score": "park_score"}), on="h3_id")
     sc = SAT["scores"]
     res = out["is_residential"]
     out["ndvi_score"] = lin(out["ndvi_mean"], sc["ndvi"]["zero"], sc["ndvi"]["full"]).where(res)
@@ -160,18 +283,23 @@ def write_doc(grid, out, nm, lm):
     L = ["# 05 — Peyk qatları: NDVI və LST\n"]
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     L.append(f"- Mənbə: Microsoft Planetary Computer STAC API (`{SAT['stac_url']}`), `pystac-client` + `planetary-computer` (anonim SAS token), yükləmə `odc-stac`")
-    L.append(f"- Dövr: son {SAT['n_summers']} yay, " + ", ".join(f"{a} – {b}" for a, b in summers()) + f"; səhnə buludluluğu ≤{SAT['max_cloud']}%")
-    L.append("- Ara rasterlər: `data/interim/ndvi_median.tif`, `data/interim/lst_median.tif` (EPSG:32639)")
+    L.append(f"- Dövr: son {SAT['n_summers']} yay, " + ", ".join(f"{a} – {b}" for a, b in summers()) + f"; səhnə buludluluğu Sentinel-2 üçün <{SAT['ndvi']['max_cloud']}%, Landsat üçün <{SAT['lst']['max_cloud']}%, "
+             f"hər kafel üçün ən təmiz {SAT['ndvi']['max_scenes']} (Sentinel-2) və ən çox {SAT['lst']['max_scenes']} (Landsat) tarix")
+    L.append(f"- Emal: {TILE_M // 1000}×{TILE_M // 1000} km kafellər (EPSG:32639), hər kafel ayrıca yüklənir, median hesablanır və diskə yazılır "
+             f"(`data/interim/satellite/{{ndvi,lst}}/*.tif`), sonra hexagon cəmləri kafellər üzrə birləşdirilir. Dask: {THREADS} thread, chunk {CHUNK}")
+    L.append("- Hexagon nəticəsi `data/interim/satellite/hex.parquet`-da cache olunur. Sərhəd, grid, yay mövsümləri və peyk konfiqurasiyası dəyişməyibsə, yenidən hesablanmır")
     L.append("- Çıxış: `data/processed/05_satellite.parquet`\n")
 
     L.append("## 1. Metod\n")
-    L.append(f"**NDVI (Sentinel-2 L2A, {SAT['ndvi']['resolution_m']} m).** {nm['items']} səhnə ({nm['first']} – {nm['last']}), MGRS kafelləri {', '.join(nm['tiles'])}. "
-             f"Eyni günün kafelləri `groupby=solar_day` ilə birləşdirilib, nəticədə {nm['dates']} tarix alınıb. "
+    L.append(f"**NDVI (Sentinel-2 L2A, {SAT['ndvi']['resolution_m']} m).** {nm['candidates']} namizəd səhnədən {nm['items']}-i istifadə olunub ({nm['first']} – {nm['last']}), MGRS kafelləri {', '.join(nm['tiles'])}. "
+             f"Yalnız B04, B08 və SCL bantları oxunur. Eyni günün səhnələri `groupby=solar_day` ilə birləşdirilib, hər emal kafelində {nm['dates_min']}–{nm['dates_max']} tarix var. "
              f"Processing baseline {', '.join(nm['baselines'])} olduğu üçün DN-dən 1000 ofseti çıxılıb. `DN=0` nodata sayılıb. "
-             "Sonra `NDVI = (B08 − B04) / (B08 + B04)` hesablanıb və hər piksel üçün tarixlər üzrə median götürülüb. "
-             "Piksel səviyyəsində bulud maskası (SCL) tətbiq olunmayıb: səhnə səviyyəsində ≤10% süzgəci və median kifayət hesab olunub.\n")
-    L.append(f"**LST (Landsat Collection 2 Level-2 `ST_B10`, {SAT['lst']['resolution_m']} m).** {lm['items']} səhnə ({lm['first']} – {lm['last']}), "
-             f"{', '.join(lm['platforms'])}, WRS {', '.join(lm['paths'])}, {lm['dates']} tarix. "
+             f"SCL ilə piksel maskası: {', '.join(map(str, SCL_DROP))} sinifləri (nodata, saturasiya, bulud kölgəsi, bulud, sirr) atılır. "
+             "Sonra `NDVI = (B08 − B04) / (B08 + B04)` hesablanıb (məxrəc 0 olanda NaN) və hər piksel üçün tarixlər üzrə median götürülüb.\n")
+    L.append(f"**LST (Landsat Collection 2 Level-2 `ST_B10`, {SAT['lst']['resolution_m']} m).** {lm['candidates']} namizəddən {lm['items']} səhnə ({lm['first']} – {lm['last']}), "
+             f"{', '.join(lm['platforms'])}, WRS {', '.join(lm['paths'])}, hər emal kafelində {lm['dates_min']}–{lm['dates_max']} tarix. "
+             + (f"`QA_PIXEL` ilə piksel maskası: fill, genişləndirilmiş bulud, bulud və bulud kölgəsi bitləri ({', '.join(map(str, QA_DROP_BITS))}) atılır. "
+                if SAT["lst"]["pixel_mask"] else "Piksel səviyyəsində bulud maskası tətbiq olunmur: istilik balının sabit hədləri bu metodla kalibrasiya olunub, maska LST medianını təxminən +0.1 °C dəyişir. ") +
              f"Planetary Computer-də bu bant `{SAT['lst']['asset']}` adlanır. Çevirmə: `K = DN × {lm['scale']} + {lm['offset']}`, `°C = K − 273.15`, `DN=0` nodata. "
              "Tarixlər üzrə median götürülüb. Bu, havanın deyil, **səth** temperaturudur, günortaya yaxın çəkiliş vaxtında (təxminən 11:00 yerli vaxt) ölçülür.\n")
     L.append("**Hexagonlara aqreqasiya.** Hexagon poliqonları raster şəbəkəsinə rasterizasiya olunub: mərkəzi hexagonun içində olan piksellər o hexagona aid sayılır. "

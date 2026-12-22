@@ -58,15 +58,24 @@ satellite:
   stac_url: https://planetarycomputer.microsoft.com/api/stac/v1
   n_summers: 2
   months: [6, 8]
-  max_cloud: 10
+  tile_m: 10000
+  chunk: 1024
+  dask_threads: 4
+  mem_limit_gb: 10
   ndvi:
     collection: sentinel-2-l2a
     resolution_m: 10
+    max_cloud: 20
+    max_scenes: 24
+    pixel_mask: true
   lst:
     collection: landsat-c2-l2
     platforms: [landsat-8, landsat-9]
     asset: lwir11
     resolution_m: 30
+    max_cloud: 10
+    max_scenes: 40
+    pixel_mask: false
   scores:
     ndvi:
       zero: 0.05
