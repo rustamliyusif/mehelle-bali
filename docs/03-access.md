@@ -1,6 +1,6 @@
 # 03 — Piyada əlçatanlığı (multi-source Dijkstra)
 
-- Hesablama tarixi (UTC): 2026-12-22T21:03:39+00:00
+- Hesablama tarixi (UTC): 2026-12-22T22:43:12+00:00
 - OSM mənbəyi: Geofabrik azerbaijan-latest (Tue, 22 Dec 2026 00:11:50 GMT)
 - Grid: `data/processed/h3_grid.parquet`, 253,197 hexagon (res 10)
 - Çıxış: `data/processed/03_access.parquet` (`h3_id` ilə grid-ə birləşir)

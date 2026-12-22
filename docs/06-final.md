@@ -1,6 +1,6 @@
 # 06 — Yekun bal və izahlar
 
-- Hesablama tarixi (UTC): 2026-12-22T21:05:31+00:00
+- Hesablama tarixi (UTC): 2026-12-22T22:45:05+00:00
 - Mənbələr: OSM (Geofabrik azerbaijan-latest, Tue, 22 Dec 2026 00:11:50 GMT); Overture Maps 2026-12-16.0 (places CDLA-Permissive-2.0, Apache-2.0, CC0-1.0; buildings ODbL-1.0: OpenStreetMap, Microsoft); Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2
 - Çıxış: `data/processed/06_final.parquet`; çəkilər və hədlər `pipeline/config.yaml`-da
 

@@ -1,6 +1,6 @@
 # 09 — Validasiya
 
-- Hesablama tarixi (UTC): 2026-12-22T21:07:31+00:00
+- Hesablama tarixi (UTC): 2026-12-22T22:47:08+00:00
 - Skript: `pipeline/09_validation.py`; çıxışlar `data/processed/09_validation.csv`, `09_validation.json`, `09_bus_whatif.csv`
 - Data: `06_final.parquet` (253,197 hexagon, res 10, 48,232 yaşayış), default çəkilər Nəqliyyat 25, Təhsil 20, Gündəlik ehtiyac 20, Yaşıllıq 15, Səs-küy 10, İstilik 10
 
