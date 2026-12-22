@@ -1,0 +1,17 @@
+{
+ "text": [
+  "**Qonşu səhnələr örtürmü?** Fəza baxımından bəli, temperatur baxımından yox. Zolağı 166/032 və 167/032 path/row-larının hər ikisi tam örtür və bu səhnələr artıq istifadə olunur. Xırdalan və Hökməlidə Landsat 7, 8 və 9-un yoxlanan bütün səhnələrində optik bandlar və termal radians (`ST_TRAD`, `ST_ATRAN`, `ST_URAD`, `ST_DRAD`) doludur, `ST_EMIS`, `ST_EMSD` və `ST_B10` isə boşdur. USGS emissivliyi ASTER GED-dən götürür, orada bu zolaq boşdur, ona görə başqa path/row və ya başqa Landsat boşluğu doldurmur.\n",
+  "**Mümkün həll (tətbiq edilməyib).** LST-ni eyni səhnələrin radians bandlarından özümüz hesablamaq, emissivliyi ε = 0.973 (örtülü yaşayış hexagonlarının medianı) götürmək. Yalnız boş piksellər üçün. Ölçmə: 21 səhnə (13-ü path 166, 8-i path 167), 2025–2026 yayları, 30×20 km pəncərə, lokal işləmə, 2026-12-22.\n",
+  "| Yoxlama | Nəticə |",
+  "|---|---|",
+  "| Düstur rəsmi ε ilə, `ST_B10`-dan fərq | +0.14 ± 0.02 °C |",
+  "| Sabit ε, örtülü 14,126 yaşayış hexagonunda rəsmi LST-dən fərq | orta +0.09, std 0.41 °C |",
+  "| Eyni, boşluğa yaxın 5,848 hexagon | orta +0.16, std 0.42, p5/p95 −0.61/+0.78 °C |",
+  "| İstilik balında sürüşmə | orta ~−2, tək hexagonda ~±10 bal |",
+  "| ε-da +0.01 səhv | −0.7 °C (~+11 bal) |",
+  "| ε-nu NDVI-dən təxmin etmək | fayda vermir (korrelyasiya 0.05) |",
+  "| Boşluqdakı 3,736 yaşayış hexagonu, median | 44.1 °C, bal ~31 (örtülü hissə: 42.4 °C, bal ~57) |",
+  "| Yekun bala təsir (boşluqda) | median +0.3, p5/p95 −4.4/+3.2, \\|Δ\\| > 5: 4.2% |",
+  "\nYəni zolaq real olaraq ~1.7 °C isti görünür, bu, metodun sürüşməsindən (~0.1–0.2 °C) çox böyükdür. Qalan risk oradakı real ε-nun ölçülməməsidir: çılpaq torpaqda ε 0.973-dən aşağıdırsa, temperatur bir qədər az qiymətləndirilir."
+ ]
+}

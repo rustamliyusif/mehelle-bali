@@ -58,6 +58,19 @@ def disk_sum(values: pd.Series, ids, k: int) -> np.ndarray:
     return out
 
 
+def ring_mean(values, ids, k: int) -> np.ndarray:
+    v = np.asarray(values, dtype=float)
+    pos = {c: i for i, c in enumerate(ids)}
+    out = np.full(len(v), np.nan)
+    for i, c in enumerate(ids):
+        if np.isnan(v[i]):
+            continue
+        near = [v[pos[x]] for x in h3.grid_disk(c, k) if x in pos]
+        good = [x for x in near if x == x]
+        out[i] = sum(good) / len(good)
+    return out
+
+
 def polygon_share(grid_utm: gpd.GeoDataFrame, polys: gpd.GeoSeries) -> np.ndarray:
     share = np.zeros(len(grid_utm))
     if not len(polys):

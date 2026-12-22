@@ -14,7 +14,7 @@ from api.places import PlaceFinder
 from api.store import blend_parts
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gridlib import RES, cell_km2, cells_at, disk_sum, load_grid, reliability_rule
+from gridlib import RES, cell_km2, cells_at, disk_cells, disk_sum, load_grid, reliability_rule
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -126,12 +126,12 @@ def explain(r) -> list[str]:
     out.append(f"{ed_w} dəqiqədə {int(r[f'market_n{ed_w}'])} market, {int(r[f'pharmacy_n{ed_w}'])} aptek; "
                f"poliklinikaya {fmt_min(r['clinic_min'])}")
     out.append(f"Ən yaxın böyük park (≥{CFG['park']['min_area_ha']} ha) {fmt_min(r['park_large_min'])}")
-    if pd.notna(r["ndvi_mean"]):
-        out.append(f"Yaşıllıq indeksi (NDVI) {r['ndvi_mean']:.2f}")
+    if pd.notna(r["ndvi_ring"]):
+        out.append(f"Ətrafın yaşıllıq indeksi (NDVI) {r['ndvi_ring']:.2f}")
     if pd.notna(r.get("noise_source")):
         d = r[f"noise_{r['noise_source']}_m"]
         out.append(f"Ən yaxın səs-küy mənbəyi: {NOISE_AZ.get(r['noise_source'], r['noise_source'])}, {int(round(d, -1))} m")
-    out.append(f"Yay səth temperaturu {r['lst_c_mean']:.1f}°C" if pd.notna(r["lst_c_mean"]) else "Səth temperaturu: data yoxdur")
+    out.append(f"Ətrafın yay səth temperaturu {r['lst_c_ring']:.1f}°C" if pd.notna(r["lst_c_ring"]) else "Səth temperaturu: data yoxdur")
     return out
 
 
@@ -145,11 +145,11 @@ def main():
     grid = load_grid()
     acc = pd.read_parquet(OUT / "03_access.parquet")
     s4 = pd.read_parquet(OUT / "04_scores.parquet")
-    s5 = pd.read_parquet(OUT / "05_satellite.parquet")
+    s5 = sat.add_scores(pd.read_parquet(OUT / "05_satellite.parquet"), sat.smooth_k(cell_km2(grid)))
 
     df = grid[["h3_id", "lat", "lon", "region", "raion"]].merge(acc, on="h3_id")
     df = df.merge(s4.drop(columns=["green_score"]), on="h3_id")
-    df = df.merge(s5[["h3_id", "ndvi_mean", "lst_c_mean", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
+    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
     df["place"], df["place_dist_m"], df["neighbourhood"] = place_names(grid, meta)
     df = df.merge(reliability(grid, s4["n_buildings"], s4.get("n_buildings_osm")), on="h3_id")
 
@@ -200,7 +200,7 @@ def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
     L.append("| Komponent | Sütun | Çəki |")
     L.append("|---|---|---:|")
     for k, v in w.items():
-        src = "`05_satellite`" if k in ("green", "heat") else "`04_scores`"
+        src = "bu addım (aşağıda)" if k in ("green", "heat") else "`04_scores`"
         L.append(f"| {COMP_LABELS[k]} | {src}.`{COMP_COLS[k]}` | {v:.0f} |")
     wk = FC.get("weakest", {"enabled": False})
     L.append("\n```\nortalama = Σ (bal_i × çəki_i) / Σ çəki_i,   cəm yalnız bal_i null olmayan komponentlər üzrə")
@@ -217,6 +217,12 @@ def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
     L.append("Bir komponent `null`-dursa (məsələn, LST yoxdur), onun çəkisi qalan komponentlərə öz çəkilərinə mütənasib paylanır. "
              "Komponent `missing_components` sütununda \"data yoxdur\" kimi göstərilir. `w_*` sütunları hər hexagonda faktiki istifadə olunan çəkiləri faizlə saxlayır. "
              "Çəkiləri istifadəçi dəyişəndə eyni düstur API və ya frontend-də tətbiq olunur.\n")
+    sc, k = sat.SAT["scores"], sat.smooth_k(km2)
+    gw = sc["green_weights"]
+    L.append(f"**Peyk balları.** `05_satellite`-in NDVI və LST-si əvvəlcə hexagon və {k}-halqalı qonşuları üzrə ortalanır ({disk_cells(k)} hexagon, {disk_cells(k) * km2:.2f} km², təxminən {(disk_cells(k) * km2 / 3.1416) ** 0.5 * 1000:.0f} m radius). "
+             "Datası olmayan qonşular hesabdan çıxarılır, öz datası olmayan hexagon isə boş qalır. Beləliklə bal bir damı yox, ətrafı göstərir.\n")
+    L.append(f"- İstilik balı: LST ≤{sc['lst']['full_c']}°C → 100, ≥{sc['lst']['zero_c']}°C → 0, aralıqda xətti. Hədlərin mənbəyi: {sc['lst']['basis']}. Hədlər sabitdir.")
+    L.append(f"- NDVI balı: NDVI ≤{sc['ndvi']['zero']} → 0, ≥{sc['ndvi']['full']} → 100. Yaşıllıq balı = park balı × {gw['park']} + NDVI balı × {gw['ndvi']}.\n")
     miss = r["missing_components"].map(len) > 0
     L.append(f"Ən azı bir komponenti olmayan yaşayış hexagonu: {int(miss.sum()):,} ("
              + ", ".join(f"{k}: {v:,}" for k, v in pd.Series([x for m in r['missing_components'] for x in m]).value_counts().items())

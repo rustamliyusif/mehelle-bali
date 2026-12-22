@@ -90,6 +90,7 @@ satellite:
     max_scenes: 40
     pixel_mask: false
   scores:
+    smooth_km2: 0.11
     ndvi:
       zero: 0.05
       full: 0.4

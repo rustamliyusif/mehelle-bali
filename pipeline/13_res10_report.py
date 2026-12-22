@@ -17,6 +17,7 @@ from gridlib import CFG, PARENT_RES, RES, disk_cells, ring_k  # noqa: E402
 from measure_api import measure  # noqa: E402
 
 V = import_module("09_validation")
+SAT = import_module("05_satellite")
 OUT = ROOT / "data" / "processed"
 DOC = ROOT / "docs" / "13-res10.md"
 ASSETS = ROOT / "docs" / "13-res10"
@@ -25,6 +26,7 @@ FILES = ["h3_grid.parquet", "03_access.parquet", "04_scores.parquet", "05_satell
 STEPS = ["02_h3_grid", "03_access", "04_scores", "05_satellite", "06_final", "07_search_index", "08_reverse_index", "09_validation", "pytest"]
 SHOTS = [("28may", "28 May"), ("nerimanov", "Nərimanov metro"), ("xirdalan", "Xırdalan")]
 BIG = 5
+FOCUS = ["Gənclik", "28 May", "Nərimanov metro", "Bakmil", "Neftçilər"]
 BBBIKE = (49.48, 40.20, 50.39, 40.67)
 COMP = {k: c for k, (c, _) in COMPONENTS.items()}
 
@@ -59,24 +61,65 @@ def mean_scores(store: Store) -> dict:
     return {lvl: r.loc[r["reliability"] == lvl, "final_score"] for lvl in reversed(LEVELS)} | {"hamısı": r["final_score"]}
 
 
-def lst_gap(prev: Path) -> str:
+def scale(v: pd.Series, key: str) -> pd.Series:
+    sc = CFG["satellite"]["scores"][key]
+    return SAT.lin(v, sc["zero"], sc["full"]) if key == "ndvi" else SAT.lin(v, sc["zero_c"], sc["full_c"])
+
+
+def satellite_section(prev: Path, so: Store, sn: Store, vo: pd.DataFrame, vn: pd.DataFrame) -> list[str]:
+    a = pd.read_parquet(prev / "05_satellite.parquet").set_index("h3_id")
+    b = pd.read_parquet(OUT / "05_satellite.parquet")
+    raw, ring = SAT.add_scores(b, 0).set_index("h3_id"), SAT.add_scores(b).set_index("h3_id")
+    b = b.set_index("h3_id")
+    parent = b.index.map(lambda c: h3.cell_to_parent(c, PARENT_RES))
+    res = b["is_residential"]
+    L = ["Ortalama 05-in cache-indən sonra, 06-da hesablanır (`satellite.scores.smooth_km2`), peyk datası yenidən oxunmur. "
+         "Pəncərə hexagon və 6 qonşusudur (~res 9 hexagonunun sahəsi), datası olmayan qonşular çıxarılır, öz datası olmayan hexagon boş qalır. "
+         "Balların köhnə res 9 balları ilə müqayisəsi (yaşayış hexagonu ↔ yaşayış valideyni):\n"]
+    L.append("| Bal | Versiya | Korrelyasiya | Median Δ | Orta \\|Δ\\| | \\|Δ\\| > 20 | Res 9 hexagonu daxilində std (median) |")
+    L.append("|---|---|---:|---:|---:|---:|---:|")
+    for label, key, col, rcol in (("İstilik", "lst", "lst_c_mean", "lst_c_ring"), ("NDVI", "ndvi", "ndvi_mean", "ndvi_ring")):
+        old = scale(a[col], key).where(a["is_residential"])
+        op = old.reindex(parent).to_numpy()
+        for name, v in (("tək hexagon", b[col]), ("ortalanmış", ring[rcol])):
+            x = scale(v, key).where(res & b[col].notna())
+            d = (x - op).dropna()
+            L.append(f"| {label} | {name} | {x.corr(pd.Series(op, index=x.index)):.3f} | {num(d.median(), 2, True)} | {num(d.abs().mean())} | "
+                     f"{(d.abs() > 20).mean() * 100:.1f}% | {num(x.groupby(parent).std().median())} |")
+    lst = CFG["satellite"]["scores"]["lst"]
+    L.append(f"\nHədlər ({lst['full_c']}–{lst['zero_c']} °C) dəyişdirilməyib. NDVI-yə də eyni ortalama tətbiq olunub: tək hexagonda onun köhnə baldan fərqi istilikdən də böyük idi, "
+             "çünki bir damın və ya meydanın NDVI-si məhəllənin yaşıllığı kimi göstərilirdi.\n")
+
+    names = list(COMPONENTS)
+    keep = sn.S
+    order = [h3.int_to_str(int(c)) for c in sn.ids]
+    finals = {}
+    try:
+        for ver, heat, green in (("raw", raw, raw), ("heat", ring, raw)):
+            sn.S = keep.copy()
+            sn.S[:, names.index("heat")] = heat["heat_score"].reindex(order).to_numpy()
+            sn.S[:, names.index("green")] = green["green_score"].reindex(order).to_numpy()
+            finals[ver] = sn.final_scores(np.arange(len(order)), sn.default_weights)[0]
+    finally:
+        sn.S = keep
+    L.append("| Ünvan | İstilik: res 9 | res 10 | res 10 ortalanmış | Yaşıllıq: res 9 | res 10 | res 10 ortalanmış | Yekun: res 9 | res 10 | yalnız istilik ortalanmış | istilik + NDVI ortalanmış |")
+    L.append("|---|" + "---:|" * 10)
+    for (_, x), (_, y) in zip(vo.iterrows(), vn.iterrows()):
+        if x["name"] not in FOCUS:
+            continue
+        c, i = y["h3_id"], sn.row(y["h3_id"])
+        L.append(f"| {x['name']} | {num(x['heat'], 0)} | {num(raw.at[c, 'heat_score'], 0)} | **{num(ring.at[c, 'heat_score'], 0)}** | {num(x['green'], 0)} | {num(raw.at[c, 'green_score'], 0)} | "
+                 f"**{num(ring.at[c, 'green_score'], 0)}** | {num(x['final'])} | {num(finals['raw'][i])} | {num(finals['heat'][i])} | **{num(y['final'])}** |")
+    return L
+
+
+def gap_section(prev: Path) -> list[str]:
     share = []
     for p in (prev, OUT):
         d = pd.read_parquet(p / "05_satellite.parquet", columns=["is_residential", "lst_c_mean"])
         share.append(d.loc[d["is_residential"], "lst_c_mean"].isna().mean() * 100)
-    return (f"Landsat örtüyü olmayan yaşayış hexagonları: {share[0]:.1f}% → {share[1]:.1f}%. Boşluğun sərhədindəki bəzi yerlərdə (məs. Xırdalan mərkəzi) iri hexagon "
-            "qismən örtükdən bal alırdı, kiçik hexagon isə \"data yoxdur\" göstərir və çəkisi digər komponentlərə paylanır.")
-
-
-def heat_check(prev: Path) -> str:
-    a, b = (pd.read_parquet(p / "05_satellite.parquet", columns=["h3_id", "lst_c_mean"]).set_index("h3_id")["lst_c_mean"].dropna() for p in (prev, OUT))
-    g = b.groupby(b.index.map(lambda c: h3.cell_to_parent(c, PARENT_RES))).agg(["mean", "std"])
-    d = (g["mean"] - a).dropna()
-    lst = CFG["satellite"]["scores"]["lst"]
-    return (f"\nYoxlama: res {RES} LST-nin res 9-a ortalaması köhnə LST ilə üst-üstə düşür (fərq orta {d.mean():+.2f}, std {d.std():.2f} °C). "
-            f"Bir res 9 hexagonunun içində LST std medianı {g['std'].median():.2f} °C-dir, bu da istilik balında ~{g['std'].median() / (lst['zero_c'] - lst['full_c']) * 100:.0f} baldır. "
-            f"{lst_gap(prev)} "
-            f"Hədlər ({lst['full_c']}–{lst['zero_c']} °C) dəyişdirilməyib.")
+    g = json.loads((ASSETS / "lst-gap.json").read_text())
+    return [f"LST-si olmayan yaşayış hexagonları: res 9-da {share[0]:.1f}%, res {RES}-da {share[1]:.1f}% (Xırdalan, Hökməli, Binəqədinin qərbi). Orada istilik komponenti çıxarılır.\n", *g["text"]]
 
 
 def rss() -> dict:
@@ -231,10 +274,11 @@ def main():
     L.append("| `/hexes` şəhər mərkəzi, zoom 13 | — | " + " | ".join(f"{r['city']['ms']} ms, {r['city']['gzip_kb']} KB" for r in (ram_old, ram_new)) + " |")
     L.append("\nKöhnə kodun ölçməsi lokal idi (24 paralel `/hexes`).")
 
-    L.append("\n## 7. Termal data haqqında\n")
-    L.append(f"Landsat-ın termal bandı ~100 m-lik ölçmədir, res {RES} hexagonunun eni isə ~{2 * h3.average_hexagon_edge_length(RES, unit='m') * .866:.0f} m-dir. "
-             "Yəni bir hexagona 1–2 müstəqil termal ölçmə düşür. Res 10 nəqliyyat, səs-küy və POI məsafəsini dəqiqləşdirir, istiliyi isə yox: tək hexagonun istilik balı res 9-dakından küylüdür (docs/05-satellite.md).")
-    L.append(heat_check(prev))
+    L.append("\n## 7. Peyk balları: ətraf üzrə ortalama\n")
+    L.append(f"Landsat-ın termal bandı ~100 m-lik ölçmədir, res {RES} hexagonunun eni isə ~{2 * h3.average_hexagon_edge_length(RES, unit='m') * .866:.0f} m-dir: bir hexagona 1–2 müstəqil termal ölçmə düşür və bir isti dam balı 0-a endirə bilirdi.")
+    L += satellite_section(prev, so, sn, vo, vn)
+    L.append("\n### 7.1. LST boşluğu\n")
+    L += gap_section(prev)
 
     L.append("\n## 8. API və köhnə linklər\n")
     L.append(f"- `/hexes?bbox=…&zoom=`: zoom < 13 və ya parametr yoxdursa res 9 aqreqatı, zoom ≥ 13 res {RES}. Cavabda `resolution` var.")

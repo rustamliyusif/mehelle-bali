@@ -25,7 +25,7 @@ const COMPONENTS = [
   },
   {
     name: "Yaşıllıq",
-    text: "Ən yaxın parka (minimum sahə ilə) piyada vaxt və Sentinel-2 peyk şəkillərindən 500 m radiusda yaşıllıq faizi (NDVI).",
+    text: "Ən yaxın parka (minimum sahə ilə) piyada vaxt və Sentinel-2 peyk şəkillərindən ətrafın (~200 m) yaşıllıq indeksi (NDVI).",
   },
   {
     name: "Səs-küy",
@@ -33,7 +33,7 @@ const COMPONENTS = [
   },
   {
     name: "İstilik",
-    text: "Landsat 8/9 peyklərinin son iki yayın (iyun–avqust) səth temperaturu ortalaması. Havanın deyil, asfalt və damların temperaturudur.",
+    text: "Landsat 8/9 peyklərinin son iki yayın (iyun–avqust) səth temperaturu, ünvanın ətrafı (~200 m) üzrə ortalanmış. Havanın deyil, asfalt və damların temperaturudur.",
   },
 ];
 
@@ -53,7 +53,7 @@ const LIMITS = [
   "Yalnız Bakı və Abşeron əhatə olunur. Bakıdan kənarda OSM datası zəifdir.",
   "Bal OSM-də olanı ölçür: xəritədə olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
-  "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat datası yoxdur, orada istilik komponenti çıxarılır.",
+  "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat temperatur məhsulu boşdur, orada istilik komponenti çıxarılır.",
   "Bal mənzilin özünü (təmir, mərtəbə, qiymət) deyil, ətrafını qiymətləndirir.",
   "Bal hər H3 hexagonu üçün bir dəfə hesablanır. Eyni hexagondakı ünvanlar eyni balı alır. Uzaq zoom-da xəritə daha iri hexagonların ortalamasını göstərir.",
 ];

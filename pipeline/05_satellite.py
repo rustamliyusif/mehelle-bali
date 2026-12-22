@@ -24,7 +24,7 @@ from rasterio.features import rasterize
 from shapely.geometry import box, shape
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gridlib import RES, load_grid
+from gridlib import RES, cell_km2, load_grid, ring_k, ring_mean
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -249,6 +249,24 @@ def lin(v: pd.Series, zero: float, full: float) -> pd.Series:
     return ((v - zero) / (full - zero)).clip(0, 1) * 100
 
 
+def smooth_k(km2: float) -> int:
+    return ring_k(SAT["scores"]["smooth_km2"], km2)
+
+
+def add_scores(df: pd.DataFrame, k: int | None = None) -> pd.DataFrame:
+    sc, res = SAT["scores"], df["is_residential"]
+    if k is None:
+        k = smooth_k(cell_km2(load_grid()))
+    out = df.copy()
+    out["ndvi_ring"] = np.round(ring_mean(df["ndvi_mean"], df["h3_id"], k), 3)
+    out["lst_c_ring"] = np.round(ring_mean(df["lst_c_mean"], df["h3_id"], k), 2)
+    out["ndvi_score"] = lin(out["ndvi_ring"], sc["ndvi"]["zero"], sc["ndvi"]["full"]).where(res).round(1)
+    gw = sc["green_weights"]
+    out["green_score"] = ((out["park_score"] * gw["park"] + out["ndvi_score"] * gw["ndvi"]) / sum(gw.values())).where(res).round(1)
+    out["heat_score"] = lin(out["lst_c_ring"], sc["lst"]["zero_c"], sc["lst"]["full_c"]).where(res).round(1)
+    return out
+
+
 def main():
     grid = load_grid()
     if "--cache-key" in sys.argv:
@@ -278,14 +296,6 @@ def main():
                                         "ndvi": ndvi_meta, "lst": lst_meta}, indent=2))
     print(f"peak rss {gb(peak_rss())}", flush=True)
     out = hexdf.merge(scores[["h3_id", "is_residential", "green_score"]].rename(columns={"green_score": "park_score"}), on="h3_id")
-    sc = SAT["scores"]
-    res = out["is_residential"]
-    out["ndvi_score"] = lin(out["ndvi_mean"], sc["ndvi"]["zero"], sc["ndvi"]["full"]).where(res)
-    gw = sc["green_weights"]
-    out["green_score"] = ((out["park_score"] * gw["park"] + out["ndvi_score"] * gw["ndvi"]) / sum(gw.values())).where(res)
-    out["heat_score"] = lin(out["lst_c_mean"], sc["lst"]["zero_c"], sc["lst"]["full_c"]).where(res)
-    for c in ["ndvi_score", "green_score", "heat_score"]:
-        out[c] = out[c].round(1)
     out.to_parquet(OUT / "05_satellite.parquet", index=False, compression="zstd")
     write_doc(grid, out, ndvi_meta, lst_meta)
 
@@ -316,21 +326,13 @@ def write_doc(grid, out, nm, lm):
              "Tarixlər üzrə median götürülüb. Bu, havanın deyil, **səth** temperaturudur, günortaya yaxın çəkiliş vaxtında (təxminən 11:00 yerli vaxt) ölçülür.\n")
     L.append("**Hexagonlara aqreqasiya.** Hexagon poliqonları raster şəbəkəsinə rasterizasiya olunub: mərkəzi hexagonun içində olan piksellər o hexagona aid sayılır. "
              "Hər hexagon üçün etibarlı piksellərin ortalaması götürülüb (`ndvi_px`, `lst_px`: piksel sayı).\n")
-    L.append("**Ballar** (yalnız yaşayış hexagonları, qalanlarında `null`):\n")
-    gw = sc["green_weights"]
-    L.append(f"- NDVI balı: NDVI ≤{sc['ndvi']['zero']} → 0, ≥{sc['ndvi']['full']} → 100, aralıqda xətti.")
-    L.append(f"- Yaşıllıq balı (`green_score`): park balı × {gw['park']} + NDVI balı × {gw['ndvi']}. Park balı 4-cü mərhələdən (`04_scores.green_score`) gəlir və burada `park_score` adlanır. "
-             "Yekun bal üçün `05_satellite.green_score` istifadə olunmalıdır.")
-    L.append(f"- İstilik balı (`heat_score`): LST ≤{sc['lst']['full_c']}°C → 100, ≥{sc['lst']['zero_c']}°C → 0, aralıqda xətti. "
-             f"Hədlərin mənbəyi: {sc['lst'].get('basis', 'config.yaml')}. Hədlər sabitdir və yenidən hesablamada dəyişmir.")
-    L.append("- Hədlər `pipeline/config.yaml`-da `satellite.scores` bölməsindədir.\n")
+    L.append("**Ballar** burada hesablanmır. `05_satellite.parquet` hexagonun öz NDVI və LST ortalamasını saxlayır, qonşuluq ortalaması və ballar cache-dən sonra, 06-da qurulur (06-final, \"Peyk balları\").\n")
 
     r = out[out["is_residential"]]
     L.append("## 2. Paylanma\n")
     L.append("| Göstərici | Hexagonlar | Orta | p10 | p25 | Median | p75 | p90 |")
     L.append("|---|---|---:|---:|---:|---:|---:|---:|")
-    for label, v in [("NDVI", out["ndvi_mean"]), ("NDVI", r["ndvi_mean"]), ("LST, °C", out["lst_c_mean"]), ("LST, °C", r["lst_c_mean"]),
-                     ("NDVI balı", r["ndvi_score"]), ("Yaşıllıq balı (park + NDVI)", r["green_score"]), ("İstilik balı", r["heat_score"])]:
+    for label, v in [("NDVI", out["ndvi_mean"]), ("NDVI", r["ndvi_mean"]), ("LST, °C", out["lst_c_mean"]), ("LST, °C", r["lst_c_mean"])]:
         scope = "yaşayış" if v.index.equals(r.index) else "hamısı"
         q = v.quantile([0.1, 0.25, 0.5, 0.75, 0.9])
         nd = 3 if label == "NDVI" else 1
@@ -342,27 +344,26 @@ def write_doc(grid, out, nm, lm):
         mg = grid.loc[grid["h3_id"].isin(miss["h3_id"])]
         L.append(f"**LST boşluğu.** {len(miss):,} hexagonda (onlardan {int(miss['is_residential'].sum()):,}-i yaşayış hexagonudur) LST yoxdur. "
                  f"Bunlar kəsiyin qərb hissəsindədir (uzunluq {mg['lon'].min():.2f}–{mg['lon'].max():.2f}): Masazır, Xırdalan və Binəqədinin qərbi. "
-                 "Səbəb mənbədədir: həm 166, həm 167 path-ında `ST_B10` və emissivlik (`ST_EMIS`) bandları bu ərazidə nodata-dır, "
-                 "eyni səhnənin optik bandları isə tamdır. Landsat ST məhsulu emissivliyi ASTER GED-dən götürür, ona görə ən ehtimal olunan səbəb ASTER GED-də bu ərazinin boş olmasıdır. "
+                 "Səbəb çəkiliş zolağı deyil: 166/032 və 167/032 path/row-larının hər ikisi ərazini tam örtür, optik bandlar və termal radians (`ST_TRAD`) doludur. "
+                 "Boş olan yalnız ASTER GED-dən götürülən emissivlikdir (`ST_EMIS`), USGS onsuz `ST_B10` hesablamır. Ona görə qonşu səhnə boşluğu doldurmur; mümkün həll docs/13-res10.md-də ölçülüb, tətbiq edilməyib. "
                  "Bu hexagonlarda `heat_score` `null` saxlanılır. Yekun balda istilik komponenti bu hexagonlar üçün çəkilərdən çıxarılmalıdır.\n")
 
     g = grid[["h3_id", "region", "raion"]].merge(out, on="h3_id")
     L.append("## 3. Rayonlar üzrə NDVI və LST\n")
     L.append("Rayonlar 02-h3-grid-də olduğu kimidir: OSM-də poliqonu tam olan 5 rayon, üstəgəl geoBoundaries-ə görə Bakı və Abşeron.\n")
-    L.append("| Ərazi | Hexagon | Yaşayış hexagonu | NDVI orta (hamısı) | NDVI orta (yaşayış) | LST orta °C (hamısı) | LST orta °C (yaşayış) | LST p90 °C (yaşayış) | Yaşıllıq balı median | İstilik balı median |")
-    L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+    L.append("| Ərazi | Hexagon | Yaşayış hexagonu | NDVI orta (hamısı) | NDVI orta (yaşayış) | LST orta °C (hamısı) | LST orta °C (yaşayış) | LST p90 °C (yaşayış) |")
+    L.append("|---|---:|---:|---:|---:|---:|---:|---:|")
     groups = list(g[g["raion"].notna()].groupby("raion")) + [(f"*{k} (bütün)*", v) for k, v in g.groupby("region")]
     for name, grp in groups:
         rr = grp[grp["is_residential"]]
         L.append(f"| {name} | {len(grp):,} | {len(rr):,} | {grp['ndvi_mean'].mean():.3f} | {rr['ndvi_mean'].mean():.3f} | "
-                 f"{grp['lst_c_mean'].mean():.1f} | {rr['lst_c_mean'].mean():.1f} | {rr['lst_c_mean'].quantile(0.9):.1f} | "
-                 f"{rr['green_score'].median():.0f} | {rr['heat_score'].median():.0f} |")
+                 f"{grp['lst_c_mean'].mean():.1f} | {rr['lst_c_mean'].mean():.1f} | {rr['lst_c_mean'].quantile(0.9):.1f} |")
 
     L.append("\n## 4. Məhdudiyyətlər\n")
     L.append("- Sahil hexagonlarına dəniz pikselləri də düşür: suyun NDVI-si mənfi, LST-si aşağıdır. Ona görə sahil hexagonlarında yaşıllıq aşağı, istilik balı isə yüksək çıxa bilər.")
     L.append("- LST səth temperaturudur: asfalt, dam və çılpaq torpaq havadan xeyli isti olur. Mütləq rəqəmlər hava temperaturu ilə müqayisə edilməməlidir.")
     L.append(f"- **Termal dəqiqlik.** Landsat-ın termal bandı 100 m-lik ölçmədir, `ST_B10` məhsulu onu 30 m-ə yenidən nümunələyir. Res {RES} hexagonuna orta hesabla {out['lst_px'].mean():.0f} belə piksel düşür, amma bunlar cəmi 1–2 müstəqil termal ölçmədir. "
-             "Ona görə tək hexagonun istilik balı res 9-dakından küylüdür: bir isti dam və ya relsli sahə balı 0-a endirə bilər, qonşu hexagon isə 60+ ala bilər. Hexagonun kiçilməsi termal ölçmənin real dəqiqliyini artırmır.")
+             "Ona görə tək hexagonun LST-si bir isti damı tuta bilər. İstilik balı 06-da hexagon və qonşularının ortalamasından hesablanır.")
     (DOCS / "05-satellite.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 

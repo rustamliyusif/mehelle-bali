@@ -32,7 +32,7 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
       };
     case "green":
       return {
-        measures: `Ən yaxın parka (≥${c.park_min_area_ha} ha) piyada vaxt və 500 m radiusda yaşıllıq (Sentinel-2 NDVI).`,
+        measures: `Ən yaxın parka (≥${c.park_min_area_ha} ha) piyada vaxt və ətrafın (~200 m) yaşıllığı (Sentinel-2 NDVI).`,
         how: `Park balı 100·e^(−t/${t.park}). Yaşıllıq faizi peyk şəkillərinin yay medianından hesablanır. İkisi birləşdirilir.`,
       };
     case "noise":
@@ -42,8 +42,8 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
       };
     case "heat":
       return {
-        measures: "Yay aylarında səth temperaturu (Landsat 8/9, iyun–avqust).",
-        how: "Son iki yayın medianı. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.",
+        measures: "Yay aylarında ətrafın (~200 m) səth temperaturu (Landsat 8/9, iyun–avqust).",
+        how: "Son iki yayın medianı hexagon və qonşuları üzrə ortalanır ki, bal bir isti damı yox, ətrafı göstərsin. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.",
       };
   }
 }
