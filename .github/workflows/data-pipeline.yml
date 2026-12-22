@@ -1,0 +1,123 @@
+name: data-pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Nəticələri main-ə commit et"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 3 1 * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      MB_OSM_SOURCE: pbf
+      MB_PBF_REUSE: "1"
+      PBF_URL: https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf
+      PBF_PATH: data/raw/pbf/azerbaijan-latest.osm.pbf
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Cache key
+        id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore OSM extract cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PBF_PATH }}
+          key: osm-pbf-${{ steps.day.outputs.day }}
+          restore-keys: osm-pbf-
+
+      - name: Download Geofabrik extract
+        continue-on-error: true
+        run: |
+          mkdir -p "$(dirname "$PBF_PATH")"
+          if [ -f "$PBF_PATH" ]; then
+            curl -fsSL --retry 4 --retry-delay 20 -R -z "$PBF_PATH" -o "$PBF_PATH.new" "$PBF_URL"
+            if [ -s "$PBF_PATH.new" ]; then mv "$PBF_PATH.new" "$PBF_PATH"; else rm -f "$PBF_PATH.new"; fi
+          else
+            curl -fsSL --retry 4 --retry-delay 20 -R -o "$PBF_PATH" "$PBF_URL"
+          fi
+          ls -l "$PBF_PATH"
+
+      - name: Keep previous results for comparison
+        run: |
+          mkdir -p "$RUNNER_TEMP/prev"
+          cp data/processed/06_final.parquet "$RUNNER_TEMP/prev/06_final.parquet" || true
+
+      - name: 01 fetch OSM
+        run: uv run python pipeline/01_fetch_osm.py
+
+      - name: 01 audit
+        run: uv run python pipeline/01_audit.py
+
+      - name: 02 H3 grid
+        run: uv run python pipeline/02_h3_grid.py
+
+      - name: 03 access
+        run: uv run python pipeline/03_access.py
+
+      - name: 04 scores
+        run: uv run python pipeline/04_scores.py
+
+      - name: 05 satellite (Planetary Computer)
+        run: uv run python pipeline/05_satellite.py
+
+      - name: 06 final
+        run: uv run python pipeline/06_final.py
+
+      - name: 07 search index
+        run: uv run python pipeline/07_search_index.py
+
+      - name: 08 reverse index
+        run: uv run python pipeline/08_reverse_index.py
+
+      - name: Tests
+        run: uv run pytest -q
+
+      - name: Summary
+        if: always()
+        run: uv run python pipeline/summary.py "$RUNNER_TEMP/prev/06_final.parquet" || true
+
+      - name: Commit results
+        if: github.event_name == 'schedule' || inputs.commit
+        run: |
+          git config user.name "Yusif Rustamli"
+          git config user.email "242692119+rustamliyusif@users.noreply.github.com"
+          git add -f data/processed docs
+          if git diff --cached --quiet; then
+            echo "Dəyişiklik yoxdur" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "Data pipeline yeniləməsi ($(date -u +%Y-%m-%d))"
+          git log -1 --format='%an <%ae>'
+          for i in 1 2 3 4; do
+            git push origin HEAD:main && exit 0
+            sleep $((i * 15))
+            git pull --rebase origin main
+          done
+          exit 1

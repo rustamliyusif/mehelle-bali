@@ -1,7 +1,9 @@
 import hashlib
 import json
+import os
 import sys
 from datetime import datetime, timezone
+from email.utils import format_datetime
 from pathlib import Path
 
 import geopandas as gpd
@@ -165,6 +167,10 @@ def download_pbf() -> tuple[dict, Path, str | None]:
     PBF_DIR.mkdir(parents=True, exist_ok=True)
     for src in PBF_SOURCES:
         dest = PBF_DIR / src["url"].rsplit("/", 1)[1]
+        if os.environ.get("MB_PBF_REUSE") == "1" and src["poly"] is None and dest.exists() and dest.stat().st_size > 1 << 20:
+            mtime = datetime.fromtimestamp(dest.stat().st_mtime, timezone.utc)
+            print(f"reusing cached {dest.name} ({mtime:%Y-%m-%d %H:%M} UTC)", flush=True)
+            return src, dest, format_datetime(mtime, usegmt=True)
         try:
             with requests.get(src["url"], stream=True, timeout=120) as r:
                 r.raise_for_status()
@@ -301,7 +307,7 @@ def main():
     area_km2 = float(boundary.to_crs(32639).area.sum() / 1e6)
     notes = []
 
-    endpoint = probe_overpass()
+    endpoint = None if os.environ.get("MB_OSM_SOURCE") == "pbf" else probe_overpass()
     if endpoint:
         source = {"kind": "overpass", "name": "Overpass API", "url": endpoint, "data_timestamp": None}
         gdfs = fetch_overpass(endpoint, study_area)
