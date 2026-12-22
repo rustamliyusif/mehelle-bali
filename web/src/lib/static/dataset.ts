@@ -15,7 +15,6 @@ export interface Manifest {
   resolution: number;
   aggResolution: number;
   chunkResolution: number;
-  aggScale: number;
   levels: Reliability[];
   labels: Record<ComponentKey, string>;
   estimateLevels: Reliability[];
@@ -32,7 +31,8 @@ interface AggFile {
   pos: number[];
   n: number[];
   level: number[];
-  s: number[][];
+  best: number[];
+  worst: number[];
   final: number[];
 }
 
@@ -45,16 +45,18 @@ interface ChunkFile {
   facts: Record<string, (number | null)[]> & Record<"metroName" | "noise", number[]>;
 }
 
+type Ends = ReturnType<typeof extremes>;
+
 interface Layer {
   ids: string[];
   lat: Float64Array;
   lon: Float64Array;
   level: number[];
-  scores: Scores[];
   rings: (GeoJSON.Position[] | undefined)[];
 }
 
 interface Chunk extends Layer {
+  scores: Scores[];
   row: Map<string, number>;
   file: ChunkFile;
 }
@@ -63,6 +65,12 @@ interface Agg extends Layer {
   n: number[];
   final: number[];
   start: number[];
+  ends: Ends[];
+}
+
+interface ParentView {
+  finals: number[];
+  ends: Ends[];
 }
 
 const M_PER_DEG = 111320;
@@ -79,6 +87,13 @@ export function meters(lat0: number, lon0: number, lat: number, lon: number): nu
 
 function rows(columns: number[][], scale: number): Scores[] {
   return Array.from({ length: columns[0].length }, (_, i) => columns.map((c) => (c[i] < 0 ? null : c[i] / scale)));
+}
+
+export function meanScores(kids: Scores[]): Scores {
+  return COMPONENT_KEYS.map((_, j) => {
+    const v = kids.flatMap((k) => k[j] ?? []);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  });
 }
 
 export function chunkPath(parent: string, hash: string): string {
@@ -109,13 +124,13 @@ export class Dataset {
     this.h3 = h3;
   }
 
-  private layer(ids: string[], level: number[], scores: Scores[]): Layer {
+  private layer(ids: string[], level: number[]): Layer {
     const lat = new Float64Array(ids.length);
     const lon = new Float64Array(ids.length);
     ids.forEach((id, i) => {
       [lat[i], lon[i]] = this.h3.cellToLatLng(id);
     });
-    return { ids, lat, lon, level, scores, rings: new Array(ids.length) };
+    return { ids, lat, lon, level, rings: new Array(ids.length) };
   }
 
   private keep<T>(p: Promise<T>, forget: () => void): Promise<T> {
@@ -141,7 +156,8 @@ export class Dataset {
           start.push(sum);
           sum += n;
         }
-        return { ...this.layer(ids, f.level, rows(f.s, this.manifest.aggScale)), n: f.n, final: f.final, start };
+        const ends = f.best.map((b, k) => ({ best: COMPONENT_KEYS[b], worst: COMPONENT_KEYS[f.worst[k]] }));
+        return { ...this.layer(ids, f.level), n: f.n, final: f.final, start, ends };
       }),
       () => (this.aggregate = undefined),
     );
@@ -165,7 +181,7 @@ export class Dataset {
         this.load<ChunkFile>(chunkPath(parent, meta[0])).then((file) => {
           let pos = 0;
           const ids = file.pos.map((d) => this.h3.childPosToCell((pos += d), parent, this.manifest.resolution));
-          return { ...this.layer(ids, file.level, rows(file.s, 10)), row: new Map(ids.map((id, i) => [id, i])), file };
+          return { ...this.layer(ids, file.level), scores: rows(file.s, 10), row: new Map(ids.map((id, i) => [id, i])), file };
         }),
         () => this.chunks.delete(parent),
       );
@@ -280,19 +296,22 @@ export class Dataset {
     return COMPONENT_KEYS.every((k) => w[k] === d[k]);
   }
 
-  async parentFinals(w: Weights): Promise<number[]> {
+  async parents(w: Weights): Promise<ParentView> {
     const a = await this.agg();
-    if (this.isDefault(w)) return a.final.map((v) => v / 10);
+    if (this.isDefault(w)) return { finals: a.final.map((v) => v / 10), ends: a.ends };
     const s = await this.childScores();
     const { weakest } = this.manifest.info.config;
-    return a.n.map((n, i) => {
-      let sum = 0;
-      for (let j = a.start[i]; j < a.start[i] + n; j += 1) sum += blend(s[j], w, weakest)?.final ?? NaN;
-      return round1(sum / n);
+    const finals: number[] = [];
+    const ends: Ends[] = [];
+    a.n.forEach((n, i) => {
+      const kids = s.slice(a.start[i], a.start[i] + n);
+      finals.push(round1(kids.reduce((sum, k) => sum + (blend(k, w, weakest)?.final ?? NaN), 0) / n));
+      ends.push(extremes(meanScores(kids), w));
     });
+    return { finals, ends };
   }
 
-  private feature(l: Layer, i: number, final: number | null, w: Weights): HexFeatureCollection["features"][number] {
+  private feature(l: Layer, i: number, final: number | null, ends: Ends): HexFeatureCollection["features"][number] {
     let ring = l.rings[i];
     if (!ring) {
       ring = this.h3.cellToBoundary(l.ids[i], true) as GeoJSON.Position[];
@@ -301,7 +320,7 @@ export class Dataset {
     return {
       type: "Feature",
       geometry: { type: "Polygon", coordinates: [ring] },
-      properties: { h3_id: l.ids[i], final_score: final, reliability: this.manifest.levels[l.level[i]], ...extremes(l.scores[i], w) },
+      properties: { h3_id: l.ids[i], final_score: final, reliability: this.manifest.levels[l.level[i]], ...ends },
     };
   }
 
@@ -310,9 +329,9 @@ export class Dataset {
     const features: HexFeatureCollection["features"] = [];
     if (zoom < FINE_ZOOM) {
       const a = await this.agg();
-      const finals = await this.parentFinals(w);
+      const { finals, ends } = await this.parents(w);
       a.ids.forEach((_, i) => {
-        if (a.n[i] >= AGG_MIN_CELLS && inside(a, i)) features.push(this.feature(a, i, Number.isNaN(finals[i]) ? null : finals[i], w));
+        if (a.n[i] >= AGG_MIN_CELLS && inside(a, i)) features.push(this.feature(a, i, Number.isNaN(finals[i]) ? null : finals[i], ends[i]));
       });
       return { type: "FeatureCollection", features, count: features.length, resolution: this.manifest.aggResolution };
     }
@@ -324,7 +343,7 @@ export class Dataset {
       c.ids.forEach((_, i) => {
         if (!inside(c, i)) return;
         const b = blend(c.scores[i], w, weakest);
-        features.push(this.feature(c, i, b && round1(b.final), w));
+        features.push(this.feature(c, i, b && round1(b.final), extremes(c.scores[i], w)));
       });
     }
     return { type: "FeatureCollection", features, count: features.length, resolution: this.manifest.resolution };

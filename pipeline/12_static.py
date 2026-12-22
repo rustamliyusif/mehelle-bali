@@ -1,6 +1,5 @@
 import hashlib
 import json
-import math
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -21,7 +20,6 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "web" / "public" / "data"
 SERVER = ROOT / "web" / "server-data"
 CHUNK_RES = 6
-AGG_SCALE = 10 * math.lcm(*range(1, 8))
 NONE = -1
 
 
@@ -124,11 +122,13 @@ def aggregate(store: Store) -> tuple[dict, dict]:
     parent, pos, order = groups(a["ids"])
     ids, count = np.unique(parent[order], return_counts=True)
     final = store.parent_scores(order, store.default_weights)
+    keys = list(COMPONENTS)
+    best, worst = ([keys.index(k) for k in v] for v in store.extremes(a["S"][order], store.default_weights))
     p = pos[order]
     first = np.r_[True, parent[order][1:] != parent[order][:-1]]
     d = np.where(first, p, np.r_[0, np.diff(p)])
     agg = {"groups": [h3.int_to_str(int(x)) for x in ids], "count": count.tolist(), "pos": d.tolist(),
-           "n": a["n"][order].tolist(), "level": a["level"][order].tolist(), "s": columns(a["S"][order], AGG_SCALE),
+           "n": a["n"][order].tolist(), "level": a["level"][order].tolist(), "best": best, "worst": worst,
            "final": [int(f"{x:.1f}".replace(".", "")) for x in final]}
     rows, _ = store.children(order)
     return agg, {"s": columns(store.S[rows], 10)}
@@ -165,7 +165,7 @@ def public_data(store: Store) -> dict:
     agg, fine = aggregate(store)
     cover = {k: runs(v) for k, v in coverage(parent[order], pos[order], ["1"] * len(order)).items()}
     manifest = {
-        "version": 1, "resolution": store.res, "aggResolution": AGG_RES, "chunkResolution": CHUNK_RES, "aggScale": AGG_SCALE,
+        "version": 1, "resolution": store.res, "aggResolution": AGG_RES, "chunkResolution": CHUNK_RES,
         "levels": list(LEVELS), "labels": {k: v[1] for k, v in COMPONENTS.items()},
         "estimateLevels": store.cfg["final"]["reliability"]["estimate_levels"],
         "agg": w.hashed("agg", agg), "scores": w.hashed("scores", fine), "cover": w.hashed("cover", cover), "r10": r10,

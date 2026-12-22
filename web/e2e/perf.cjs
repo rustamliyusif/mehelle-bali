@@ -11,7 +11,7 @@ const PROFILES = {
 };
 
 async function once(browser, p, path, done) {
-  const ctx = await browser.newContext(p.opts);
+  const ctx = await browser.newContext({ ...p.opts, serviceWorkers: "block" });
   await ctx.addInitScript(() => localStorage.setItem("mehelle-bali:onboarded", "1"));
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
@@ -38,15 +38,17 @@ async function once(browser, p, path, done) {
 (async () => {
   const browser = await chromium.launch();
   const out = {};
+  const only = process.env.ONLY;
   for (const [name, p] of Object.entries(PROFILES)) {
     for (const [what, path, done] of [
       ["xerite", "/", () => Number(document.querySelector('[data-testid="map"]')?.getAttribute("data-hex-count")) > 0],
       ["kart", `/?${POINT}`, () => !!document.querySelector('[data-testid="final-score"]')],
     ]) {
+      if (only && only !== `${name}/${what}`) continue;
       const r = [];
       for (let i = 0; i < RUNS; i += 1) r.push(await once(browser, p, path, done));
       const m = (k) => median(r.map((x) => x[k]));
-      out[`${name}/${what}`] = { ms: m("ms"), kb: { sayt: Math.round(m("own") / 1024), data: Math.round(m("data") / 1024), xerite: Math.round(m("map") / 1024) } };
+      out[`${name}/${what}`] = { ms: m("ms"), hamisi: r.map((x) => x.ms), kb: { sayt: Math.round(m("own") / 1024), data: Math.round(m("data") / 1024), xerite: Math.round(m("map") / 1024) } };
     }
   }
   await browser.close();
