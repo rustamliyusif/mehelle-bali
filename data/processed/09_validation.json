@@ -1,0 +1,319 @@
+{
+  "computed_at": "2026-12-22T21:07:31+00:00",
+  "n": 20,
+  "match": 9,
+  "ring_match": 9,
+  "raions": {
+    "Nəsimi rayonu": 59.5,
+    "Yasamal rayonu": 52.7,
+    "Nərimanov rayonu": 47.4,
+    "Nizami rayonu": 45.8,
+    "Xətai rayonu": 44.6,
+    "Binəqədi rayonu": 30.2,
+    "Səbail rayonu": 30.0,
+    "Suraxanı rayonu": 29.8,
+    "Sabunçu rayonu": 23.9,
+    "Xəzər rayonu": 20.7,
+    "Qaradağ rayonu": 18.2,
+    "Pirallahı rayonu": 16.4
+  },
+  "raion_sensitivity": [
+    {
+      "component": "transport",
+      "delta": 10,
+      "weight": 35.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 1.724363636363634,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "transport",
+      "delta": -10,
+      "weight": 15.0,
+      "kendall_tau": 0.9393939393939392,
+      "spearman": 0.9790209790209792,
+      "changed": 3,
+      "max_shift": 2,
+      "score_shift": 2.065333333333335,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "education",
+      "delta": 10,
+      "weight": 30.0,
+      "kendall_tau": 0.9999999999999998,
+      "spearman": 1.0,
+      "changed": 0,
+      "max_shift": 0,
+      "score_shift": 1.184363636363635,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "education",
+      "delta": -10,
+      "weight": 10.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 1.4302222222222234,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "daily",
+      "delta": 10,
+      "weight": 30.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 1.221727272727275,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "daily",
+      "delta": -10,
+      "weight": 10.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 1.5043333333333315,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "green",
+      "delta": 10,
+      "weight": 25.0,
+      "kendall_tau": 0.9393939393939392,
+      "spearman": 0.9790209790209792,
+      "changed": 3,
+      "max_shift": 2,
+      "score_shift": 1.21054545454545,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "green",
+      "delta": -10,
+      "weight": 5.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 1.271333333333331,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "noise",
+      "delta": 10,
+      "weight": 20.0,
+      "kendall_tau": 0.9393939393939392,
+      "spearman": 0.9790209790209792,
+      "changed": 3,
+      "max_shift": 2,
+      "score_shift": 5.523727272727271,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "noise",
+      "delta": -10,
+      "weight": 0.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 6.6317777777777795,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "heat",
+      "delta": 10,
+      "weight": 20.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 2.7738181818181857,
+      "top": "Nəsimi rayonu",
+      "order": null
+    },
+    {
+      "component": "heat",
+      "delta": -10,
+      "weight": 0.0,
+      "kendall_tau": 0.9696969696969696,
+      "spearman": 0.9930069930069931,
+      "changed": 2,
+      "max_shift": 1,
+      "score_shift": 3.24133333333333,
+      "top": "Nəsimi rayonu",
+      "order": null
+    }
+  ],
+  "order_check": {
+    "median": {
+      "yüksək": 63.75,
+      "orta": 58.6,
+      "aşağı": 41.05
+    },
+    "ring_median": {
+      "yüksək": 59.2,
+      "orta": 61.1,
+      "aşağı": 37.3
+    },
+    "ordered": true,
+    "ring_ordered": false,
+    "spearman": 0.5364336579112245,
+    "spearman_p": 0.014753372776454884,
+    "ring_spearman": 0.42009864776180234,
+    "ring_spearman_p": 0.06515916099546258
+  },
+  "settlements_n": 114,
+  "settlement_sensitivity": [
+    {
+      "component": "transport",
+      "delta": 10,
+      "weight": 35.0,
+      "kendall_tau": 0.9555969569942556,
+      "spearman": 0.9959498592576091,
+      "changed": 90,
+      "max_shift": 11,
+      "score_shift": 2.3138181818181813,
+      "top": "Bakı"
+    },
+    {
+      "component": "transport",
+      "delta": -10,
+      "weight": 15.0,
+      "kendall_tau": 0.9472131656575067,
+      "spearman": 0.9945647111237117,
+      "changed": 83,
+      "max_shift": 12,
+      "score_shift": 3.065555555555548,
+      "top": "Bakı"
+    },
+    {
+      "component": "education",
+      "delta": 10,
+      "weight": 30.0,
+      "kendall_tau": 0.9624281943797548,
+      "spearman": 0.9970190964136004,
+      "changed": 73,
+      "max_shift": 9,
+      "score_shift": 2.1472727272727283,
+      "top": "Bakı"
+    },
+    {
+      "component": "education",
+      "delta": -10,
+      "weight": 10.0,
+      "kendall_tau": 0.9534233814625059,
+      "spearman": 0.9962819707984852,
+      "changed": 90,
+      "max_shift": 10,
+      "score_shift": 2.650000000000002,
+      "top": "Bakı"
+    },
+    {
+      "component": "daily",
+      "delta": 10,
+      "weight": 30.0,
+      "kendall_tau": 0.9698804533457538,
+      "spearman": 0.9978534254065329,
+      "changed": 76,
+      "max_shift": 8,
+      "score_shift": 1.4395959595959624,
+      "top": "Bakı"
+    },
+    {
+      "component": "daily",
+      "delta": -10,
+      "weight": 10.0,
+      "kendall_tau": 0.9490762303990063,
+      "spearman": 0.9949859257609202,
+      "changed": 79,
+      "max_shift": 9,
+      "score_shift": 2.3644444444444446,
+      "top": "Bakı"
+    },
+    {
+      "component": "green",
+      "delta": 10,
+      "weight": 25.0,
+      "kendall_tau": 0.9465921440770068,
+      "spearman": 0.9945323099977726,
+      "changed": 81,
+      "max_shift": 11,
+      "score_shift": 1.8469090909090902,
+      "top": "Bakı"
+    },
+    {
+      "component": "green",
+      "delta": -10,
+      "weight": 5.0,
+      "kendall_tau": 0.9456606117062569,
+      "spearman": 0.9947996192867704,
+      "changed": 90,
+      "max_shift": 12,
+      "score_shift": 2.612222222222222,
+      "top": "Bakı"
+    },
+    {
+      "component": "noise",
+      "delta": 10,
+      "weight": 20.0,
+      "kendall_tau": 0.9382083527402577,
+      "spearman": 0.9931795629898138,
+      "changed": 89,
+      "max_shift": 14,
+      "score_shift": 6.431333333333328,
+      "top": "Bakıxanov"
+    },
+    {
+      "component": "noise",
+      "delta": -10,
+      "weight": 0.0,
+      "kendall_tau": 0.9372768203695079,
+      "spearman": 0.9929365545452706,
+      "changed": 90,
+      "max_shift": 12,
+      "score_shift": 7.9811111111111135,
+      "top": "Bakı"
+    },
+    {
+      "component": "heat",
+      "delta": 10,
+      "weight": 20.0,
+      "kendall_tau": 0.9155410650520106,
+      "spearman": 0.9881816893137038,
+      "changed": 94,
+      "max_shift": 14,
+      "score_shift": 4.109090909090913,
+      "top": "Bakı"
+    },
+    {
+      "component": "heat",
+      "delta": -10,
+      "weight": 0.0,
+      "kendall_tau": 0.8785902810122652,
+      "spearman": 0.9761041696198944,
+      "changed": 99,
+      "max_shift": 23,
+      "score_shift": 4.763999999999999,
+      "top": "Bakı"
+    }
+  ]
+}

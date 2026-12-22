@@ -2,7 +2,7 @@
 
 - OSM mənbəyi: .pbf extract, Geofabrik azerbaijan-latest (`https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf`), OSMnx 2.2.0
 - OSM data tarixi (fayl Last-Modified): Tue, 22 Dec 2026 00:11:50 GMT
-- Çəkilmə tarixi (UTC): 2026-12-22T19:30:53+00:00
+- Çəkilmə tarixi (UTC): 2026-12-22T20:59:53+00:00
 - Sərhəd mənbəyi: geoBoundaries gbOpen AZE ADM2 (AZE-ADM2-54616110, il 2020, build Dec 12, 2023), vahidlər: Absheron District, Baku City; ilkin mənbə: Wikipedia; lisenziya: Creative Commons Attribution-ShareAlike 3.0 Unported; commit `8ce2700661`, `https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/8ce2700661a28ee944350e2b329bbabb58d2ff83/releaseData/gbOpen/AZE/ADM2/geoBoundaries-AZE-ADM2.geojson`
 - Ərazi: Abşeron rayonu, Bakı — 4,027 km²
 - Lisenziya: OSM datası ODbL, © OpenStreetMap contributors; sərhəd geoBoundaries, CC BY-SA 3.0

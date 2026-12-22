@@ -1,6 +1,6 @@
 {
-  "built_at": "2026-12-22T19:31:22+00:00",
-  "resolution": 9,
+  "built_at": "2026-12-22T21:00:35+00:00",
+  "resolution": 10,
   "extent": "tam sərhəd (Geofabrik azerbaijan-latest)",
   "extent_bounds": null,
   "osm_source": {
@@ -10,8 +10,8 @@
     "data_timestamp": "Tue, 22 Dec 2026 00:11:50 GMT"
   },
   "boundary_source": "geoBoundaries gbOpen AZE ADM2",
-  "cells": 36163,
-  "hex_km2_mean": 0.11133877080577918,
+  "cells": 253197,
+  "hex_km2_mean": 0.015905608551079076,
   "boundary_km2": 4027.242873846589,
   "covered_km2": 4027.242873846589
 }

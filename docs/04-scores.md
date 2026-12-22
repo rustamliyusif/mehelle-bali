@@ -1,28 +1,35 @@
 # 04 — Komponent balları
 
-- Hesablama tarixi (UTC): 2026-12-22T19:37:48+00:00
+- Hesablama tarixi (UTC): 2026-12-22T21:04:18+00:00
 - Giriş: `data/processed/h3_grid.parquet`, `data/processed/03_access.parquet`, `data/raw/*.parquet`
 - Hədlər: `pipeline/config.yaml`
 - Çıxış: `data/processed/04_scores.parquet` (`h3_id` ilə birləşir)
 
 ## 1. Yaşayış maskası
 
-1. **Əsas şərt.** Hexagonun içində ən azı **5 bina** varsa (binanın daxili nöqtəsinə görə; OSM binaları üstəgəl OSM-də olmayan Overture binaları, docs/11-overture.md) və ya `landuse=residential` poliqonları hexagon sahəsinin ən azı **5%**-ni örtürsə.
-2. **İstisna.** `landuse=industrial|commercial|farmland|cemetery|military|quarry|railway` sahənin ≥10%-ni örtür, yaşayış landuse payından böyükdür və hexagonda heç bir yaşayış tipli bina (`building=house|apartments|residential|detached|dormitory|terrace|semidetached_house|bungalow`) yoxdursa, hexagon yaşayış sayılmır.
+Hədlər sahəyə görə verilib (bina/km², ha), ona görə hexagon ölçüsündən asılı deyil. Hazırkı hexagon 0.0159 km²-dir (res 10).
 
-Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır. Bakıda binaların 70%-i `building=yes`-dir, ona görə istisna yalnız açıq yaşayış tag-ı olan binalarla ləğv olunur.
+1. **Sıxlıq.** Hexagonda ən azı 1 bina var və 1-halqalı ətrafında (7 hexagon, 0.11 km²) ən azı **5 bina** var (45 bina/km²). Binalar: OSM üstəgəl OSM-də olmayan Overture binaları (docs/11-overture.md).
+2. **Landuse.** Və ya `landuse=residential` hexagonun ən azı **0.55 ha**-nı örtür (hexagonun 35%-i).
+3. **Qeyri-yaşayış istisnası.** `landuse=industrial|commercial|farmland|cemetery|military|quarry|railway` hexagonun ≥50%-ni örtür, yaşayış landuse payından böyükdür və hexagonda yaşayış tipli bina (`building=house|apartments|residential|detached|dormitory|terrace|semidetached_house|bungalow`) yoxdursa, hexagon çıxarılır.
+4. **Təcrid süzgəci.** Qonşu hexagonlar klasterlərə birləşdirilir. Klaster yalnız bu şərtlərdən biri ödənəndə qalır: ≥50 bina; içində yaşayış landuse-u; ≥3 yaşayış tipli bina; OSM `place` nöqtəsindən ≤700 m məsafədə və ≥10 bina.
+5. **Boşluq doldurma.** 6 qonşusundan ən azı 5-i yaşayış olan hexagon (həyət, küçə) da yaşayış sayılır, qeyri-yaşayış landuse-u üstün deyilsə.
+
+Təcrid süzgəci 40 nümunənin peyk şəkli ilə yoxlanıb (docs/13-res10.md): kiçik, təsdiqlənməmiş klasterlər ferma, yarımstansiya, həbsxana və ya Overture-in boş torpaqda səhv tapdığı binalardır. Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır.
 
 | | Hexagon | % |
 |---|---:|---:|
-| Bina şərti | 8,328 | 23.0 |
-| landuse şərti | 6,977 | 19.3 |
-| Əsas şərt (ən azı biri) | 9,043 | 25.0 |
-| Qeyri-yaşayış landuse istisnası | 1,104 | 3.1 |
-| **Yaşayış** | 7,939 | 22.0 |
-| Yaşayış deyil | 28,224 | 78.0 |
+| Sıxlıq şərti | 48,524 | 19.2 |
+| landuse şərti | 39,120 | 15.5 |
+| Əsas şərt (ən azı biri) | 52,875 | 20.9 |
+| Qeyri-yaşayış landuse istisnası | 3,291 | 1.3 |
+| Təcrid süzgəci ilə çıxan | 1,858 | 0.7 |
+| Boşluq doldurma ilə əlavə olunan | 506 | 0.2 |
+| **Yaşayış** | 48,232 | 19.0 |
+| Yaşayış deyil | 204,965 | 81.0 |
 
-Ərazi üzrə: Abşeron rayonu: 1,234 / 17,246 (7.2%); Bakı: 6,705 / 18,917 (35.4%).
-Binalar: OSM 39,522, Overture-dən əlavə 505,549. OSM-də bina örtüyü zəifdir (01-data-audit), Overture (Microsoft ML Buildings) bu boşluğun bir hissəsini doldurur.
+Ərazi üzrə: Abşeron rayonu: 6,868 / 120,652 (5.7%); Bakı: 41,364 / 132,545 (31.2%).
+Binalar: OSM 39,666, Overture-dən əlavə 506,196. OSM-də bina örtüyü zəifdir (01-data-audit), Overture (Microsoft ML Buildings) bu boşluğun bir hissəsini doldurur.
 
 ## 2. Normallaşdırma (məsafə azalması)
 
@@ -63,46 +70,46 @@ Nəqliyyat: metrosu olmayan ərazilər avtobusla ən çox 80 bal ala bilər. Əm
 
 ## 3. Paylanma (yalnız yaşayış hexagonları)
 
-Yaşayış hexagonu: 7,939. Son beş sütun hər bal aralığına düşən hexagonların faizidir.
+Yaşayış hexagonu: 48,232. Son beş sütun hər bal aralığına düşən hexagonların faizidir.
 
 | Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Nəqliyyat | 13.9 | 0 | 0 | 5 | 22 | 45 | 16.8 | 0.0 | 73% | 14% | 9% | 4% | 0% |
-| Təhsil | 20.8 | 0 | 2 | 13 | 34 | 57 | 4.0 | 0.0 | 60% | 19% | 12% | 7% | 1% |
-| Gündəlik ehtiyac | 23.8 | 1 | 5 | 18 | 38 | 58 | 3.7 | 0.0 | 54% | 23% | 14% | 8% | 1% |
-| Yaşıllıq (park) | 19.5 | 0 | 2 | 9 | 29 | 57 | 5.4 | 0.0 | 67% | 15% | 9% | 5% | 4% |
-| Səs-küy | 87.3 | 49 | 88 | 100 | 100 | 100 | 0.0 | 38.9 | 4% | 4% | 5% | 7% | 80% |
+| Nəqliyyat | 15.7 | 0 | 0 | 6 | 26 | 48 | 13.8 | 0.0 | 70% | 16% | 10% | 4% | 0% |
+| Təhsil | 22.9 | 1 | 2 | 16 | 38 | 60 | 1.9 | 0.0 | 56% | 21% | 13% | 8% | 2% |
+| Gündəlik ehtiyac | 26.5 | 2 | 7 | 21 | 42 | 61 | 1.5 | 0.0 | 48% | 26% | 16% | 9% | 1% |
+| Yaşıllıq (park) | 21.5 | 0 | 3 | 11 | 32 | 61 | 2.5 | 0.0 | 63% | 17% | 10% | 6% | 4% |
+| Səs-küy | 86.9 | 49 | 86 | 99 | 100 | 100 | 0.0 | 37.2 | 4% | 4% | 5% | 8% | 79% |
 
 ### Alt ballar
 
 | Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Metro | 3.2 | 0 | 0 | 0 | 0 | 8 | 82.8 | 0.0 | 93% | 4% | 2% | 1% | 0% |
-| Avtobus | 16.8 | 0 | 0 | 6 | 26 | 54 | 16.1 | 0.0 | 70% | 14% | 9% | 5% | 2% |
-| Məktəb | 24.7 | 0 | 2 | 20 | 43 | 65 | 3.6 | 0.0 | 50% | 23% | 14% | 10% | 3% |
-| Bağça | 16.9 | 0 | 0 | 4 | 29 | 53 | 13.6 | 0.0 | 64% | 19% | 10% | 6% | 1% |
-| Market | 34.1 | 0 | 8 | 31 | 57 | 74 | 5.4 | 0.0 | 39% | 20% | 20% | 16% | 6% |
-| Aptek | 15.9 | 0 | 0 | 2 | 28 | 53 | 19.0 | 0.0 | 69% | 14% | 10% | 6% | 1% |
-| Poliklinika | 21.5 | 0 | 2 | 12 | 34 | 60 | 9.4 | 0.0 | 61% | 19% | 11% | 7% | 3% |
+| Metro | 3.9 | 0 | 0 | 0 | 0 | 14 | 79.7 | 0.0 | 92% | 5% | 2% | 1% | 0% |
+| Avtobus | 18.9 | 0 | 1 | 8 | 31 | 58 | 13.0 | 0.0 | 66% | 15% | 10% | 6% | 3% |
+| Məktəb | 27.1 | 1 | 3 | 22 | 47 | 67 | 1.7 | 0.0 | 45% | 24% | 16% | 11% | 3% |
+| Bağça | 18.7 | 0 | 1 | 5 | 33 | 56 | 11.0 | 0.0 | 61% | 20% | 11% | 7% | 2% |
+| Market | 37.7 | 1 | 12 | 37 | 61 | 76 | 2.5 | 0.0 | 33% | 20% | 21% | 19% | 7% |
+| Aptek | 17.9 | 0 | 0 | 3 | 32 | 56 | 14.5 | 0.0 | 65% | 15% | 12% | 6% | 1% |
+| Poliklinika | 23.9 | 1 | 4 | 15 | 38 | 63 | 6.5 | 0.0 | 57% | 20% | 12% | 8% | 4% |
 
 ### Rayonlar üzrə median bal (yaşayış hexagonları)
 
 | Rayon | Hexagon | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy |
 |---|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 609 | 19 | 23 | 29 | 7 | 97 |
-| Nizami rayonu | 126 | 41 | 58 | 49 | 42 | 93 |
-| Nərimanov rayonu | 127 | 41 | 58 | 60 | 47 | 83 |
-| Nəsimi rayonu | 91 | 53 | 68 | 71 | 56 | 77 |
-| Pirallahı rayonu | 156 | 0 | 2 | 3 | 18 | 100 |
-| Qaradağ rayonu | 683 | 3 | 4 | 8 | 1 | 97 |
-| Sabunçu rayonu | 1,606 | 2 | 11 | 16 | 10 | 100 |
-| Suraxanı rayonu | 686 | 9 | 17 | 24 | 8 | 100 |
-| Səbail rayonu | 235 | 20 | 19 | 20 | 27 | 97 |
-| Xətai rayonu | 229 | 40 | 42 | 42 | 40 | 93 |
-| Xəzər rayonu | 1,620 | 1 | 4 | 13 | 10 | 100 |
-| Yasamal rayonu | 119 | 54 | 59 | 63 | 42 | 82 |
-| *Abşeron rayonu (bütün)* | 1,234 | 5 | 13 | 16 | 3 | 100 |
-| *Bakı (bütün)* | 6,705 | 4 | 13 | 18 | 11 | 99 |
+| Binəqədi rayonu | 4,009 | 22 | 25 | 32 | 9 | 96 |
+| Nizami rayonu | 998 | 42 | 49 | 44 | 38 | 86 |
+| Nərimanov rayonu | 1,076 | 42 | 51 | 53 | 41 | 82 |
+| Nəsimi rayonu | 610 | 53 | 68 | 71 | 57 | 75 |
+| Pirallahı rayonu | 786 | 0 | 1 | 4 | 23 | 100 |
+| Qaradağ rayonu | 3,101 | 7 | 13 | 12 | 4 | 95 |
+| Sabunçu rayonu | 10,207 | 2 | 12 | 17 | 12 | 100 |
+| Suraxanı rayonu | 3,957 | 12 | 23 | 30 | 10 | 100 |
+| Səbail rayonu | 1,442 | 23 | 24 | 24 | 29 | 97 |
+| Xətai rayonu | 1,628 | 42 | 43 | 43 | 42 | 91 |
+| Xəzər rayonu | 9,825 | 1 | 6 | 15 | 13 | 100 |
+| Yasamal rayonu | 871 | 50 | 58 | 63 | 42 | 80 |
+| *Abşeron rayonu (bütün)* | 6,868 | 7 | 17 | 22 | 4 | 100 |
+| *Bakı (bütün)* | 41,364 | 6 | 15 | 21 | 13 | 99 |
 
 ## 4. Nümunə ünvanlar
 
@@ -110,15 +117,13 @@ Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexag
 
 | Yer | Koordinat | h3_id | Yaşayış | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy | İzah |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
-| 28 May m/st | 40.3799, 49.8486 | `892ce581893ffff` | bəli | 70 | 64 | 77 | 70 | 29 | metro 4 dəq, avtobus 2 dəq, park ≥0.5 ha 3 dəq, magistral/rels 34 m |
-| Nəriman Nərimanov m/st | 40.4028, 49.8706 | `892ce580a53ffff` | bəli | 77 | 68 | 76 | 96 | 96 | metro 3 dəq, avtobus 2 dəq, park ≥0.5 ha 0 dəq, magistral/rels 437 m |
-| Əhmədli m/st | 40.3856, 49.9539 | `892ce58e3c7ffff` | bəli | 66 | 69 | 52 | 71 | 50 | metro 5 dəq, avtobus 3 dəq, park ≥0.5 ha 3 dəq, magistral/rels 69 m |
-| Binəqədi qəs. | 40.4679, 49.8280 | `892ce582b87ffff` | bəli | 59 | 57 | 61 | 37 | 100 | metro 60+ dəq, avtobus 2 dəq, park ≥0.5 ha 8 dəq, magistral/rels 691 m |
-| Mərdəkan qəs. | 40.4936, 50.1495 | `892ce5baacbffff` | bəli | 11 | 52 | 65 | 78 | 97 | metro 60+ dəq, avtobus 12 dəq, park ≥0.5 ha 2 dəq, magistral/rels 359 m |
-| Masazır qəs. | 40.4719, 49.7552 | `892ce5821b3ffff` | bəli | 6 | 52 | 51 | 5 | 100 | metro 60+ dəq, avtobus 16 dəq, park ≥0.5 ha 24 dəq, magistral/rels 1008 m |
+| 28 May m/st | 40.3799, 49.8486 | `8a2ce581892ffff` | bəli | 94 | 62 | 72 | 66 | 61 | metro 1 dəq, avtobus 1 dəq, park ≥0.5 ha 3 dəq, magistral/rels 93 m |
+| Nəriman Nərimanov m/st | 40.4028, 49.8706 | `8a2ce580a52ffff` | bəli | 87 | 69 | 82 | 89 | 96 | metro 2 dəq, avtobus 1 dəq, park ≥0.5 ha 1 dəq, magistral/rels 327 m |
+| Əhmədli m/st | 40.3856, 49.9539 | `8a2ce58e3c5ffff` | bəli | 74 | 74 | 61 | 77 | 33 | metro 4 dəq, avtobus 4 dəq, park ≥0.5 ha 2 dəq, magistral/rels 39 m |
+| Binəqədi qəs. | 40.4679, 49.8280 | `8a2ce582b857fff` | bəli | 75 | 64 | 70 | 32 | 100 | metro 60+ dəq, avtobus 0 dəq, park ≥0.5 ha 9 dəq, magistral/rels 776 m |
+| Mərdəkan qəs. | 40.4936, 50.1495 | `8a2ce5baaca7fff` | bəli | 8 | 60 | 55 | 42 | 98 | metro 60+ dəq, avtobus 14 dəq, park ≥0.5 ha 7 dəq, magistral/rels 409 m |
+| Masazır qəs. | 40.4719, 49.7552 | `8a2ce5821b0ffff` | bəli | 4 | 58 | 46 | 4 | 100 | metro 60+ dəq, avtobus 18 dəq, park ≥0.5 ha 26 dəq, magistral/rels 1130 m |
 
 ## 5. Məhdudiyyətlər
 
 - Səs-küy proksisi düz məsafədir: yolun hündürlüyü, tıxac, binaların ekran effekti və hərəkət intensivliyi nəzərə alınmır.
-- Bal BBBike kəsiyi ilə məhdud datadan hesablanıb (02-h3-grid). Kəsik kənarındakı hexagonlarda ballar aşağı çıxa bilər.
-- Yaşıllıq hələlik yalnız parka məsafədir. NDVI ilə 500 m radiusda yaşıllıq faizi 5-ci mərhələdə əlavə olunacaq.
