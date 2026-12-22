@@ -81,6 +81,10 @@ function rows(columns: number[][], scale: number): Scores[] {
   return Array.from({ length: columns[0].length }, (_, i) => columns.map((c) => (c[i] < 0 ? null : c[i] / scale)));
 }
 
+export function chunkPath(parent: string, hash: string): string {
+  return `r10/${parent.slice(0, 7)}-${hash}.json`;
+}
+
 export function validWeights(w: Weights): boolean {
   let sum = 0;
   for (const k of COMPONENT_KEYS) {
@@ -158,7 +162,7 @@ export class Dataset {
     let p = this.chunks.get(parent);
     if (!p) {
       p = this.keep(
-        this.load<ChunkFile>(`r10/${parent.slice(0, 7)}-${meta[0]}.json`).then((file) => {
+        this.load<ChunkFile>(chunkPath(parent, meta[0])).then((file) => {
           let pos = 0;
           const ids = file.pos.map((d) => this.h3.childPosToCell((pos += d), parent, this.manifest.resolution));
           return { ...this.layer(ids, file.level, rows(file.s, 10)), row: new Map(ids.map((id, i) => [id, i])), file };

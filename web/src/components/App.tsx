@@ -133,7 +133,9 @@ export default function App() {
   useEffect(() => {
     const ctrl = new AbortController();
     if (DATA_MODE === "static") {
-      warmUp();
+      const q = new URLSearchParams(window.location.search);
+      const p = parsePoint(q.get("lat"), q.get("lon"));
+      warmUp([...parseCompare(q.get("cmp")), ...(p ? [p] : [])], !onboardingOpenInitial());
       fetchInfo(ctrl.signal)
         .then(setInfo)
         .catch((e) => {

@@ -1,7 +1,7 @@
 import manifestJson from "../../../public/data/manifest.json";
 import type { HexFeatureCollection, Info, LatLon, PlaceLookup, ScoreResponse } from "../api.ts";
 import type { Weights } from "../weights.ts";
-import { Dataset, type BBox, type Manifest } from "./dataset.ts";
+import { chunkPath, Dataset, type BBox, type Manifest } from "./dataset.ts";
 
 const BUNDLED = manifestJson as unknown as Manifest;
 
@@ -11,8 +11,19 @@ class HttpError extends Error {
   }
 }
 
+const early = new Map<string, Promise<Response>>();
+
+function prefetch(path: string): void {
+  if (early.has(path)) return;
+  const p = fetch(`/data/${path}`);
+  early.set(path, p);
+  p.catch(() => early.delete(path));
+}
+
 async function load<T>(path: string): Promise<T> {
-  const res = await fetch(`/data/${path}`);
+  const started = early.get(path);
+  early.delete(path);
+  const res = await (started ?? fetch(`/data/${path}`));
   if (!res.ok) throw new HttpError(res.status);
   return (await res.json()) as T;
 }
@@ -43,8 +54,15 @@ export function staticInfo(): Info {
   return BUNDLED.info;
 }
 
-export function warmUp(): void {
-  void withData((d) => d.agg()).catch(() => {});
+export function warmUp(points: LatLon[], ready: boolean): void {
+  if (points.length) {
+    for (const [id, [hash, west, south, east, north]] of Object.entries(BUNDLED.r10)) {
+      if (points.some((p) => p.lon >= west && p.lon <= east && p.lat >= south && p.lat <= north)) prefetch(chunkPath(id, hash));
+    }
+  } else {
+    prefetch(`agg-${BUNDLED.agg}.json`);
+  }
+  if (ready || points.length) void withData(async () => {}).catch(() => {});
 }
 
 const places = new Map<string, PlaceLookup>();

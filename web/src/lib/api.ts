@@ -1,5 +1,6 @@
 import { COMPONENT_KEYS, type ComponentKey, type WeightLimits, type Weights } from "./weights";
 import { DATA_MODE } from "./dataMode";
+import * as staticData from "./static/client";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -116,11 +117,10 @@ async function getJson<T>(path: string, signal?: AbortSignal, base = API_URL): P
 }
 
 const isStatic = DATA_MODE === "static";
-const staticClient = () => import("./static/client");
 
-async function fromStatic<T>(run: (c: Awaited<ReturnType<typeof staticClient>>) => T | Promise<T>, signal?: AbortSignal): Promise<T> {
+async function fromStatic<T>(run: () => T | Promise<T>, signal?: AbortSignal): Promise<T> {
   try {
-    const r = await run(await staticClient());
+    const r = await run();
     signal?.throwIfAborted();
     return r;
   } catch (e) {
@@ -141,23 +141,22 @@ export function fetchHealth(signal?: AbortSignal) {
 }
 
 export function fetchScore(p: LatLon, w: Weights, signal?: AbortSignal) {
-  if (isStatic) return fromStatic((c) => c.staticScore(p, w), signal);
+  if (isStatic) return fromStatic(() => staticData.staticScore(p, w), signal);
   return getJson<ScoreResponse>(`/score?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}&${weightQuery(w)}`, signal);
 }
 
 export async function fetchPlace(score: ScoreResponse, signal?: AbortSignal): Promise<ScoreResponse> {
-  const c = await staticClient();
   const p = score.query!;
   const place = await getJson<PlaceLookup>(`/api/place?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}`, signal, "").catch((e) => {
     if (isAbort(e)) throw e;
     return null;
   });
-  if (place) c.rememberPlace(p, place);
-  return c.withPlace(score, place);
+  if (place) staticData.rememberPlace(p, place);
+  return staticData.withPlace(score, place);
 }
 
 export function fetchHexes(bbox: [number, number, number, number], zoom: number, w: Weights, signal?: AbortSignal) {
-  if (isStatic) return fromStatic((c) => c.staticHexes(bbox, zoom, w), signal);
+  if (isStatic) return fromStatic(() => staticData.staticHexes(bbox, zoom, w), signal);
   return getJson<HexFeatureCollection>(`/hexes?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&zoom=${zoom}&${weightQuery(w)}`, signal);
 }
 
@@ -199,11 +198,11 @@ export interface Info {
   attribution: string;
 }
 
-export function warmUp() {
-  if (isStatic) void staticClient().then((c) => c.warmUp());
+export function warmUp(points: LatLon[], ready: boolean) {
+  if (isStatic) staticData.warmUp(points, ready);
 }
 
 export function fetchInfo(signal?: AbortSignal) {
-  if (isStatic) return fromStatic((c) => c.staticInfo(), signal);
+  if (isStatic) return fromStatic(() => staticData.staticInfo(), signal);
   return getJson<Info>("/", signal);
 }
