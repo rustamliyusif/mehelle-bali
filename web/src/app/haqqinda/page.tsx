@@ -55,7 +55,7 @@ const LIMITS = [
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
   "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat datası yoxdur, orada istilik komponenti çıxarılır.",
   "Bal mənzilin özünü (təmir, mərtəbə, qiymət) deyil, ətrafını qiymətləndirir.",
-  "Bal hər hexagon (təxminən 0.1 km², H3 resolution 9) üçün bir dəfə hesablanır. Eyni hexagondakı ünvanlar eyni balı alır.",
+  "Bal hər H3 hexagonu üçün bir dəfə hesablanır. Eyni hexagondakı ünvanlar eyni balı alır. Uzaq zoom-da xəritə daha iri hexagonların ortalamasını göstərir.",
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -97,7 +97,7 @@ export default function AboutPage() {
 
         <Section id="how" title="Bal necə hesablanır">
           <ol className="list-decimal space-y-2 pl-5 text-sm text-fg-muted">
-            <li>Bakı və Abşeron H3 hexagonlarına bölünür (resolution 9, hər biri təxminən 0.1 km²). Yalnız yaşayış binası olan hexagonlar bal alır.</li>
+            <li>Bakı və Abşeron H3 hexagonlarına bölünür (ölçüsü aşağıdakı «Hexagon sayı» sətrindədir). Yalnız yaşayış binası olan hexagonlar bal alır.</li>
             <li>Hər hexagonun mərkəzindən OSM piyada şəbəkəsi üzrə ən yaxın obyektlərə vaxt hesablanır.</li>
             <li>Vaxt eksponensial azalma ilə 0–100 bala çevrilir: obyekt nə qədər yaxındırsa, bal o qədər yüksəkdir, amma heç vaxt kəskin sıfırlanmır.</li>
             <li>Komponentlər çəkili ortalama ilə birləşir. Ən zəif komponentlərin kiçik əlavə payı bir pis tərəfin (məsələn, magistral yanında olmaq) balda hiss olunmasını təmin edir.</li>

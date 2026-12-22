@@ -6,7 +6,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 
 ## Necə işləyir
 
-1. **Grid.** Bakı və Abşeron Uber H3 hexagonlarına (resolution 9, ~0.1 km²) bölünüb: 18,121 hexagon, onlardan 6,893-ü yaşayış ərazisidir. Bal yalnız yaşayış hexagonlarına verilir və əvvəlcədən hesablanır.
+1. **Grid.** Bakı və Abşeron Uber H3 hexagonlarına (resolution 10, ~0.016 km²) bölünür: ~253 min hexagon, onlardan ~48 mini yaşayış ərazisidir (dəqiq say: [docs/13-res10.md](docs/13-res10.md)). Xəritə uzaq zoom-da resolution 9 ortalamasını göstərir. Bal yalnız yaşayış hexagonlarına verilir və əvvəlcədən hesablanır.
 2. **Piyada əlçatanlıq.** OSM piyada şəbəkəsi üzərində hər hexagon mərkəzindən metro, avtobus dayanacağı, məktəb, bağça, market, aptek, poliklinika və parka qədər piyada vaxtı hesablanır (multi-source Dijkstra, 4.8 km/s).
 3. **Komponentlər** (hər biri 0–100):
 

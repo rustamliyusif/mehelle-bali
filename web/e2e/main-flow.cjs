@@ -419,6 +419,43 @@ async function basemap(browser, errors) {
   await ctx.close();
 }
 
+async function zoomTiers(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const calls = [];
+  page.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === "/hexes" && r.method() === "GET") calls.push({ zoom: Number(u.searchParams.get("zoom")), bbox: u.searchParams.get("bbox").split(",").map(Number) });
+  });
+  const health = page.waitForResponse((r) => new URL(r.url()).pathname === "/hexes");
+  await page.goto(BASE);
+  const api = new URL((await health).url()).origin;
+  const native = (await (await page.request.get(`${api}/health`)).json()).resolution ?? 9;
+  const map = page.locator('[data-testid="map"]');
+  await settle(page);
+  assert(calls.length > 0 && calls.every((c) => c.zoom < 13), "zoom: uzaq görünüşdə yalnız zoom<13 sorğusu gedir");
+  assert((await map.getAttribute("data-hex-res")) === "9", "zoom: uzaq görünüşdə res 9 hexagonları");
+
+  const far = calls.length;
+  const { x, y, width, height } = await map.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120);
+  await page.waitForFunction((n) => document.querySelector('[data-testid="map"]').getAttribute("data-hex-res") === n, String(native), { timeout: 15000 });
+  await settle(page);
+  const near = calls.slice(far).filter((c) => c.zoom >= 13);
+  assert(near.length >= 1 && near.length <= 3, `zoom: yaxınlaşdıqda sorğular debounce olunur (12 təkər addımı, ${near.length} sorğu)`);
+  const last = near[near.length - 1].bbox;
+  assert(last[2] - last[0] < 0.25 && last[3] - last[1] < 0.15, "zoom: yaxın görünüşdə yalnız görünən ərazi istənilir");
+  assert(Number(await map.getAttribute("data-hex-count")) > 0, `zoom: yaxın görünüşdə res ${native} hexagonları görünür`);
+
+  for (let i = 0; i < 24; i++) await page.mouse.wheel(0, 120);
+  await page.waitForFunction(() => document.querySelector('[data-testid="map"]').getAttribute("data-hex-res") === "9", null, { timeout: 15000 });
+  assert(true, "zoom: uzaqlaşdıqda res 9 aqreqatı qayıdır");
+  await ctx.close();
+}
+
 async function screenshots(browser) {
   fs.mkdirSync(OUT, { recursive: true });
   const shots = [
@@ -458,6 +495,7 @@ async function screenshots(browser) {
     await compare(browser, errors);
     await mobileSheet(browser, errors);
     await basemap(browser, errors);
+    await zoomTiers(browser, errors);
     if (SHOTS) await screenshots(browser);
     assert(errors.length === 0, `səhifədə JS xətası yoxdur${errors.length ? `: ${errors.join(" | ")}` : ""}`);
     console.log(`\n${passed} yoxlama keçdi`);

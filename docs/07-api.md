@@ -1093,7 +1093,9 @@ Status `200`
 }
 ```
 
-## GET /hexes?bbox=minlon,minlat,maxlon,maxlat
+## GET /hexes?bbox=minlon,minlat,maxlon,maxlat&zoom=
+
+`zoom` isteğe bağlıdır: < 13 və ya verilməyib → res 9 aqreqatı, ≥ 13 → datanın öz resolution-u (res 10). Cavabda `resolution` sahəsi var. Data res 9 olanda hər zoom res 9 qaytarır. `/hex/{h3_id}` hər iki resolution-un ID-sini qəbul edir. Ətraflı: docs/13-res10.md.
 
 Xəritə üçün GeoJSON `FeatureCollection`. Yalnız mərkəzi bbox-a düşən yaşayış hexagonları qaytarılır. Hər feature-un `properties`-ində `h3_id`, `final_score`, `reliability`, `best` və `worst` var. `best`/`worst` cari çəkilərlə ən güclü və ən zəif komponentin açarıdır (yalnız datası olan və çəkisi > 0 olan komponentlərdən; xəritədəki hover tooltip-i üçün). Limit 20,000 feature-dur, bütün grid bu limitə sığır. Yanlış bbox üçün 422, limiti aşanda 413 qaytarılır. Nümunədə yalnız ilk feature göstərilib.
 

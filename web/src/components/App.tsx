@@ -210,8 +210,9 @@ function MapApp({ info }: { info: Info }) {
   const effWeights = useDebounced(weights, 200);
   const validWeights = weightsSum(effWeights) > 0;
 
-  const [bbox, setBbox] = useState<[number, number, number, number] | null>(null);
-  const debBbox = useDebounced(bbox, 300);
+  const [view, setView] = useState<{ bbox: [number, number, number, number]; zoom: number } | null>(null);
+  const debView = useDebounced(view, 300);
+  const onBoundsChange = useCallback((bbox: [number, number, number, number], zoom: number) => setView({ bbox, zoom }), []);
   const [hexes, setHexes] = useState<HexFeatureCollection | null>(null);
   const [hexLoadedKey, setHexLoadedKey] = useState<string | null>(null);
   const [hexRetry, setHexRetry] = useState(0);
@@ -269,8 +270,8 @@ function MapApp({ info }: { info: Info }) {
     return point ? JSON.stringify(["s", point, effWeights, retry]) : null;
   }, [compareMode, point, cmpPoints, effWeights, validWeights, retry]);
   const loading = requestKey !== null && requestKey !== loadedKey;
-  const hexKey = JSON.stringify([debBbox, effWeights, hexRetry]);
-  const hexLoading = hexVisible && validWeights && debBbox !== null && hexKey !== hexLoadedKey;
+  const hexKey = JSON.stringify([debView, effWeights, hexRetry]);
+  const hexLoading = hexVisible && validWeights && debView !== null && hexKey !== hexLoadedKey;
 
   useEffect(() => {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
@@ -328,10 +329,10 @@ function MapApp({ info }: { info: Info }) {
   }, []);
 
   useEffect(() => {
-    if (!hexVisible || !debBbox || !validWeights) return;
+    if (!hexVisible || !debView || !validWeights) return;
     const ctrl = new AbortController();
     const key = hexKey;
-    getHexes(debBbox, effWeights, ctrl.signal)
+    getHexes(debView.bbox, debView.zoom, effWeights, ctrl.signal)
       .then(({ data }) => {
         setHexes(data);
         setHexLoadedKey(key);
@@ -346,7 +347,7 @@ function MapApp({ info }: { info: Info }) {
         });
       });
     return () => ctrl.abort();
-  }, [debBbox, effWeights, validWeights, hexVisible, hexRetry, hexKey, toast]);
+  }, [debView, effWeights, validWeights, hexVisible, hexRetry, hexKey, toast]);
 
   useEffect(() => {
     if (compareMode || !point || !validWeights) return;
@@ -584,7 +585,7 @@ function MapApp({ info }: { info: Info }) {
         selected={selectedGeom}
         markers={markers}
         flyTo={flyTo}
-        onBoundsChange={setBbox}
+        onBoundsChange={onBoundsChange}
         onMapClick={pick}
         onLocate={locate}
         locating={locating}

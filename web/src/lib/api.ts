@@ -49,6 +49,9 @@ export interface ScoreResponse {
   sources?: string;
   computed_at?: string;
   message?: string;
+  resolution?: number;
+  aggregated_from?: number;
+  snap_m?: number;
 }
 
 export interface CompareResponse {
@@ -81,6 +84,7 @@ export interface HexFeatureCollection {
     properties: { h3_id: string; final_score: number | null; reliability: Reliability; best?: ComponentKey | null; worst?: ComponentKey | null };
   }[];
   count: number;
+  resolution?: number;
 }
 
 function weightQuery(w: Weights): string {
@@ -133,8 +137,8 @@ export function fetchCompare(a: LatLon, b: LatLon, w: Weights, signal?: AbortSig
   return getJson<CompareResponse>(`/compare?a=${q(a)}&b=${q(b)}&${weightQuery(w)}`, signal);
 }
 
-export function fetchHexes(bbox: [number, number, number, number], w: Weights, signal?: AbortSignal) {
-  return getJson<HexFeatureCollection>(`/hexes?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&${weightQuery(w)}`, signal);
+export function fetchHexes(bbox: [number, number, number, number], zoom: number, w: Weights, signal?: AbortSignal) {
+  return getJson<HexFeatureCollection>(`/hexes?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&zoom=${zoom}&${weightQuery(w)}`, signal);
 }
 
 export function fetchSearch(q: string, signal?: AbortSignal) {
@@ -167,6 +171,7 @@ export interface Info {
   name: string;
   hexagons: number;
   residential: number;
+  resolution?: number;
   default_weights: Weights;
   config: ScoringConfig;
   sources: string;

@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from api.store import COMPONENTS, Store  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "pipeline"))
+from gridlib import ring_k  # noqa: E402
+
 OUT = ROOT / "data" / "processed"
 DOCS = ROOT / "docs"
 
@@ -43,6 +46,10 @@ ADDRESSES = [
 ]
 
 
+HALO_KM2 = 0.78
+MIN_SETTLEMENT_KM2 = 2.2
+
+
 def group_of(v: float) -> str | None:
     if v is None or np.isnan(v):
         return None
@@ -52,7 +59,8 @@ def group_of(v: float) -> str | None:
     return None
 
 
-def nearest_residential(store: Store, h3_id: str, max_k: int = 3) -> tuple[str | None, int]:
+def nearest_residential(store: Store, h3_id: str, max_m: float = 1000) -> tuple[str | None, int]:
+    max_k = round(max_m / (h3.average_hexagon_edge_length(store.res, unit="m") * 3 ** 0.5))
     for k in range(max_k + 1):
         ring = [c for c in h3.grid_ring(h3_id, k) if store.row(c) is not None and store.residential[store.row(c)]]
         if ring:
@@ -62,7 +70,7 @@ def nearest_residential(store: Store, h3_id: str, max_k: int = 3) -> tuple[str |
 
 
 def ring_mean(store: Store, h3_id: str, w: dict) -> float:
-    rows = [store.row(c) for c in h3.grid_disk(h3_id, 1)]
+    rows = [store.row(c) for c in h3.grid_disk(h3_id, ring_k(HALO_KM2, h3.average_hexagon_area(store.res)))]
     rows = np.array([r for r in rows if r is not None and store.residential[r]])
     if len(rows) == 0:
         return float("nan")
@@ -125,7 +133,8 @@ def units(store: Store) -> dict[str, np.ndarray]:
     return out
 
 
-def settlements(store: Store, min_hex: int = 20) -> dict[str, np.ndarray]:
+def settlements(store: Store) -> dict[str, np.ndarray]:
+    min_hex = round(MIN_SETTLEMENT_KM2 / h3.average_hexagon_area(store.res))
     df = store.df[store.residential]
     sizes = df.groupby("place").size()
     keep = sizes[sizes >= min_hex].index
@@ -212,6 +221,7 @@ def md_table(df: pd.DataFrame, cols: list[tuple[str, str]]) -> list[str]:
     return L
 
 
+HAND_NOTE = "> Bu bölmə res 9 mərhələsində əl ilə yazılıb, rəqəmləri həmin versiyaya aiddir. Res 10 nəticələri: docs/13-res10.md."
 HAND_HEAD = "## 9. Nəticələr və bilinən məhdudiyyətlər\n"
 OLD_HAND_HEADS = ["## 8. Nəticələr və bilinən məhdudiyyətlər\n"]
 DECAY_HEAD = "## 6. Doyma düzəlişi: əvvəl və sonra\n"
@@ -239,7 +249,7 @@ def bar(pct: float, scale: float = 1.0) -> str:
 
 def decay_section(store: Store, cfg: dict, val: pd.DataFrame) -> list[str]:
     old_doc = (DOCS / "09-validation.md").read_text() if (DOCS / "09-validation.md").exists() else ""
-    if not BEFORE.exists():
+    if not BEFORE.exists() or h3.get_resolution(pd.read_parquet(BEFORE, columns=["h3_id"])["h3_id"].iloc[0]) != store.res:
         if DECAY_HEAD in old_doc:
             body = old_doc.split(DECAY_HEAD, 1)[1].split("\n## 7. ", 1)[0]
             return [DECAY_HEAD + body.rstrip() + "\n"]
@@ -360,31 +370,24 @@ def decay_section(store: Store, cfg: dict, val: pd.DataFrame) -> list[str]:
 def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
     sc = pd.read_parquet(OUT / "04_scores.parquet")
     res = store.df[store.residential]
-    rc = yaml_cfg()["residential"]
     ok = val[val["final"].notna()]
     ordinal = ok["expected"].map(GROUP_ORDER.index)
     rho = spearmanr(ordinal, ok["final"]).statistic
     L = ["# 09 — Validasiya\n"]
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     L.append("- Skript: `pipeline/09_validation.py`; çıxışlar `data/processed/09_validation.csv`, `09_validation.json`, `09_bus_whatif.csv`")
-    L.append(f"- Data: `06_final.parquet` ({len(store.df):,} hexagon, {int(store.residential.sum()):,} yaşayış), default çəkilər "
+    L.append(f"- Data: `06_final.parquet` ({len(store.df):,} hexagon, res {store.res}, {int(store.residential.sum()):,} yaşayış), default çəkilər "
              + ", ".join(f"{COMPONENTS[k][1]} {v:.0f}" for k, v in store.default_weights.items()) + "\n")
 
     L.append("## 1. Yaşayış maskası\n")
-    ex = rc["exclude"]
-    L.append(f"Maskaya iki dəyişiklik edildi (04-scores, `config.yaml` → `residential`):\n")
-    L.append(f"1. `landuse={'|'.join(ex['landuse'])}` poliqonları (OSM-dən yeni `landuse_nonres` kateqoriyası, "
-             f"{len(gpd_read('landuse_nonres')):,} obyekt) hexagonun ≥{ex['min_share'] * 100:.0f}%-ni örtür, yaşayış landuse payından böyükdür "
-             "və hexagonda yaşayış tipli bina yoxdursa, hexagon yaşayış sayılmır.")
-    L.append(f"2. `landuse=residential` şərti üçün kəsişmə kifayət deyil, poliqon hexagonun ≥{rc['min_landuse_share'] * 100:.0f}%-ni örtməlidir. "
-             "Əvvəlki ən aşağı 10 siyahısında hexagonlar yaşayış poliqonunun kənarına toxunduğu üçün maskaya düşürdü (06-final).\n")
+    L.append("Qaydalar və hədlər: docs/04-scores.md (`config.yaml` → `residential`). Res 9 ilə müqayisə: docs/13-res10.md.\n")
     L.append("| | Hexagon |")
     L.append("|---|---:|")
-    L.append("| Əvvəlki maska (8-ci mərhələ) | 7,638 |")
-    base = int(((sc["n_buildings"] >= rc["min_buildings"]) | sc["residential_landuse"]).sum())
-    L.append(f"| `landuse=residential` yalnız kənarı ilə toxunan (<{rc['min_landuse_share'] * 100:.0f}%), binası 5-dən az | {7638 - base:,} |")
+    L.append(f"| Sıxlıq və ya landuse şərti | {int((sc['building_rule'] | sc['residential_landuse']).sum()):,} |")
     L.append(f"| Qeyri-yaşayış landuse istisnası ilə çıxan | {int(sc['excluded_nonres'].sum()):,} |")
-    L.append(f"| **Yeni maska** | {int(sc['is_residential'].sum()):,} |")
+    L.append(f"| Təcrid süzgəci ilə çıxan | {int(sc['excluded_isolated'].sum()):,} |")
+    L.append(f"| Boşluq doldurma ilə əlavə olunan | {int(sc['filled'].sum()):,} |")
+    L.append(f"| **Yaşayış** | {int(sc['is_residential'].sum()):,} |")
     L.append("")
     low = res.nsmallest(10, "final_score")
     L.append("Yeni ən aşağı 10 yaşayış hexagonu:\n")
@@ -413,7 +416,7 @@ def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
     L.append("## 3. 20 tanınmış ünvan\n")
     L.append("Qruplar: **yüksək** ≥70, **orta** 45–70, **aşağı** <45. Gözlənilən qrup ünvanın ümumi təsvirinə görə öncədən yazılıb "
              "(sütun \"Niyə\"), sonra bal hesablanıb. Nöqtə axtarışın ilk uyğun nəticəsidir (metro stansiyası və ya OSM `place` nöqtəsi). "
-             "Nöqtə yaşayış hexagonuna düşmürsə, ən yaxın yaşayış hexagonu götürülür (`k`). \"Halqa\" hexagon və 6 qonşusunun ortalamasıdır.\n")
+             f"Nöqtə yaşayış hexagonuna düşmürsə, ən yaxın yaşayış hexagonu götürülür (`k`). \"Halqa\" {HALO_KM2} km²-lik qonşuluğun ortalamasıdır.\n")
     t = val.copy()
     t["grp"] = t["actual"].fillna("—")
     t["ok"] = t["match"].map({True: "✓", False: "✗"})
@@ -458,7 +461,7 @@ def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
     L.append("### 5.1. Rayonlar (OSM-də poliqonu tam olan 5 rayon)\n")
     L.append("Baza sıralama: " + " > ".join(f"{k} ({v:.1f})" for k, v in base_r.items()) + "\n")
     L.extend(sens_table(sens_r, with_order=True))
-    L.append(f"\n### 5.2. Məhəllələr (ən yaxın OSM `place` üzrə, ≥20 yaşayış hexagonu olan {n_settl} vahid)\n")
+    L.append(f"\n### 5.2. Məhəllələr (ən yaxın OSM `place` üzrə, ≥{MIN_SETTLEMENT_KM2} km² yaşayış sahəsi olan {n_settl} vahid)\n")
     L.extend(sens_table(sens_s, with_order=False))
     L.append("")
 
@@ -486,6 +489,8 @@ def write_doc(store, val, base_r, sens_r, base_s, sens_s, whatif, n_settl):
                 prev = txt.split(head, 1)[1].strip()
                 break
     L.append(HAND_HEAD)
+    prev = prev.removeprefix(HAND_NOTE).strip()
+    L.append(HAND_NOTE + "\n")
     L.append(prev or "<!-- FINDINGS -->")
     out.write_text("\n".join(L) + "\n")
 
@@ -506,11 +511,6 @@ def yaml_cfg():
     import yaml
     from api.store import CONFIG_PATH
     return yaml.safe_load(CONFIG_PATH.read_text())
-
-
-def gpd_read(name):
-    import geopandas as gpd
-    return gpd.read_parquet(ROOT / "data" / "raw" / f"{name}.parquet")
 
 
 def main():

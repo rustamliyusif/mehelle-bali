@@ -78,7 +78,7 @@ interface Props {
   selected: GeoJSON.Polygon | null;
   markers: MapMarker[];
   flyTo: { point: LatLon; seq: number } | null;
-  onBoundsChange: (bbox: [number, number, number, number]) => void;
+  onBoundsChange: (bbox: [number, number, number, number], zoom: number) => void;
   onMapClick: (p: LatLon) => void;
   onLocate: () => void;
   locating: boolean;
@@ -212,7 +212,7 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       paint: {
         "line-color": hexLine,
         "line-opacity": sat ? cssNumber("--map-sat-hex-outline-opacity", 0.35) : cssNumber("--map-hex-outline-opacity", 0.12),
-        "line-width": sat ? ["interpolate", ["linear"], ["zoom"], 12, 0.15, 16, 0.5] : ["interpolate", ["linear"], ["zoom"], 12, 0.3, 16, 1],
+        "line-width": sat ? ["interpolate", ["linear"], ["zoom"], 12, 0.15, 16, 0.5] : ["interpolate", ["linear"], ["zoom"], 12, 0.3, 13, 0.2, 16, 1],
       },
     },
     before,
@@ -305,7 +305,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
 
     const emitBounds = () => {
       const b = map.getBounds();
-      cbRef.current.onBoundsChange([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+      cbRef.current.onBoundsChange([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], map.getZoom());
     };
 
     map.on("style.load", () => {
@@ -402,6 +402,8 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
     (map.getSource("hexes") as GeoJSONSource | undefined)?.setData(withColors(hexes));
+    if (hexes?.resolution) containerRef.current?.setAttribute("data-hex-res", String(hexes.resolution));
+    containerRef.current?.setAttribute("data-hex-count", String(hexes?.count ?? 0));
   }, [hexes]);
 
   useEffect(() => {

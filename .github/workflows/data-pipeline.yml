@@ -78,9 +78,10 @@ jobs:
       - name: Keep previous results for comparison
         run: |
           mkdir -p "$RUNNER_TEMP/prev"
-          for f in 03_access 04_scores 06_final; do
+          for f in h3_grid 03_access 04_scores 05_satellite 06_final search_index reverse_index; do
             cp "data/processed/$f.parquet" "$RUNNER_TEMP/prev/$f.parquet" || true
           done
+          cp data/processed/regions.geojson data/processed/h3_grid_meta.json "$RUNNER_TEMP/prev/" || true
           cp docs/11-overture.md "$RUNNER_TEMP/prev/11-overture.md" 2>/dev/null || true
 
       - name: 01 fetch OSM
@@ -124,15 +125,6 @@ jobs:
 
       - name: 02 H3 grid
         run: pipeline/measure.sh 02_h3_grid
-
-      - name: 03 access parity (OSM-only POI)
-        continue-on-error: true
-        env:
-          MB_ACCESS_POI: osm
-          MB_ACCESS_OUT: ${{ runner.temp }}/03_access_osm.parquet
-        run: |
-          pipeline/measure.sh 03_access 03_access_parity
-          uv run python pipeline/parity_03.py "$RUNNER_TEMP/prev/03_access.parquet" "$RUNNER_TEMP/03_access_osm.parquet"
 
       - name: 03 access
         run: pipeline/measure.sh 03_access
@@ -179,8 +171,14 @@ jobs:
       - name: 08 reverse index
         run: pipeline/measure.sh 08_reverse_index
 
+      - name: 09 validation
+        run: pipeline/measure.sh 09_validation
+
       - name: Tests
         run: pipeline/measure.sh pytest
+
+      - name: 13 res 9 / res 10 report
+        run: pipeline/measure.sh 13_res10_report
 
       - name: Summary
         if: always()

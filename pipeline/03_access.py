@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +15,9 @@ import pandas as pd
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from shapely.geometry import Point
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gridlib import RES, load_grid
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -285,7 +289,7 @@ def sample_points(grid):
     out = []
     ids = set(grid["h3_id"])
     for r in rows:
-        c = h3.latlng_to_cell(r["lat"], r["lon"], 9)
+        c = h3.latlng_to_cell(r["lat"], r["lon"], RES)
         if c in ids:
             out.append({**r, "h3_id": c})
     return pd.DataFrame(out)
@@ -293,7 +297,7 @@ def sample_points(grid):
 
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
-    grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    grid = load_grid()
     boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
 
     print("building walk graph ...", flush=True)
@@ -305,7 +309,7 @@ def main():
 
     centers = gpd.GeoSeries(gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
     hex_snap, hex_s = tree.query(np.c_[centers.x, centers.y])
-    hex_node = snap_idx[hex_s]
+    uniq_node, back = np.unique(snap_idx[hex_s], return_inverse=True)
     hex_snap_min = hex_snap / M_PER_MIN
     res = pd.DataFrame({"h3_id": grid["h3_id"], "snap_m": hex_snap.round(1)})
 
@@ -325,32 +329,32 @@ def main():
         if all_src:
             d, _, src_of = dijkstra(A, directed=False, indices=all_src, min_only=True, limit=NEAREST_LIMIT_MIN,
                                     return_predecessors=True)
-            near = d[hex_node] + hex_snap_min
-            near[~np.isfinite(d[hex_node])] = np.nan
+            dh = d[uniq_node][back]
+            near = np.where(np.isfinite(dh), dh + hex_snap_min, np.nan)
             if cat == "metro":
                 owner = {}
                 for o, ns in sorted(objs.items()):
                     for n in ns:
                         owner[n] = f"{owner[n]} / {o}" if n in owner and o not in owner[n] else owner.get(n, o)
-                src_hex = src_of[hex_node]
+                src_hex = src_of[uniq_node][back]
                 res["metro_name"] = [owner.get(int(x)) if np.isfinite(v) and x >= 0 else None for x, v in zip(src_hex, near)]
         else:
             near = np.full(len(grid), np.nan)
         res[f"{cat}_min"] = np.round(near, 1)
-        counts = {t: np.zeros(len(grid), dtype=np.int32) for t in THRESHOLDS}
+        counts = {t: np.zeros(len(uniq_node), dtype=np.int32) for t in THRESHOLDS}
         for src in objs.values():
             d = dijkstra(A, directed=False, indices=src, min_only=True, limit=max(THRESHOLDS))
-            dh = d[hex_node]
+            dh = d[uniq_node]
             for t in THRESHOLDS:
                 counts[t] += dh <= t
         for t in THRESHOLDS:
-            res[f"{cat}_n{t}"] = counts[t]
+            res[f"{cat}_n{t}"] = counts[t][back]
         cat_stats[cat] = notes
 
     if os.environ.get("MB_ACCESS_OUT"):
         res.to_parquet(os.environ["MB_ACCESS_OUT"], index=False)
         return
-    res.to_parquet(OUT / "03_access.parquet", index=False)
+    res.to_parquet(OUT / "03_access.parquet", index=False, compression="zstd")
     write_doc(meta, grid, res, cat_stats, filt, how, A.shape[0], A.nnz // 2, net_km)
 
 
@@ -358,7 +362,7 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L = ["# 03 — Piyada əlçatanlığı (multi-source Dijkstra)\n"]
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     L.append(f"- OSM mənbəyi: {meta['source']['name']} ({meta['source'].get('data_timestamp') or meta['fetched_at']})")
-    L.append(f"- Grid: `data/processed/h3_grid.parquet`, {len(grid):,} hexagon (res 9)")
+    L.append(f"- Grid: `data/processed/h3_grid.parquet`, {len(grid):,} hexagon (res {RES})")
     L.append("- Çıxış: `data/processed/03_access.parquet` (`h3_id` ilə grid-ə birləşir)\n")
 
     L.append("## 1. Metod\n")

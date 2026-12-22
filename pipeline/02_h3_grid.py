@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -8,6 +9,9 @@ import h3
 import pandas as pd
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gridlib import RES, cell_km2
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -19,7 +23,6 @@ spec = importlib.util.spec_from_file_location("fetch", ROOT / "pipeline" / "01_f
 fetch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fetch)
 
-RES = 9
 UTM = 32639
 BAKU_RAIONS = ["Binəqədi rayonu", "Qaradağ rayonu", "Xətai rayonu", "Xəzər rayonu", "Nərimanov rayonu",
                "Nəsimi rayonu", "Nizami rayonu", "Pirallahı rayonu", "Sabunçu rayonu", "Səbail rayonu",
@@ -119,11 +122,11 @@ def main():
         grid["raion"] = jr.groupby(level=0)["name"].first().reindex(grid.index)
 
     grid = grid.sort_values("h3_id").reset_index(drop=True)
-    grid[["h3_id", "lat", "lon", "region", "raion", "geometry"]].to_parquet(OUT / "h3_grid.parquet")
+    pd.DataFrame(grid[["h3_id", "lat", "lon", "region", "raion"]]).to_parquet(OUT / "h3_grid.parquet", index=False, compression="zstd")
     if not raions.empty:
         raions.to_file(OUT / "raions_osm.gpkg", driver="GPKG")
 
-    hex_km2 = float(grid.to_crs(UTM).area.mean() / 1e6)
+    hex_km2 = cell_km2(grid)
     gmeta = {"built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "resolution": RES,
              "extent": extent_label, "extent_bounds": list(extent.bounds) if extent is not None else None,
              "osm_source": meta["source"], "boundary_source": meta["boundary"]["name"],
@@ -131,14 +134,14 @@ def main():
              "boundary_km2": km2(full), "covered_km2": km2(covered)}
     (OUT / "h3_grid_meta.json").write_text(json.dumps(gmeta, ensure_ascii=False, indent=2))
 
-    L = ["# 02 — H3 grid (resolution 9)\n"]
+    L = [f"# 02 — H3 grid (resolution {RES})\n"]
     L.append(f"- Qurulma tarixi (UTC): {gmeta['built_at']}")
     L.append(f"- Sərhəd: `data/raw/boundary.gpkg` ({meta['boundary']['name']}: {', '.join(meta['boundary']['units'])})")
     L.append(f"- Data əhatəsi: {extent_label}" + (f" — bounds {', '.join(f'{v:.2f}' for v in extent.bounds)}" if extent is not None else ""))
     L.append(f"- OSM mənbəyi: {meta['source']['name']} ({meta['source'].get('data_timestamp') or meta['fetched_at']})")
-    L.append(f"- Hexagon sayı: **{len(grid):,}**; orta hexagon sahəsi {hex_km2:.3f} km² (kənar ~{h3.average_hexagon_edge_length(RES, 'km') * 1000:.0f} m)")
+    L.append(f"- Hexagon sayı: **{len(grid):,}**; orta hexagon sahəsi {hex_km2:.4f} km² (kənar ~{h3.average_hexagon_edge_length(RES, 'km') * 1000:.0f} m)")
     L.append("- Seçim qaydası: hexagon mərkəzi sərhədin içində olmalı, poliqonu isə data kəsiyinin içində tam yerləşməlidir. Kəsikdən kənara çıxan hexagon qoyulmur.")
-    L.append("- Çıxış: `data/processed/h3_grid.parquet` (`h3_id`, `lat`, `lon`, `region`, `raion`, `geometry`), `data/processed/h3_grid_meta.json`\n")
+    L.append("- Çıxış: `data/processed/h3_grid.parquet` (`h3_id`, `lat`, `lon`, `region`, `raion`; poliqon `h3_id`-dən bərpa olunur, `pipeline/gridlib.py`), `data/processed/h3_grid_meta.json`\n")
 
     L.append("## 1. Əhatə olunan ərazi\n")
     L.append("| Ərazi | Sərhəd sahəsi, km² | Data ilə əhatə, km² | Əhatə % | Hexagon | Hexagon sahəsi, km² |")

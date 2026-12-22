@@ -14,7 +14,8 @@ from osmium.geom import WKBFactory
 from shapely import wkb
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "pipeline"))
+from gridlib import RES  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
@@ -218,11 +219,11 @@ def main():
     gdf = gpd.GeoDataFrame(gdf, geometry="geometry", crs=4326)
     gdf["lat"] = gdf.geometry.y.round(6)
     gdf["lon"] = gdf.geometry.x.round(6)
-    gdf["h3_id"] = [h3.latlng_to_cell(la, lo, 9) for la, lo in zip(gdf["lat"], gdf["lon"])]
+    gdf["h3_id"] = [h3.latlng_to_cell(la, lo, RES) for la, lo in zip(gdf["lat"], gdf["lon"])]
     grid = pd.read_parquet(OUT / "06_final.parquet", columns=["h3_id"])
     near = set(grid["h3_id"])
     for c in list(near):
-        near.update(h3.grid_disk(c, 1))
+        near.update(h3.grid_disk(c, 3 if RES >= 10 else 1))
     gdf = gdf[gdf["h3_id"].isin(near) | gdf["kind"].eq("place")]
     gdf = gdf.drop_duplicates(subset=["kind", "label", "lat", "lon"])
     cols = ["kind", "subtype", "label", "lat", "lon", "radius_m", "h3_id", "region", "region_src", "extent_m"]

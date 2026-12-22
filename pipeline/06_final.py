@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import geopandas as gpd
-import h3
 import numpy as np
 import pandas as pd
 import yaml
@@ -13,6 +12,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.places import PlaceFinder
 from api.store import blend_parts
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gridlib import RES, cell_km2, cells_at, disk_sum, load_grid, reliability_rule
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -86,28 +88,24 @@ def place_names(grid: gpd.GeoDataFrame, meta: dict) -> tuple[pd.Series, pd.Serie
     return j["place"].reindex(centers.index), j["place_dist_m"].reindex(centers.index), pd.Series(hood, index=grid.index, dtype=object)
 
 
-def reliability(grid: pd.DataFrame, n_buildings: pd.Series, n_buildings_osm: pd.Series | None = None) -> pd.DataFrame:
+def reliability(grid: gpd.GeoDataFrame, n_buildings: pd.Series, n_buildings_osm: pd.Series | None = None) -> pd.DataFrame:
     rc = FC["reliability"]
     cells = []
     for c in rc["poi_categories"]:
         path = RAW / "poi" / f"{c}.parquet"
         g = gpd.read_parquet(path if path.exists() else RAW / f"{c}.parquet")
         pts = g.to_crs(UTM).geometry.representative_point().to_crs(4326)
-        cells += [h3.latlng_to_cell(p.y, p.x, 9) for p in pts]
-    poi = pd.Series(cells).value_counts()
-    b = pd.Series(n_buildings.to_numpy(), index=grid["h3_id"])
-    ring = [h3.grid_disk(c, rc["ring_k"]) for c in grid["h3_id"]]
-    b_ring = np.array([sum(b.get(x, 0) for x in r) for r in ring])
-    p_ring = np.array([sum(poi.get(x, 0) for x in r) for r in ring])
-    hi, md = rc["high"], rc["medium"]
-    if n_buildings_osm is not None and md.get("buildings_source", "all") == "osm":
-        bo = pd.Series(n_buildings_osm.to_numpy(), index=grid["h3_id"])
-        b_med = np.array([sum(bo.get(x, 0) for x in r) for r in ring])
-    else:
-        b_med = b_ring
+        cells += cells_at(pts.y, pts.x)
+    ids, rule = grid["h3_id"], reliability_rule(cell_km2(grid))
+    k, hi, md = rule["k"], rule["high"], rule["medium"]
+    p_ring = disk_sum(pd.Series(cells).value_counts(), ids, k).astype(int)
+    b_ring = disk_sum(pd.Series(n_buildings.to_numpy(), index=ids), ids, k).astype(int)
+    b_med = b_ring
+    if n_buildings_osm is not None and rc["medium"].get("buildings_source", "all") == "osm":
+        b_med = disk_sum(pd.Series(n_buildings_osm.to_numpy(), index=ids), ids, k).astype(int)
     level = np.where((b_ring >= hi["min_buildings"]) & (p_ring >= hi["min_poi"]), "high",
                      np.where((b_med >= md["min_buildings"]) | (p_ring >= md["min_poi"]), "medium", "low"))
-    return pd.DataFrame({"h3_id": grid["h3_id"], "buildings_ring": b_ring, "buildings_ring_osm": b_med, "poi_ring": p_ring, "reliability": level})
+    return pd.DataFrame({"h3_id": ids, "buildings_ring": b_ring, "buildings_ring_osm": b_med, "poi_ring": p_ring, "reliability": level})
 
 
 def fmt_min(v: float) -> str:
@@ -144,7 +142,7 @@ def overture_stats() -> dict:
 
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
-    grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    grid = load_grid()
     acc = pd.read_parquet(OUT / "03_access.parquet")
     s4 = pd.read_parquet(OUT / "04_scores.parquet")
     s5 = pd.read_parquet(OUT / "05_satellite.parquet")
@@ -185,11 +183,11 @@ def main():
     cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "neighbourhood", "metro_name", "is_residential", "final_score", "weakest_penalty", "is_estimate", "reliability",
              "buildings_ring", "poi_ring"] + [COMP_COLS[k] for k in w.index] + [f"w_{k}" for k in w.index]
             + ["missing_components", "explanations", "explanation_text", "sources", "computed_at"])
-    df[cols].to_parquet(OUT / "06_final.parquet", index=False)
-    write_doc(df, w)
+    df[cols].to_parquet(OUT / "06_final.parquet", index=False, compression="zstd")
+    write_doc(df, w, cell_km2(grid))
 
 
-def write_doc(df: pd.DataFrame, w: pd.Series):
+def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
     r = df[df["is_residential"]].copy()
     r["where"] = r["raion"].fillna("—")
     L = ["# 06 — Yekun bal və izahlar\n"]
@@ -224,16 +222,16 @@ def write_doc(df: pd.DataFrame, w: pd.Series):
              + ", ".join(f"{k}: {v:,}" for k, v in pd.Series([x for m in r['missing_components'] for x in m]).value_counts().items())
              + "). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.\n")
 
-    rc = FC["reliability"]
+    rc, rule = FC["reliability"], reliability_rule(km2)
     L.append("## 2. Etibarlılıq\n")
-    L.append(f"Hexagon və onun {rc['ring_k']}-halqalı qonşuları (cəmi 7 hexagon, təxminən 0.8 km²) üzrə OSM bina sayı və POI sayı "
-             f"(POI: {', '.join(rc['poi_categories'])}):\n")
-    L.append(f"- **high**: ≥{rc['high']['min_buildings']} bina **və** ≥{rc['high']['min_poi']} POI")
-    L.append(f"- **medium**: ≥{rc['medium']['min_buildings']} bina **və ya** ≥{rc['medium']['min_poi']} POI"
+    L.append(f"Hexagon və onun {rule['k']} halqalı qonşuluğu (cəmi {rule['cells']} hexagon, {rule['area_km2']:.2f} km²) üzrə bina sayı və POI sayı "
+             f"(POI: {', '.join(rc['poi_categories'])}). Hədlər `config.yaml`-da km²-ə görə verilib, burada qonşuluğun sahəsinə vurulub:\n")
+    L.append(f"- **high**: ≥{rule['high']['min_buildings']} bina ({rc['high']['min_buildings_km2']}/km²) **və** ≥{rule['high']['min_poi']} POI ({rc['high']['min_poi_km2']}/km²)")
+    L.append(f"- **medium**: ≥{rule['medium']['min_buildings']} bina ({rc['medium']['min_buildings_km2']}/km²) **və ya** ≥{rule['medium']['min_poi']} POI ({rc['medium']['min_poi_km2']}/km²)"
              + (" (bu şərtdə yalnız OSM binaları sayılır: Overture binaları harada insan yaşadığını göstərir, POI datasının tam olduğunu yox; "
                 "çox binası olub POI-si olmayan hexagon `low` qalır)" if rc["medium"].get("buildings_source") == "osm" else ""))
     L.append("- **low**: qalanları")
-    L.append(f"\nHəddlər yaşayış hexagonlarındakı paylanmaya görə seçilib: median 7 bina və 3 POI, p75 isə 30 bina və 10 POI-dir. "
+    L.append("\nHəddlər res 9-dakı hədlərin (7 hexagon, 0.78 km²: 30 bina və 10 POI; 7 bina və ya 3 POI) sıxlığa çevrilmiş qarşılığıdır. "
              f"`{', '.join(rc['estimate_levels'])}` səviyyəli hexagonlarda `is_estimate=true` yazılır və bal \"təxmini\" kimi göstərilməlidir. "
              "Aşağı etibarlılıq yerin pis olduğunu yox, OSM-də az xəritələndiyini göstərir.\n")
     t = r.groupby("reliability").agg(n=("h3_id", "size"), med=("final_score", "median"))
@@ -273,15 +271,14 @@ def write_doc(df: pd.DataFrame, w: pd.Series):
     low = r.sort_values("final_score", ascending=True).head(10)
     top_table(low, "Ən aşağı 10 yaşayış hexagonu")
     n_far = int(((low["transport_score"] == 0) & (low["daily_score"] < 5)).sum())
-    L.append(f"Maska 9-cu mərhələdə gücləndirilib (04-scores, 09-validation): yaşayış landuse-u hexagonun ≥{CFG['residential']['min_landuse_share'] * 100:.0f}%-ni örtməli, "
-             "qeyri-yaşayış landuse-u üstün olan və yaşayış binası olmayan hexagonlar çıxarılır. "
+    L.append(f"Maska 9-cu mərhələdə gücləndirilib (04-scores, 09-validation): yaşayış landuse-u hexagonun ≥{CFG['residential']['min_landuse_ha']} ha-nı örtməli, "
+             "qeyri-yaşayış landuse-u üstün olan və ya təcrid olunmuş kiçik bina klasterləri çıxarılır. "
              f"İndi ən aşağı 10 hexagonun {n_far}-də nəqliyyat 0, gündəlik ehtiyac 5-dən azdır: bunlar şəhərdən uzaq, "
              "şose kənarındakı kənd və qəsəbə hissələridir. Bal həm real uzaqlığı, həm də həmin ərazilərdə OSM-də məktəb, market və dayanacaq azlığını əks etdirir.\n")
 
     L.append("## 4. Qeydlər\n")
     L.append("- İzahlar hər hexagon üçün `explanations` (siyahı) və `explanation_text` sütunlarındadır. Dəqiqələr yuvarlaqlaşdırılıb, 60 dəqiqədən uzaq olanlar \"60+ dəq\" yazılır.")
     L.append("- Hər sətirdə `sources` (data mənbəyi və tarixi) və `computed_at` var. Bunlar CLAUDE.md-dəki \"hər balın yanında mənbə və tarix\" tələbi üçündür.")
-    L.append("- Data BBBike kəsiyi ilə məhdudlaşır (02-h3-grid). Kəsik kənarındakı hexagonlarda ballar aşağı çıxa bilər.")
     (DOCS / "06-final.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 

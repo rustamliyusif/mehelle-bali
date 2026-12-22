@@ -48,6 +48,9 @@ class ScoreResponse(BaseModel):
     sources: str | None = None
     computed_at: str | None = None
     message: str | None = None
+    resolution: int | None = Field(None, description="Qaytarılan hexagonun H3 resolution-u")
+    aggregated_from: int | None = Field(None, description="Res 9 ID sorğusunda ortalaması alınan res 10 yaşayış hexagonlarının sayı")
+    snap_m: int | None = Field(None, description="Nöqtənin öz hexagonu yaşayış deyilsə, balı götürülən ən yaxın yaşayış hexagonunun mərkəzinə məsafə, m")
 
 
 class CompareResponse(BaseModel):
@@ -75,6 +78,7 @@ class FeatureCollection(BaseModel):
     features: list[Feature]
     weights: dict[str, float]
     count: int
+    resolution: int = Field(description="Hexagonların H3 resolution-u")
 
 
 class SearchResult(BaseModel):
@@ -148,6 +152,7 @@ class Info(BaseModel):
     sources: str
     computed_at: str
     attribution: str
+    resolution: int
 
 
 class DataFile(BaseModel):
@@ -164,6 +169,7 @@ class Health(BaseModel):
     hexagons: int
     residential: int
     computed_at: str
+    resolution: int
     reverse_index: bool
     reverse_rows: int
     data_files: list[DataFile]

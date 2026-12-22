@@ -10,6 +10,9 @@ import numpy as np
 import pandas as pd
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gridlib import RES, cell_km2, load_grid, reliability_rule
+
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
@@ -23,7 +26,8 @@ COMPS = {"transport_score": "Nəqliyyat", "education_score": "Təhsil", "daily_s
 ACCESS = {"transport_score": ["metro_min", "bus_stop_min"], "education_score": ["school_min", "kindergarten_min"],
           "daily_score": ["market_min", "pharmacy_min", "clinic_min"], "green_score": ["park_large_min"]}
 CENTRAL = ["28 May", "Nəriman Nərimanov", "Gənclik", "Nizami"]
-CENTRAL_RADIUS_K = 4
+CENTRAL_RADIUS_K = 4 if RES <= 9 else 11
+NEAR_K = 3 if RES <= 9 else 8
 SAMPLES = ["Lökbatan", "Güzdək", "Mehdiabad", "Masazır", "Savalan"]
 
 
@@ -67,7 +71,12 @@ def main():
     n4 = pd.read_parquet(OUT / "04_scores.parquet")
     o3 = pd.read_parquet(prev / "03_access.parquet") if (prev / "03_access.parquet").exists() else None
     n3 = pd.read_parquet(OUT / "03_access.parquet")
-    grid = gpd.read_parquet(OUT / "h3_grid.parquet")[["h3_id", "lat", "lon", "region", "raion"]]
+    if h3.get_resolution(o6["h3_id"].iloc[0]) != RES:
+        print("previous run has another H3 resolution: docs/11-overture.md kept, see docs/13-res10.md")
+        return
+    grid = load_grid()
+    rule = reliability_rule(cell_km2(grid))
+    grid = grid[["h3_id", "lat", "lon", "region", "raion"]]
     prev_has_overture = o6["sources"].astype(str).str.contains("Overture").any()
 
     L = ["# 11 — Overture Maps ilə OSM boşluqlarının doldurulması\n"]
@@ -107,7 +116,7 @@ def main():
              f"Qalan {b['non_osm']:,} binadan {b['too_small']:,}-i {oc['buildings']['min_area_m2']} m²-dən kiçikdir, "
              f"{b['inside_osm_building']:,}-nin daxili nöqtəsi OSM binasının içindədir. "
              f"Nəticədə **{b['added']:,}** bina əlavə olunub (" + ", ".join(f"{k}: {v:,}" for k, v in b["added_by_dataset"].items()) + f"). OSM binaları: {b['osm_buildings']:,}.\n")
-    L.append("Bina sayı (OSM + əlavə) yaşayış maskasında (`≥5 bina` şərti) və etibarlılıqda (hexagon və qonşularında bina sayı) istifadə olunur. "
+    L.append("Bina sayı (OSM + əlavə) yaşayış maskasında (sıxlıq şərti) və etibarlılıqda (hexagon və qonşularında bina sayı) istifadə olunur. "
              "Bina tipi Overture-də demək olar ki yoxdur, ona görə qeyri-yaşayış istisnası əvvəlki kimi OSM landuse və bina tag-larına əsaslanır.\n")
 
     L.append("## 3. Yaşayış və etibarlılıq: əvvəl / sonra\n")
@@ -133,10 +142,10 @@ def main():
     row("**Cəmi**", m)
     rc = FC["reliability"]
     nb = n6.set_index("h3_id")
-    alt_low = int((nb["is_residential"] & ~((nb["buildings_ring"] >= rc["medium"]["min_buildings"]) | (nb["poi_ring"] >= rc["medium"]["min_poi"]))).sum())
+    alt_low = int((nb["is_residential"] & ~((nb["buildings_ring"] >= rule["medium"]["min_buildings"]) | (nb["poi_ring"] >= rule["medium"]["min_poi"]))).sum())
     if rc["medium"].get("buildings_source") == "osm":
-        L.append(f"\n**Etibarlılıq qaydası.** `high`: hexagon və 6 qonşusunda ≥{rc['high']['min_buildings']} bina (OSM + Overture) və ≥{rc['high']['min_poi']} POI. "
-                 f"`medium`: ≥{rc['medium']['min_poi']} POI və ya ≥{rc['medium']['min_buildings']} **OSM** binası. "
+        L.append(f"\n**Etibarlılıq qaydası.** `high`: hexagon və {rule['k']}-halqalı qonşuluğunda ≥{rule['high']['min_buildings']} bina (OSM + Overture) və ≥{rule['high']['min_poi']} POI. "
+                 f"`medium`: ≥{rule['medium']['min_poi']} POI və ya ≥{rule['medium']['min_buildings']} **OSM** binası. "
                  "Overture binaları sıxlığı göstərir (yaşayış maskası və `high` həddi), amma tək başına `medium` vermir: "
                  "yüzlərlə binası olub ətrafında POI-si olmayan hexagon çox güman ki POI datasında boşluqdur, ona görə `low` qalır. "
                  f"Overture binaları da `medium` şərtində sayılsaydı (`buildings_source: all`), `low` sayı {alt_low:,} olardı.\n")
@@ -173,7 +182,7 @@ def main():
         if r.empty:
             continue
         p = r.geometry.iloc[0].representative_point()
-        for c in h3.grid_disk(h3.latlng_to_cell(p.y, p.x, 9), CENTRAL_RADIUS_K):
+        for c in h3.grid_disk(h3.latlng_to_cell(p.y, p.x, RES), CENTRAL_RADIUS_K):
             cells.setdefault(c, name)
     cm = m[m["h3_id"].isin(cells) & m["is_residential_o"] & m["is_residential_n"]].copy()
     cm["station"] = cm["h3_id"].map(cells)
@@ -216,7 +225,7 @@ def main():
         L.append(f"| {r} | {len(g):,} | {signed(g['delta'].median(), 2)} | {fmt(g['delta'].abs().quantile(0.9))} | {int((g['delta'].abs() > 5).sum()):,} |")
 
     L.append("\n## 7. Nümunə ünvanlar\n")
-    L.append("Yer adı `search_index`-dən (OSM `place`). \"Nöqtə\": yer nöqtəsinin düşdüyü hexagon. \"~1 km\": nöqtə ətrafında (k=3) yaşayış hexagonlarının medianı.\n")
+    L.append(f"Yer adı `search_index`-dən (OSM `place`). \"Nöqtə\": yer nöqtəsinin düşdüyü hexagon. \"~1 km\": nöqtə ətrafında (k={NEAR_K}) yaşayış hexagonlarının medianı.\n")
     L.append("| Yer | h3_id | Nöqtə əvvəl | Nöqtə sonra | Etibarlılıq əvvəl → sonra | ~1 km yaşayış hexagonu əvvəl / sonra | ~1 km median əvvəl | sonra |")
     L.append("|---|---|---:|---:|---|---:|---:|---:|")
     mi = m.set_index("h3_id")
@@ -226,8 +235,8 @@ def main():
             L.append(f"| {name} | — | — | — | — | — | — | — |")
             continue
         label, lat, lon = sc
-        c = h3.latlng_to_cell(lat, lon, 9)
-        ring = [x for x in h3.grid_disk(c, 3) if x in mi.index]
+        c = h3.latlng_to_cell(lat, lon, RES)
+        ring = [x for x in h3.grid_disk(c, NEAR_K) if x in mi.index]
         g = mi.loc[ring]
         po = mi.at[c, "final_score_o"] if c in mi.index and mi.at[c, "is_residential_o"] else np.nan
         pn = mi.at[c, "final_score_n"] if c in mi.index and mi.at[c, "is_residential_n"] else np.nan

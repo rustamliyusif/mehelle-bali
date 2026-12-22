@@ -1,0 +1,14 @@
+{
+  "ci_run": "https://github.com/rustamliyusif/mehelle-bali/actions/runs/51149452443",
+  "steps": {
+    "02_h3_grid": ["0.44 GB", "0:05.35"],
+    "03_access": ["0.58 GB", "3:05.20"],
+    "04_scores": ["0.70 GB", "0:41.90"],
+    "05_satellite": ["1.23 GB", "10:46.07"],
+    "06_final": ["0.53 GB", "0:27.43"],
+    "07_search_index": ["0.51 GB", "1:04.63"],
+    "08_reverse_index": ["2.35 GB", "0:44.46"],
+    "pytest": ["0.88 GB", "0:07.70"]
+  },
+  "api_old_code": {"start_rss_mb": 507, "start_peak_mb": 518, "load_rss_mb": 660, "load_peak_mb": 676}
+}

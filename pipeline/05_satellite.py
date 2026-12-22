@@ -23,6 +23,9 @@ from odc.geo.geobox import GeoBox
 from rasterio.features import rasterize
 from shapely.geometry import box, shape
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gridlib import RES, load_grid
+
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
 INTERIM = ROOT / "data" / "interim"
@@ -77,6 +80,15 @@ def watchdog():
     threading.Thread(target=run, daemon=True).start()
 
 
+def raster_key() -> str:
+    boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    cfg = {k: v for k, v in SAT.items() if k != "scores"}
+    h = hashlib.sha256(METHOD.encode())
+    h.update(b"".join(g.wkb for g in boundary.geometry.normalize()))
+    h.update(json.dumps({"summers": summers(), "sat": cfg}, sort_keys=True).encode())
+    return h.hexdigest()[:20]
+
+
 def cache_key(grid: gpd.GeoDataFrame) -> str:
     boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
     cfg = {k: v for k, v in SAT.items() if k != "scores"}
@@ -84,7 +96,7 @@ def cache_key(grid: gpd.GeoDataFrame) -> str:
     h.update(METHOD.encode())
     h.update(b"".join(g.wkb for g in boundary.geometry.normalize()))
     h.update("|".join(sorted(grid["h3_id"])).encode())
-    h.update(json.dumps({"res": CFG.get("h3_resolution", 9), "summers": summers(), "sat": cfg}, sort_keys=True).encode())
+    h.update(json.dumps({"res": RES, "summers": summers(), "sat": cfg}, sort_keys=True).encode())
     return h.hexdigest()[:20]
 
 
@@ -238,7 +250,7 @@ def lin(v: pd.Series, zero: float, full: float) -> pd.Series:
 
 
 def main():
-    grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    grid = load_grid()
     if "--cache-key" in sys.argv:
         print(cache_key(grid))
         return
@@ -254,14 +266,14 @@ def main():
     else:
         for kind in ("ndvi", "lst"):
             d = SATDIR / kind
-            if d.exists() and (force or (cached or {}).get("key") != key):
+            if d.exists() and (force or (cached or {}).get("raster_key") != raster_key()):
                 for f in d.glob("*.tif"):
                     f.unlink()
         SATDIR.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
         hexdf, ndvi_meta, lst_meta = compute_hex(grid)
         hexdf.to_parquet(hex_path, index=False)
-        hex_meta.write_text(json.dumps({"key": key, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        hex_meta.write_text(json.dumps({"key": key, "raster_key": raster_key(), "resolution": RES, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                         "seconds": round(time.time() - t0), "peak_rss_gb": round(peak_rss() / 1024 ** 3, 2),
                                         "ndvi": ndvi_meta, "lst": lst_meta}, indent=2))
     print(f"peak rss {gb(peak_rss())}", flush=True)
@@ -274,7 +286,7 @@ def main():
     out["heat_score"] = lin(out["lst_c_mean"], sc["lst"]["zero_c"], sc["lst"]["full_c"]).where(res)
     for c in ["ndvi_score", "green_score", "heat_score"]:
         out[c] = out[c].round(1)
-    out.to_parquet(OUT / "05_satellite.parquet", index=False)
+    out.to_parquet(OUT / "05_satellite.parquet", index=False, compression="zstd")
     write_doc(grid, out, ndvi_meta, lst_meta)
 
 
@@ -287,7 +299,7 @@ def write_doc(grid, out, nm, lm):
              f"hər kafel üçün ən təmiz {SAT['ndvi']['max_scenes']} (Sentinel-2) və ən çox {SAT['lst']['max_scenes']} (Landsat) tarix")
     L.append(f"- Emal: {TILE_M // 1000}×{TILE_M // 1000} km kafellər (EPSG:32639), hər kafel ayrıca yüklənir, median hesablanır və diskə yazılır "
              f"(`data/interim/satellite/{{ndvi,lst}}/*.tif`), sonra hexagon cəmləri kafellər üzrə birləşdirilir. Dask: {THREADS} thread, chunk {CHUNK}")
-    L.append("- Hexagon nəticəsi `data/interim/satellite/hex.parquet`-da cache olunur. Sərhəd, grid, yay mövsümləri və peyk konfiqurasiyası dəyişməyibsə, yenidən hesablanmır")
+    L.append(f"- Hexagon nəticəsi (res {RES}) `data/interim/satellite/hex.parquet`-da cache olunur, H3 resolution cache açarına daxildir. Sərhəd, grid, yay mövsümləri və peyk konfiqurasiyası dəyişməyibsə, yenidən hesablanmır")
     L.append("- Çıxış: `data/processed/05_satellite.parquet`\n")
 
     L.append("## 1. Metod\n")
@@ -349,7 +361,8 @@ def write_doc(grid, out, nm, lm):
     L.append("\n## 4. Məhdudiyyətlər\n")
     L.append("- Sahil hexagonlarına dəniz pikselləri də düşür: suyun NDVI-si mənfi, LST-si aşağıdır. Ona görə sahil hexagonlarında yaşıllıq aşağı, istilik balı isə yüksək çıxa bilər.")
     L.append("- LST səth temperaturudur: asfalt, dam və çılpaq torpaq havadan xeyli isti olur. Mütləq rəqəmlər hava temperaturu ilə müqayisə edilməməlidir.")
-    L.append("- Landsat-ın `ST_B10` məhsulu 100 m-lik termal bantdan 30 m-ə yenidən nümunələnib, ona görə kiçik detallar hamarlanır.")
+    L.append(f"- **Termal dəqiqlik.** Landsat-ın termal bandı 100 m-lik ölçmədir, `ST_B10` məhsulu onu 30 m-ə yenidən nümunələyir. Res {RES} hexagonuna orta hesabla {out['lst_px'].mean():.0f} belə piksel düşür, amma bunlar cəmi 1–2 müstəqil termal ölçmədir. "
+             "Ona görə tək hexagonun istilik balı res 9-dakından küylüdür: bir isti dam və ya relsli sahə balı 0-a endirə bilər, qonşu hexagon isə 60+ ala bilər. Hexagonun kiçilməsi termal ölçmənin real dəqiqliyini artırmır.")
     (DOCS / "05-satellite.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 

@@ -1,13 +1,17 @@
 import importlib.util
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import geopandas as gpd
-import h3
 import numpy as np
 import pandas as pd
 import yaml
+from scipy.spatial import cKDTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gridlib import RES, cell_km2, cells_at, clusters, disk_cells, disk_sum, load_grid, polygon_share, ring_k
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw"
@@ -62,43 +66,81 @@ def proximity_score(d, tau_m: float) -> pd.Series:
 def landuse_share(grid_utm: gpd.GeoDataFrame, path: Path, values: list[str]) -> np.ndarray:
     lu = gpd.read_parquet(path)
     lu = lu[lu["landuse"].isin(values) & lu.geom_type.isin(["Polygon", "MultiPolygon"])].to_crs(UTM)
-    if lu.empty:
-        return np.zeros(len(grid_utm))
-    u = lu.geometry.union_all()
-    return (grid_utm.geometry.intersection(u).area / grid_utm.area).clip(0, 1).to_numpy()
+    return polygon_share(grid_utm, lu.geometry)
 
 
-def cell_counts(b: gpd.GeoDataFrame, ids: pd.Series) -> np.ndarray:
+def cell_counts(lat, lon, ids: pd.Series) -> np.ndarray:
+    return pd.Series(cells_at(lat, lon), dtype=object).value_counts().reindex(ids, fill_value=0).to_numpy()
+
+
+def osm_places(types: list[str]) -> pd.DataFrame:
+    import osmium
+
+    meta = json.loads((RAW / "meta.json").read_text())
+    rows = []
+    if meta["source"]["kind"] == "pbf":
+        for o in osmium.FileProcessor(str(RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1]), osmium.osm.NODE):
+            if o.tags.get("place") in types:
+                rows.append((o.tags.get("name"), o.location.lat, o.location.lon))
+    return pd.DataFrame(rows, columns=["name", "lat", "lon"])
+
+
+def cluster_filter(m: pd.DataFrame, grid: gpd.GeoDataFrame, cfg: dict, places: pd.DataFrame) -> pd.DataFrame:
+    cc = cfg["cluster"]
+    label = clusters(m.loc[m["dense"] & ~m["excluded_nonres"], "h3_id"])
+    m["cluster"] = m["h3_id"].map(label)
+    near = np.zeros(len(m), dtype=bool)
+    if len(places):
+        gc = gpd.GeoSeries(gpd.points_from_xy(grid["lon"], grid["lat"]), crs=4326).to_crs(UTM)
+        gp = gpd.GeoSeries(gpd.points_from_xy(places["lon"], places["lat"]), crs=4326).to_crs(UTM)
+        d, _ = cKDTree(np.c_[gp.x, gp.y]).query(np.c_[gc.x, gc.y])
+        near = d <= cc["place_radius_m"]
+    g = m.assign(near=near).dropna(subset=["cluster"]).groupby("cluster").agg(
+        cells=("h3_id", "size"), buildings=("n_buildings", "sum"), res_buildings=("n_res_buildings", "sum"),
+        landuse=("residential_landuse", "any"), near=("near", "any"))
+    g["keep"] = ((g["buildings"] >= cc["min_buildings"]) | (g["landuse"] & cc["anchor_landuse"])
+                 | (g["res_buildings"] >= cc["anchor_res_buildings"])
+                 | (g["near"] & (g["buildings"] >= cc["place_min_buildings"])))
+    m["cluster_cells"] = m["cluster"].map(g["cells"]).fillna(0).astype(int)
+    m["cluster_buildings"] = m["cluster"].map(g["buildings"]).fillna(0).astype(int)
+    m["excluded_isolated"] = m["cluster"].notna() & ~m["cluster"].map(g["keep"]).fillna(False).astype(bool)
+    return m
+
+
+def residential_mask(grid: gpd.GeoDataFrame, cfg: dict, places: pd.DataFrame | None = None) -> pd.DataFrame:
+    b = gpd.read_parquet(RAW / "building.parquet", columns=["building", "geometry"])
+    ex, dn = cfg["exclude"], cfg["density"]
+    ids = grid["h3_id"]
     pts = b.to_crs(UTM).geometry.representative_point().to_crs(4326)
-    cells = pd.Series([h3.latlng_to_cell(p.y, p.x, 9) for p in pts], dtype=object)
-    return cells.value_counts().reindex(ids, fill_value=0).to_numpy()
-
-
-def residential_mask(grid: gpd.GeoDataFrame, cfg: dict) -> pd.DataFrame:
-    b = gpd.read_parquet(RAW / "building.parquet")
-    ex = cfg["exclude"]
-    nb_osm = cell_counts(b, grid["h3_id"])
+    nb_osm = cell_counts(pts.y, pts.x, ids)
+    rb = b["building"].isin(ex["residential_buildings"]).to_numpy()
+    nres = cell_counts(pts.y[rb], pts.x[rb], ids)
     extra_path = RAW / "overture" / "buildings_extra.parquet"
+    nb_ov = np.zeros(len(grid), dtype=int)
     if extra_path.exists():
         e = gpd.read_parquet(extra_path, columns=["geometry"])
-        cells = pd.Series([h3.latlng_to_cell(y, x, 9) for x, y in zip(e.geometry.x, e.geometry.y)], dtype=object)
-        nb_ov = cells.value_counts().reindex(grid["h3_id"], fill_value=0).to_numpy()
-    else:
-        nb_ov = np.zeros(len(grid), dtype=int)
+        nb_ov = cell_counts(e.geometry.y, e.geometry.x, ids)
     nb = nb_osm + nb_ov
-    nres = cell_counts(b[b["building"].isin(ex["residential_buildings"])], grid["h3_id"])
+    km2 = cell_km2(grid)
+    k = ring_k(dn["area_km2"], km2)
     gu = grid[["h3_id", "geometry"]].to_crs(UTM)
     res_share = landuse_share(gu, RAW / "residential.parquet", cfg["landuse"])
     non_share = landuse_share(gu, RAW / "landuse_nonres.parquet", ex["landuse"])
 
-    m = pd.DataFrame({"h3_id": grid["h3_id"], "n_buildings": nb, "n_buildings_osm": nb_osm, "n_buildings_overture": nb_ov,
-                      "n_res_buildings": nres,
+    m = pd.DataFrame({"h3_id": ids, "n_buildings": nb, "n_buildings_osm": nb_osm, "n_buildings_overture": nb_ov, "n_res_buildings": nres,
+                      "n_buildings_disk": disk_sum(pd.Series(nb, index=ids), ids, k).astype(int),
                       "residential_landuse_share": res_share.round(3), "nonres_landuse_share": non_share.round(3)})
-    m["residential_landuse"] = m["residential_landuse_share"] >= cfg["min_landuse_share"]
-    m["base_residential"] = (m["n_buildings"] >= cfg["min_buildings"]) | m["residential_landuse"]
-    m["excluded_nonres"] = (m["base_residential"] & (m["nonres_landuse_share"] >= ex["min_share"])
-                            & (m["nonres_landuse_share"] > m["residential_landuse_share"]) & (m["n_res_buildings"] == 0))
-    m["is_residential"] = m["base_residential"] & ~m["excluded_nonres"]
+    min_disk = dn["min_buildings_km2"] * disk_cells(k) * km2
+    m["building_rule"] = (m["n_buildings"] >= dn["min_cell_buildings"]) & (m["n_buildings_disk"] >= round(min_disk))
+    m["residential_landuse"] = m["residential_landuse_share"] >= min(1.0, cfg["min_landuse_ha"] / (km2 * 100))
+    m["dense"] = m["building_rule"] | m["residential_landuse"]
+    nonres = (m["nonres_landuse_share"] >= ex["min_share"]) & (m["nonres_landuse_share"] > m["residential_landuse_share"]) & (m["n_res_buildings"] == 0)
+    m["excluded_nonres"] = m["dense"] & nonres
+    m = cluster_filter(m, grid, cfg, osm_places(cfg["cluster"]["place_types"]) if places is None else places)
+    keep = m["dense"] & ~m["excluded_nonres"] & ~m["excluded_isolated"]
+    around = disk_sum(pd.Series(keep.astype(int).to_numpy(), index=ids), ids, 1)
+    m["filled"] = ~keep & ~nonres & (around >= cfg["fill_neighbours"])
+    m["is_residential"] = keep | m["filled"]
     return m
 
 
@@ -129,7 +171,7 @@ def noise_scores(dist: pd.DataFrame, cfg: dict) -> tuple[pd.Series, pd.Series]:
 def main():
     cfg = yaml.safe_load(CONFIG_PATH.read_text())
     sc = cfg["scores"]
-    grid = gpd.read_parquet(OUT / "h3_grid.parquet")
+    grid = load_grid()
     acc = pd.read_parquet(OUT / "03_access.parquet")
     df = grid[["h3_id", "region", "raion"]].merge(acc, on="h3_id")
 
@@ -146,7 +188,8 @@ def main():
                         "n_buildings_overture": df["n_buildings_overture"], "n_res_buildings": df["n_res_buildings"],
                         "residential_landuse": df["residential_landuse"],
                         "residential_landuse_share": df["residential_landuse_share"],
-                        "nonres_landuse_share": df["nonres_landuse_share"], "excluded_nonres": df["excluded_nonres"]})
+                        "nonres_landuse_share": df["nonres_landuse_share"], "building_rule": df["building_rule"],
+                        "excluded_nonres": df["excluded_nonres"], "excluded_isolated": df["excluded_isolated"], "filled": df["filled"]})
     tau = sc["decay_tau_min"]
     out["metro_score"] = time_score(df["metro_min"], tau["metro"])
     out["bus_stop_score"] = time_score(df["bus_stop_min"], tau["bus_stop"])
@@ -170,7 +213,7 @@ def main():
     out.loc[~out["is_residential"], score_cols + noise_cols] = np.nan
     out.loc[~out["is_residential"], "noise_source"] = None
     out[score_cols] = out[score_cols].round(1)
-    out.to_parquet(OUT / "04_scores.parquet", index=False)
+    out.to_parquet(OUT / "04_scores.parquet", index=False, compression="zstd")
     write_doc(cfg, df, out, n_src, grid)
 
 
@@ -199,19 +242,27 @@ def write_doc(cfg, df, out, n_src, grid):
 
     L.append("## 1. Yaşayış maskası\n")
     rc = cfg["residential"]
-    ex = rc["exclude"]
-    L.append(f"1. **Əsas şərt.** Hexagonun içində ən azı **{rc['min_buildings']} bina** varsa (binanın daxili nöqtəsinə görə; OSM binaları üstəgəl OSM-də olmayan Overture binaları, docs/11-overture.md) və ya "
-             f"`landuse={'|'.join(rc['landuse'])}` poliqonları hexagon sahəsinin ən azı **{rc['min_landuse_share'] * 100:.0f}%**-ni örtürsə.")
-    L.append(f"2. **İstisna.** `landuse={'|'.join(ex['landuse'])}` sahənin ≥{ex['min_share'] * 100:.0f}%-ni örtür, yaşayış landuse payından böyükdür "
-             f"və hexagonda heç bir yaşayış tipli bina (`building={'|'.join(ex['residential_buildings'])}`) yoxdursa, hexagon yaşayış sayılmır.")
-    L.append("\nQalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır. "
-             "Bakıda binaların 70%-i `building=yes`-dir, ona görə istisna yalnız açıq yaşayış tag-ı olan binalarla ləğv olunur.\n")
-    by_b = (out["n_buildings"] >= rc["min_buildings"])
-    base = by_b | out["residential_landuse"]
+    ex, dn, cc = rc["exclude"], rc["density"], rc["cluster"]
+    km2 = cell_km2(grid)
+    k = ring_k(dn["area_km2"], km2)
+    need = round(dn["min_buildings_km2"] * disk_cells(k) * km2)
+    L.append(f"Hədlər sahəyə görə verilib (bina/km², ha), ona görə hexagon ölçüsündən asılı deyil. Hazırkı hexagon {km2:.4f} km²-dir (res {RES}).\n")
+    L.append(f"1. **Sıxlıq.** Hexagonda ən azı {dn['min_cell_buildings']} bina var və {k}-halqalı ətrafında ({disk_cells(k)} hexagon, {disk_cells(k) * km2:.2f} km²) "
+             f"ən azı **{need} bina** var ({dn['min_buildings_km2']} bina/km²). Binalar: OSM üstəgəl OSM-də olmayan Overture binaları (docs/11-overture.md).")
+    L.append(f"2. **Landuse.** Və ya `landuse={'|'.join(rc['landuse'])}` hexagonun ən azı **{rc['min_landuse_ha']} ha**-nı örtür (hexagonun {min(1, rc['min_landuse_ha'] / km2 / 100) * 100:.0f}%-i).")
+    L.append(f"3. **Qeyri-yaşayış istisnası.** `landuse={'|'.join(ex['landuse'])}` hexagonun ≥{ex['min_share'] * 100:.0f}%-ni örtür, yaşayış landuse payından böyükdür "
+             f"və hexagonda yaşayış tipli bina (`building={'|'.join(ex['residential_buildings'])}`) yoxdursa, hexagon çıxarılır.")
+    L.append(f"4. **Təcrid süzgəci.** Qonşu hexagonlar klasterlərə birləşdirilir. Klaster yalnız bu şərtlərdən biri ödənəndə qalır: ≥{cc['min_buildings']} bina; içində yaşayış landuse-u; "
+             f"≥{cc['anchor_res_buildings']} yaşayış tipli bina; OSM `place` nöqtəsindən ≤{cc['place_radius_m']} m məsafədə və ≥{cc['place_min_buildings']} bina.")
+    L.append(f"5. **Boşluq doldurma.** 6 qonşusundan ən azı {rc['fill_neighbours']}-i yaşayış olan hexagon (həyət, küçə) da yaşayış sayılır, qeyri-yaşayış landuse-u üstün deyilsə.")
+    L.append("\nTəcrid süzgəci 40 nümunənin peyk şəkli ilə yoxlanıb (docs/13-res10.md): kiçik, təsdiqlənməmiş klasterlər ferma, yarımstansiya, həbsxana və ya Overture-in boş torpaqda səhv tapdığı binalardır. "
+             "Qalan hexagonlarda bütün ballar `null` saxlanılır, yalnız `is_residential=false` yazılır.\n")
+    base = out["building_rule"] | out["residential_landuse"]
     L.append("| | Hexagon | % |")
     L.append("|---|---:|---:|")
-    for label, m in [("Bina şərti", by_b), ("landuse şərti", out["residential_landuse"]),
+    for label, m in [("Sıxlıq şərti", out["building_rule"]), ("landuse şərti", out["residential_landuse"]),
                      ("Əsas şərt (ən azı biri)", base), ("Qeyri-yaşayış landuse istisnası", out["excluded_nonres"]),
+                     ("Təcrid süzgəci ilə çıxan", out["excluded_isolated"]), ("Boşluq doldurma ilə əlavə olunan", out["filled"]),
                      ("**Yaşayış**", out["is_residential"])]:
         L.append(f"| {label} | {int(m.sum()):,} | {m.mean() * 100:.1f} |")
     L.append(f"| Yaşayış deyil | {int((~out['is_residential']).sum()):,} | {(~out['is_residential']).mean() * 100:.1f} |")
@@ -281,8 +332,6 @@ def write_doc(cfg, df, out, n_src, grid):
 
     L.append("\n## 5. Məhdudiyyətlər\n")
     L.append("- Səs-küy proksisi düz məsafədir: yolun hündürlüyü, tıxac, binaların ekran effekti və hərəkət intensivliyi nəzərə alınmır.")
-    L.append("- Bal BBBike kəsiyi ilə məhdud datadan hesablanıb (02-h3-grid). Kəsik kənarındakı hexagonlarda ballar aşağı çıxa bilər.")
-    L.append("- Yaşıllıq hələlik yalnız parka məsafədir. NDVI ilə 500 m radiusda yaşıllıq faizi 5-ci mərhələdə əlavə olunacaq.")
     (DOCS / "04-scores.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 

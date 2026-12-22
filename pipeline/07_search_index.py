@@ -13,7 +13,9 @@ from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "pipeline"))
 from api.text import normalize  # noqa: E402
+from gridlib import RES  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
@@ -169,7 +171,7 @@ def main():
     gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
     gdf["lat"] = gdf.geometry.y.round(6)
     gdf["lon"] = gdf.geometry.x.round(6)
-    gdf["h3_id"] = [h3.latlng_to_cell(la, lo, 9) for la, lo in zip(gdf["lat"], gdf["lon"])]
+    gdf["h3_id"] = [h3.latlng_to_cell(la, lo, RES) for la, lo in zip(gdf["lat"], gdf["lon"])]
     grid = pd.read_parquet(OUT / "06_final.parquet", columns=["h3_id", "region", "raion", "place", "neighbourhood"])
     gdf = gdf.merge(grid.rename(columns={"place": "near_place"}), on="h3_id", how="left")
     gdf["in_coverage"] = gdf["region"].notna()

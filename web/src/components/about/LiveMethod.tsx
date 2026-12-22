@@ -107,7 +107,7 @@ export default function LiveMethod() {
         <div className="rounded-lg bg-surface-2 px-3 py-2">
           <dt className="text-xs text-fg-subtle">Hexagon sayı</dt>
           <dd className="tnum font-semibold text-fg">
-            {info.hexagons.toLocaleString("az")} (yaşayış: {info.residential.toLocaleString("az")})
+            {info.hexagons.toLocaleString("az")} (yaşayış: {info.residential.toLocaleString("az")}), H3 resolution {info.resolution ?? 9}, hər biri ~{(info.resolution ?? 9) >= 10 ? "0.016" : "0.11"} km²
           </dd>
         </div>
         <div className="rounded-lg bg-surface-2 px-3 py-2 sm:col-span-2">

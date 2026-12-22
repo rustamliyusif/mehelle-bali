@@ -125,7 +125,8 @@ def test_outside_coverage(client):
 
 def test_invalid_hex(client):
     assert client.get("/hex/notahex").status_code == 422
-    assert client.get("/hex/8a2ce580a537fff").status_code == 422
+    assert client.get("/hex/882ce580a5fffff").status_code == 422
+    assert client.get("/hex/8b2ce580a536fff").status_code == 422
 
 
 def test_compare(client):

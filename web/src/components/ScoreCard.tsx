@@ -254,6 +254,11 @@ export default function ScoreCard({
               {data.reliability && <span className="text-xs text-fg-muted">Etibarlılıq: {RELIABILITY_AZ[data.reliability]}</span>}
             </div>
           )}
+          {data.is_residential && data.snap_m !== undefined && (
+            <p className="mt-1 text-xs text-pretty text-fg-muted" data-testid="snap-note">
+              Bu nöqtədə yaşayış binası yoxdur, ən yaxın yaşayış hexagonunun (~{data.snap_m} m) balı göstərilir.
+            </p>
+          )}
         </div>
       </div>
 

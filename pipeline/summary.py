@@ -3,6 +3,7 @@ import os
 import sys
 from pathlib import Path
 
+import h3
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,16 @@ def stats(df: pd.DataFrame) -> dict:
             "median": float(res["final_score"].median()) if len(res) else float("nan"),
             "low": int((res["reliability"] == "low").sum()),
             "by_region": res.groupby("region").size().to_dict()}
+
+
+def resolution(df: pd.DataFrame) -> int:
+    return h3.get_resolution(df["h3_id"].iloc[0])
+
+
+def to_parents(df: pd.DataFrame, res: int) -> pd.DataFrame:
+    d = df[df["is_residential"]]
+    g = d.groupby(d["h3_id"].map(lambda c: h3.cell_to_parent(c, res)))["final_score"].mean()
+    return g.rename_axis("h3_id").reset_index().assign(is_residential=True)
 
 
 def fmt(v) -> str:
@@ -74,6 +85,12 @@ def main():
                  f"{('+' if nv - ov > 0 else '') + fmt(nv - ov) if ov is not None else '—'} |")
 
     if old is not None:
+        ro, rn = resolution(old), resolution(new)
+        if ro != rn:
+            L.append("")
+            L.append(f"- ⚠️ H3 resolution dəyişib: {ro} → {rn}. Aşağıdakı müqayisə res {min(ro, rn)}-a toplanmış yaşayış hexagonlarındadır (docs/13-res10.md)")
+            old = to_parents(old, min(ro, rn)) if ro > rn else old[old["is_residential"]]
+            new = to_parents(new, min(ro, rn)) if rn > ro else new[new["is_residential"]]
         o = old.set_index("h3_id")
         n = new.set_index("h3_id")
         added = n.index.difference(o.index)
