@@ -36,17 +36,17 @@ jobs:
       PBF_PATH: data/raw/pbf/azerbaijan-latest.osm.pbf
       PYTHONUNBUFFERED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 1
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
           enable-cache: true
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -64,7 +64,7 @@ jobs:
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
       - name: Restore OSM extract cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.PBF_PATH }}
           key: osm-pbf-${{ steps.day.outputs.day }}
@@ -104,7 +104,7 @@ jobs:
       - name: Restore Overture cache
         id: ovcache
         if: ${{ !inputs.force_overture }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             data/raw/overture/places.parquet
@@ -122,7 +122,7 @@ jobs:
       - name: Save Overture cache
         if: ${{ steps.ovcache.outputs.cache-hit != 'true' }}
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             data/raw/overture/places.parquet
@@ -146,7 +146,7 @@ jobs:
       - name: Restore satellite cache
         id: satcache
         if: ${{ !inputs.force_satellite }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data/interim/satellite/hex.*
           key: satellite-${{ steps.satkey.outputs.key }}
@@ -161,7 +161,7 @@ jobs:
       - name: Save satellite cache
         if: ${{ steps.satcache.outputs.cache-hit != 'true' }}
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data/interim/satellite/hex.*
           key: satellite-${{ steps.satkey.outputs.key }}
