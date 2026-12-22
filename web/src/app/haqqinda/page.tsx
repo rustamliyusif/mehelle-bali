@@ -6,7 +6,7 @@ import LiveMethod from "@/components/about/LiveMethod";
 export const metadata: Metadata = {
   title: "Haqqında və metodologiya — Məhəllə Balı",
   description:
-    "Məhəllə Balı necə hesablanır: komponentlər, çəkilər, data mənbələri (OpenStreetMap, Sentinel-2, Landsat), lisenziyalar və məhdudiyyətlər.",
+    "Məhəllə Balı necə hesablanır: komponentlər, çəkilər, data mənbələri (OpenStreetMap, Overture Maps, Sentinel-2, Landsat), lisenziyalar və məhdudiyyətlər.",
   alternates: { canonical: "/haqqinda" },
 };
 
@@ -39,6 +39,8 @@ const COMPONENTS = [
 
 const SOURCES = [
   ["OpenStreetMap", "Yollar, binalar, metro, məktəb, bağça, market, aptek, poliklinika, park", "ODbL 1.0, © OpenStreetMap contributors"],
+  ["Overture Maps places", "OSM-də olmayan məktəb, bağça, market, aptek, poliklinika, park, metro və avtobus nöqtələri (confidence ≥ 0.6)", "© Overture Maps Foundation, CDLA-Permissive 2.0; Foursquare qeydləri Apache 2.0, AllThePlaces qeydləri CC0 1.0"],
+  ["Overture Maps buildings", "OSM-də çəkilməmiş binalar: yaşayış maskası və etibarlılıq", "ODbL 1.0, © Overture Maps Foundation, © OpenStreetMap contributors (mənbələr: OpenStreetMap, Microsoft ML Buildings)"],
   ["Sentinel-2 L2A (Copernicus)", "NDVI yaşıllıq indeksi, 10 m", "Copernicus Sentinel data, pulsuz və açıq"],
   ["Landsat 8/9 Collection 2 L2 (USGS)", "Səth temperaturu (LST), 30 m", "İctimai mülkiyyət (USGS)"],
   ["Microsoft Planetary Computer", "Peyk şəkillərinin əldə edilməsi", "Mənbə lisenziyaları qüvvədədir"],
@@ -145,7 +147,11 @@ export default function AboutPage() {
             <a className="font-medium text-fg underline underline-offset-2" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">
               © OpenStreetMap contributors
             </a>
-            , ODbL lisenziyası ilə.
+            , ODbL lisenziyası ilə. POI və binaların bir hissəsi{" "}
+            <a className="font-medium text-fg underline underline-offset-2" href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">
+              © Overture Maps Foundation
+            </a>
+            -dandır.
           </p>
         </Section>
 

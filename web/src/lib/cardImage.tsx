@@ -120,7 +120,7 @@ export async function renderCard(data: ScoreResponse | null, name?: string | nul
         <Brand />
         <div style={{ display: "flex", flex: 1, marginTop: 24 }}>{body}</div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, color: MUTED }}>
-          <div style={{ display: "flex" }}>{data?.computed_at ? `Hesablanıb: ${formatDate(data.computed_at)} · OSM, Sentinel-2, Landsat` : "OSM, Sentinel-2, Landsat"}</div>
+          <div style={{ display: "flex" }}>{data?.computed_at ? `Hesablanıb: ${formatDate(data.computed_at)} · OSM, Overture, Sentinel-2, Landsat` : "OSM, Overture, Sentinel-2, Landsat"}</div>
           <div style={{ display: "flex" }}>© OpenStreetMap contributors</div>
         </div>
       </div>

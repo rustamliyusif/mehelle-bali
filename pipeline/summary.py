@@ -40,6 +40,16 @@ def main():
     L.append(f"- OSM mənbəyi: **{src['name']}** ({src.get('data_timestamp') or meta['fetched_at']})")
     L.append(f"- Grid əhatəsi: {gmeta['extent']}, sərhədin **{cover:.1f}%**-i "
              f"({gmeta['covered_km2']:,.0f} / {gmeta['boundary_km2']:,.0f} km²)")
+    ovp = RAW / "poi" / "stats.json"
+    if ovp.exists():
+        ov = json.loads(ovp.read_text())
+        if ov.get("enabled"):
+            added = sum(v["added"] for v in ov["places"].values())
+            cand = sum(v["overture"] for v in ov["places"].values())
+            L.append(f"- Overture {ov['release']}: POI {cand:,} namizəd, **{added:,} əlavə**; "
+                     f"bina {ov['buildings']['overture_total']:,}, **{ov['buildings']['added']:,} əlavə** (OSM {ov['buildings']['osm_buildings']:,})")
+        else:
+            L.append("- Overture: söndürülüb")
     if cover < 99.5:
         L.append(f"- ⚠️ Əhatə tam deyil: {src['name']} fallback kimi istifadə olunub")
     L.append("")

@@ -16,10 +16,12 @@ dependencies = [
 [dependency-groups]
 pipeline = [
     "dask>=2026.11.0",
+    "duckdb>=2.0.1",
     "geopandas>=1.2.1",
     "odc-stac>=0.5.3",
     "osmium>=4.4.0",
     "osmnx>=2.2.0",
+    "overturemaps>=2.2.0",
     "planetary-computer>=1.0.0",
     "pystac-client>=0.9.1",
     "rasterio>=1.5.2",

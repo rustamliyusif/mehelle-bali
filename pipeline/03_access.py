@@ -1,5 +1,7 @@
+import gc
 import importlib.util
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +12,7 @@ import yaml
 import osmnx as ox
 import pandas as pd
 from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.csgraph import connected_components, dijkstra
 from shapely.geometry import Point
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,75 +61,133 @@ def walkable(tags, rules) -> bool:
     return True
 
 
-def pbf_to_walk_xml(pbf: Path, out: Path, rules) -> None:
+EARTH_R = 6371009
+GRAPH_BUFFER_DEG = 0.05
+
+
+def osmnx_graph(meta: dict, study_area):
+    filt, _ = walk_rules()
+    src = meta["source"]
+    ox.settings.overpass_url = src["url"].rsplit("/", 1)[0]
+    poly = gpd.GeoSeries([study_area], crs=4326).to_crs(UTM).buffer(2000).to_crs(4326).iloc[0]
+    G = ox.graph_from_polygon(poly, network_type="walk", retain_all=False)
+    Gp = ox.project_graph(G, to_crs=f"EPSG:{UTM}")
+    del G
+    nodes = list(Gp.nodes)
+    idx = {n: i for i, n in enumerate(nodes)}
+    u, v, length = [], [], []
+    for a, b, d in Gp.edges(data=True):
+        u.append(idx[a])
+        v.append(idx[b])
+        length.append(d["length"])
+    xy = np.array([(Gp.nodes[x]["x"], Gp.nodes[x]["y"]) for x in nodes])
+    del Gp, idx, nodes
+    gc.collect()
+    n = len(xy)
+    A, km = csr_from_edges(np.array(u, dtype=np.int32), np.array(v, dtype=np.int32), np.array(length), n)
+    return A, xy, np.arange(n, dtype=np.int32), km, filt, f"OSMnx `graph_from_polygon(network_type='walk')`, {src['url']}"
+
+
+def csr_from_edges(u: np.ndarray, v: np.ndarray, length: np.ndarray, n: int):
+    keep = u != v
+    u, v, length = u[keep], v[keep], length[keep]
+    a, b = np.minimum(u, v).astype(np.int64), np.maximum(u, v).astype(np.int64)
+    key = a * n + b
+    order = np.lexsort((length, key))
+    key, length = key[order], length[order]
+    first = np.r_[True, key[1:] != key[:-1]]
+    key, length = key[first], length[first]
+    a, b = (key // n).astype(np.int32), (key % n).astype(np.int32)
+    w = (length / M_PER_MIN).astype(np.float32)
+    A = csr_matrix((np.r_[w, w], (np.r_[a, b], np.r_[b, a])), shape=(n, n), dtype=np.float32)
+    return A, float(length.sum() / 1000)
+
+
+def pbf_graph(meta: dict, study_area):
     import osmium
 
-    way_ids, node_ids = set(), set()
+    filt, rules = walk_rules()
+    pbf = fetch.PBF_DIR / meta["source"]["url"].rsplit("/", 1)[1]
+    x0, y0, x1, y1 = study_area.bounds
+    x0, y0, x1, y1 = x0 - GRAPH_BUFFER_DEG, y0 - GRAPH_BUFFER_DEG, x1 + GRAPH_BUFFER_DEG, y1 + GRAPH_BUFFER_DEG
+    ids, lons, lats, starts = [], [], [], []
 
-    class Collect(osmium.SimpleHandler):
+    class H(osmium.SimpleHandler):
         def way(self, w):
-            if walkable(w.tags, rules):
-                way_ids.add(w.id)
-                node_ids.update(n.ref for n in w.nodes)
+            if not walkable(w.tags, rules):
+                return
+            try:
+                pts = [(n.ref, n.lon, n.lat) for n in w.nodes]
+            except osmium.InvalidLocationError:
+                return
+            if len(pts) < 2 or not any(x0 <= lo <= x1 and y0 <= la <= y1 for _, lo, la in pts):
+                return
+            starts.append(len(ids))
+            for r, lo, la in pts:
+                ids.append(r)
+                lons.append(lo)
+                lats.append(la)
 
-    Collect().apply_file(str(pbf))
-    tmp = out.with_suffix(".tmp.osm")
-    if tmp.exists():
-        tmp.unlink()
-    writer = osmium.SimpleWriter(str(tmp))
+    H().apply_file(str(pbf), locations=True, idx="flex_mem")
+    ids = np.array(ids, dtype=np.int64)
+    lon = np.array(lons, dtype=np.float64)
+    lat = np.array(lats, dtype=np.float64)
+    del lons, lats
+    starts = np.array(starts + [len(ids)], dtype=np.int64)
+    seg = np.ones(len(ids), dtype=bool)
+    seg[starts[1:] - 1] = False
+    seg[-1] = False
+    i0 = np.nonzero(seg)[0]
+    uniq, inv = np.unique(ids, return_inverse=True)
+    inv = inv.astype(np.int32)
+    del ids
+    p1, p2 = np.radians(lat[i0]), np.radians(lat[i0 + 1])
+    dl = np.radians(lon[i0 + 1] - lon[i0])
+    h = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dl / 2) ** 2
+    length = 2 * EARTH_R * np.arcsin(np.sqrt(np.clip(h, 0, 1)))
+    u, v = inv[i0], inv[i0 + 1]
+    n = len(uniq)
+    node_lon = np.zeros(n)
+    node_lat = np.zeros(n)
+    node_lon[inv], node_lat[inv] = lon, lat
+    del lon, lat, inv, uniq, i0, p1, p2, dl, h
+    gc.collect()
 
-    class Write(osmium.SimpleHandler):
-        def node(self, n):
-            if n.id in node_ids:
-                writer.add_node(n)
+    A, _ = csr_from_edges(u, v, length, n)
+    _, comp = connected_components(A, directed=False)
+    big = np.bincount(comp).argmax()
+    keep = np.nonzero(comp == big)[0].astype(np.int32)
+    remap = np.full(n, -1, dtype=np.int32)
+    remap[keep] = np.arange(len(keep), dtype=np.int32)
+    ok = (remap[u] >= 0) & (remap[v] >= 0)
+    u, v, length = remap[u[ok]], remap[v[ok]], length[ok]
+    node_lon, node_lat = node_lon[keep], node_lat[keep]
+    n = len(keep)
+    del A, comp, keep, remap, ok
+    gc.collect()
 
-        def way(self, w):
-            if w.id in way_ids:
-                writer.add_way(w)
-
-    Write().apply_file(str(pbf))
-    writer.close()
-    tmp.rename(out)
+    A, km = csr_from_edges(u, v, length, n)
+    loop = u == v
+    selfloop = np.bincount(u[loop], minlength=n) > 0
+    m = np.bincount(np.r_[u[~loop], v[~loop]], minlength=n)
+    nb = np.diff(A.indptr)
+    endpoint = selfloop | ~((nb == 2) & (m == 2))
+    del u, v, length, m, nb
+    snap = np.nonzero(endpoint)[0].astype(np.int32)
+    pts = gpd.GeoSeries(gpd.points_from_xy(node_lon[snap], node_lat[snap]), crs=4326).to_crs(UTM)
+    xy = np.c_[pts.x.to_numpy(), pts.y.to_numpy()]
+    del pts, node_lon, node_lat
+    gc.collect()
+    how = (f"`{pbf.name}`-dən OSMnx `walk` filtri ilə seçilmiş yollar (sərhəd + {GRAPH_BUFFER_DEG}° bufer), osmium ilə birbaşa "
+           "`scipy.sparse` CSR qrafına çevrilib (node indeksi int32, çəki float32), ən böyük əlaqəli komponent saxlanılıb. "
+           "Hexagon və obyektlər OSMnx `simplify` qaydası ilə seçilən node-lara (kəsişmə və dalan nöqtələri) bağlanır")
+    return A, xy, snap, km, filt, how
 
 
 def load_graph(meta: dict, study_area):
-    filt, rules = walk_rules()
-    src = meta["source"]
-    if src["kind"] == "overpass":
-        ox.settings.overpass_url = src["url"].rsplit("/", 1)[0]
-        poly = gpd.GeoSeries([study_area], crs=4326).to_crs(UTM).buffer(2000).to_crs(4326).iloc[0]
-        G = ox.graph_from_polygon(poly, network_type="walk", retain_all=False)
-        how = f"OSMnx `graph_from_polygon(network_type='walk')`, {src['url']}"
-    else:
-        pbf = fetch.PBF_DIR / src["url"].rsplit("/", 1)[1]
-        xml = INTERIM / f"walk_{pbf.stem.replace('.osm', '')}.osm"
-        if not xml.exists() or xml.stat().st_mtime < pbf.stat().st_mtime:
-            pbf_to_walk_xml(pbf, xml, rules)
-        G = ox.graph_from_xml(xml, bidirectional=True, simplify=True, retain_all=False)
-        how = (f"`{pbf.name}`-dən OSMnx `walk` filtri ilə seçilmiş yollar, "
-               "`ox.graph_from_xml(bidirectional=True, simplify=True, retain_all=False)`")
-    return ox.project_graph(G, to_crs=f"EPSG:{UTM}"), filt, how
-
-
-def to_csr(Gp):
-    nodes = list(Gp.nodes)
-    idx = {n: i for i, n in enumerate(nodes)}
-    w = {}
-    for u, v, d in Gp.edges(data=True):
-        a, b = idx[u], idx[v]
-        if a == b:
-            continue
-        key = (min(a, b), max(a, b))
-        m = d["length"] / M_PER_MIN
-        if key not in w or m < w[key]:
-            w[key] = m
-    keys = np.array(list(w.keys()))
-    vals = np.array(list(w.values()))
-    n = len(nodes)
-    A = csr_matrix((np.concatenate([vals, vals]), (np.concatenate([keys[:, 0], keys[:, 1]]),
-                                                   np.concatenate([keys[:, 1], keys[:, 0]]))), shape=(n, n))
-    xy = np.array([(Gp.nodes[x]["x"], Gp.nodes[x]["y"]) for x in nodes])
-    return A, nodes, idx, xy, sum(w.values()) * M_PER_MIN / 1000
+    if meta["source"]["kind"] == "overpass":
+        return osmnx_graph(meta, study_area)
+    return pbf_graph(meta, study_area)
 
 
 def drop_points_in_polygons(gdf):
@@ -140,8 +200,12 @@ def drop_points_in_polygons(gdf):
 
 
 def objects_for(cat: str):
-    gdf = gpd.read_parquet(RAW / f"{'park' if cat == 'park_large' else cat}.parquet")
-    notes = {"raw": len(gdf)}
+    name = "park" if cat == "park_large" else cat
+    path = RAW / "poi" / f"{name}.parquet"
+    use_poi = path.exists() and os.environ.get("MB_ACCESS_POI") != "osm"
+    gdf = gpd.read_parquet(path if use_poi else RAW / f"{name}.parquet")
+    src = gdf["source"] if "source" in gdf else pd.Series("osm", index=gdf.index)
+    notes = {"raw": len(gdf), "overture": int((src == "overture").sum())}
     if cat == "park_large":
         area = gdf.to_crs(UTM).area
         notes["too_small"] = int((area < PARK_MIN_M2).sum())
@@ -233,14 +297,15 @@ def main():
     boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
 
     print("building walk graph ...", flush=True)
-    Gp, filt, how = load_graph(meta, boundary.union_all())
-    A, nodes, idx, xy, net_km = to_csr(Gp)
+    A, xy, snap_idx, net_km, filt, how = load_graph(meta, boundary.union_all())
+    gc.collect()
     from scipy.spatial import cKDTree
     tree = cKDTree(xy)
-    print(f"  nodes {len(nodes):,}, edges {A.nnz // 2:,}, {net_km:,.0f} km", flush=True)
+    print(f"  nodes {A.shape[0]:,} (snap {len(snap_idx):,}), edges {A.nnz // 2:,}, {net_km:,.0f} km", flush=True)
 
     centers = gpd.GeoSeries(gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
-    hex_snap, hex_node = tree.query(np.c_[centers.x, centers.y])
+    hex_snap, hex_s = tree.query(np.c_[centers.x, centers.y])
+    hex_node = snap_idx[hex_s]
     hex_snap_min = hex_snap / M_PER_MIN
     res = pd.DataFrame({"h3_id": grid["h3_id"], "snap_m": hex_snap.round(1)})
 
@@ -249,11 +314,13 @@ def main():
         print(f"{cat} ...", flush=True)
         gdf, notes = objects_for(cat)
         objs, snaps = source_nodes(gdf, xy, tree)
+        objs = {o: sorted(int(snap_idx[i]) for i in ns) for o, ns in objs.items()}
         far = [o for o, s in snaps.items() if s > MAX_POI_SNAP_M]
         for o in far:
             objs.pop(o)
         notes["far_from_network"] = len(far)
         notes["used"] = len(objs)
+        notes["used_overture"] = sum(1 for o in objs if o.startswith("overture/"))
         all_src = sorted({i for v in objs.values() for i in v})
         if all_src:
             d, _, src_of = dijkstra(A, directed=False, indices=all_src, min_only=True, limit=NEAREST_LIMIT_MIN,
@@ -280,8 +347,11 @@ def main():
             res[f"{cat}_n{t}"] = counts[t]
         cat_stats[cat] = notes
 
+    if os.environ.get("MB_ACCESS_OUT"):
+        res.to_parquet(os.environ["MB_ACCESS_OUT"], index=False)
+        return
     res.to_parquet(OUT / "03_access.parquet", index=False)
-    write_doc(meta, grid, res, cat_stats, filt, how, len(nodes), A.nnz // 2, net_km)
+    write_doc(meta, grid, res, cat_stats, filt, how, A.shape[0], A.nnz // 2, net_km)
 
 
 def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
@@ -311,15 +381,14 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append("6. **Sütunlar:** `h3_id`, `snap_m` (mərkəzdən node-a, m), sonra hər kateqoriya üçün `{cat}_min`, `{cat}_n5`, `{cat}_n10`, `{cat}_n15`.\n")
 
     L.append("## 2. İstifadə olunan obyektlər\n")
-    L.append("| Kateqoriya | Xam | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan |")
-    L.append("|---|---:|---:|---:|---:|---:|")
+    L.append("Obyektlər `data/raw/poi/*.parquet`-dən oxunur: OSM üstəgəl OSM-də olmayan Overture Maps POI-ləri (`01b_overture.py`, docs/11-overture.md).\n")
+    L.append("| Kateqoriya | Xam | o cümlədən Overture | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan | o cümlədən Overture |")
+    L.append("|---|---:|---:|---:|---:|---:|---:|---:|")
     for c in CATS:
         s = cat_stats[c]
         rem = s.get("construction", 0) + s.get("entrance_mistag", 0) + s.get("too_small", 0)
-        L.append(f"| {LABELS[c]} | {s['raw']:,} | {s.get('point_in_polygon_dup', 0):,} | {rem if c in ('metro', 'park_large') else '—'} | {s['far_from_network']:,} | {s['used']:,} |")
+        L.append(f"| {LABELS[c]} | {s['raw']:,} | {s['overture']:,} | {s.get('point_in_polygon_dup', 0):,} | {rem if c in ('metro', 'park_large') else '—'} | {s['far_from_network']:,} | {s['used']:,} | {s['used_overture']:,} |")
 
-    L.append("\nMetroda 34 xam obyektdən 6-sı `construction=*` (5 tikilən stansiya və Dərnəgül deposu), 1-i səhv işarələnmiş girişdir. "
-             "Qalan 27 nöqtədən Memar Əcəminin iki platforması bir obyektə birləşir, nəticədə 26 unikal stansiya qalır.")
     snap = res["snap_m"]
     L.append(f"\nHexagon mərkəzindən ən yaxın node-a məsafə: median {snap.median():.0f} m, p90 {snap.quantile(0.9):.0f} m. "
              f"{(snap > 300).mean() * 100:.1f}% hexagon node-dan 300 m-dən uzaqdır: bunlar dəniz sahili, boş torpaq və ya OSM-də yolu olmayan sahələrdir.\n")
@@ -359,7 +428,6 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
             L.append(f"| {r['place']} | `{r['h3_id']}` | " + " | ".join(cells) + " |")
 
     L.append("\n## 4. Məhdudiyyətlər\n")
-    L.append("- Data BBBike kəsiyi ilə məhdudlaşır. Kəsik sərhədinə yaxın hexagonlarda kəsikdən kənardakı obyektlər görünmür, ona görə vaxt bir qədər çox çıxa bilər.")
     L.append("- OSM-də `sidewalk` demək olar ki, yoxdur (99.8% boş). Şəbəkə yol oxları üzərində qurulub, səki və yeraltı keçidlər ayrıca modelləşdirilməyib.")
     L.append("- Obyektin node-a bağlanma məsafəsi vaxta əlavə olunmur, yalnız hexagon tərəfindəki bağlanma məsafəsi əlavə olunur. Şəbəkədən uzaq obyektlərdə vaxt bir qədər az çıxa bilər.")
     L.append("- Metro stansiyası nöqtəsi platformanın mərkəzidir, girişlər istifadə olunmayıb. Ona görə real vaxt bir neçə dəqiqə fərqlənə bilər.")

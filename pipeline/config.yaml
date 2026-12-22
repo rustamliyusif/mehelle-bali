@@ -122,6 +122,7 @@ final:
     medium:
       min_buildings: 7
       min_poi: 3
+      buildings_source: osm
     estimate_levels: [low]
   weakest:
     enabled: true
@@ -170,3 +171,51 @@ search:
   max_km_penalty: 12
   place_suffixes: [qesebesi, qes, qesebe, kendi, kend, mehellesi]
   place_hint_bonus: 12
+
+overture:
+  enabled: true
+  download_timeout_s: 600
+  min_confidence: 0.6
+  exclude_status: [permanently_closed, temporarily_closed, closed]
+  dedup:
+    radius_m: 50
+    radius_m_by_category: {metro: 300, park: 100}
+    name_score: 80
+  categories:
+    school: [school, elementary_school, middle_school, high_school, public_school, private_school]
+    kindergarten: [preschool, kindergarten, day_care_preschool, child_care_and_day_care]
+    market: [grocery_store, supermarket, convenience_store, hypermarket, fruits_and_vegetables_store]
+    pharmacy: [pharmacy]
+    clinic: [hospital, medical_center, clinic, family_practice, pediatric_clinic, primary_care_or_general_clinic, general_hospital]
+    park: [park, public_garden, city_park]
+    metro: [metro_station, subway_station]
+    bus_stop: [bus_stop, bus_station]
+  generic_words: [mekteb, mektebi, school, shkola, tam, orta, umumtehsil, umumi, litsey, lisey, gimnaziya, nomreli, sayli, saylı, "no", "n", "nr",
+                  bagca, bagcasi, usaq, uşaq, korpe, korpeler, evi, detskiy, sad, kindergarten, preschool, mdm,
+                  market, supermarket, magazin, magaza, store, shop, produkty, ərzaq, erzaq,
+                  aptek, apteka, apteki, pharmacy, drugstore,
+                  poliklinika, poliklinikasi, klinika, klinikasi, hospital, xestexana, xestexanasi, tibb, merkezi, merkez, medical, center, centre, clinic, bolnitsa,
+                  park, parki, bag, bagi, garden, skver,
+                  metro, metrostansiyasi, stansiya, stansiyasi, station, stantsiya, metropoliten,
+                  avtobus, dayanacagi, dayanacaq, bus, stop, ostanovka, avtovagzal]
+  name_filters:
+    school:
+      require: [mekteb, school, lisey, litsey, gimnaziya, gymnasium, shkola, litsey, gimnaziya, lyceum]
+      exclude: [tedris, tehsil merkez, education, academy, akademiya, learning, club, kurs, course, center, centre, merkez, coaching,
+                english, ingilis, prep, kollec, college, universitet, university, sport, idman, musiqi, music, art, incesenet, rəqs, reqs, dance,
+                surucu, driving, bagca, kindergarten, estet, esthetic, fashion, moda, business, biznes, beauty, language, dil kurs, coding, programming, robot, chess, sahmat, futbol, football]
+    kindergarten:
+      require: [bagca, bagcasi, kindergarten, preschool, pre school, ana mekteb, montessori, detskiy sad, detsad, sad, kinder, korpeler evi, nursery, daycare, day care]
+      exclude: [tedris, tehsil merkez, education, academy, akademiya, kurs, course, coaching, english, ingilis, prep, club, mental]
+    clinic:
+      exclude: [lab, laborator, stomatolog, dental, dent, dis klinik, optik, optic, kosmet, estetik, aesthetic, beauty, gozellik, apteka, aptek, pharm,
+                veterinar, vet, psixolog, psycholog, massaj, massage, spa, diagnost, rentgen]
+    market:
+      exclude: [college, kollec, academy, akademiya, education, tedris, caviar, kuru, restoran, restaurant, cafe, kafe, bakery, chorek, cörek]
+    pharmacy:
+      exclude: [optik, optic, kosmet]
+    park:
+      exclude: [parking, avtopark, dayanacag, happyland, amusement, attraksion, aqua, akva, zoopark, otel, hotel, residence, rezidens, kompleks, complex, tikinti]
+  buildings:
+    exclude_datasets: [OpenStreetMap]
+    min_area_m2: 15

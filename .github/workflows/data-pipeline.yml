@@ -7,6 +7,10 @@ on:
         description: "Nəticələri main-ə commit et"
         type: boolean
         default: true
+      force_overture:
+        description: "Overture datasını cache-dən götürmə, yenidən yüklə"
+        type: boolean
+        default: false
       force_satellite:
         description: "Peyk qatlarını (05) cache-dən götürmə, yenidən hesabla"
         type: boolean
@@ -74,7 +78,10 @@ jobs:
       - name: Keep previous results for comparison
         run: |
           mkdir -p "$RUNNER_TEMP/prev"
-          cp data/processed/06_final.parquet "$RUNNER_TEMP/prev/06_final.parquet" || true
+          for f in 03_access 04_scores 06_final; do
+            cp "data/processed/$f.parquet" "$RUNNER_TEMP/prev/$f.parquet" || true
+          done
+          cp docs/11-overture.md "$RUNNER_TEMP/prev/11-overture.md" 2>/dev/null || true
 
       - name: 01 fetch OSM
         run: pipeline/measure.sh 01_fetch_osm
@@ -82,8 +89,50 @@ jobs:
       - name: 01 audit
         run: pipeline/measure.sh 01_audit
 
+      - name: Overture release
+        id: ovrel
+        run: echo "release=$(uv run python pipeline/01b_overture.py --release)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Overture cache
+        id: ovcache
+        if: ${{ !inputs.force_overture }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/raw/overture/places.parquet
+            data/raw/overture/buildings.parquet
+            data/raw/overture/meta.json
+          key: overture-v1-${{ steps.ovrel.outputs.release }}
+
+      - name: 01b Overture Maps (places, buildings)
+        timeout-minutes: 20
+        env:
+          MB_OVERTURE_RELEASE: ${{ steps.ovrel.outputs.release }}
+          MB_FORCE_OVERTURE: ${{ inputs.force_overture && '1' || '0' }}
+        run: pipeline/measure.sh 01b_overture
+
+      - name: Save Overture cache
+        if: ${{ steps.ovcache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/raw/overture/places.parquet
+            data/raw/overture/buildings.parquet
+            data/raw/overture/meta.json
+          key: overture-v1-${{ steps.ovrel.outputs.release }}
+
       - name: 02 H3 grid
         run: pipeline/measure.sh 02_h3_grid
+
+      - name: 03 access parity (OSM-only POI)
+        continue-on-error: true
+        env:
+          MB_ACCESS_POI: osm
+          MB_ACCESS_OUT: ${{ runner.temp }}/03_access_osm.parquet
+        run: |
+          pipeline/measure.sh 03_access 03_access_parity
+          uv run python pipeline/parity_03.py "$RUNNER_TEMP/prev/03_access.parquet" "$RUNNER_TEMP/03_access_osm.parquet"
 
       - name: 03 access
         run: pipeline/measure.sh 03_access
@@ -120,6 +169,9 @@ jobs:
 
       - name: 06 final
         run: pipeline/measure.sh 06_final
+
+      - name: 11 Overture report
+        run: pipeline/measure.sh 11_overture_report
 
       - name: 07 search index
         run: pipeline/measure.sh 07_search_index

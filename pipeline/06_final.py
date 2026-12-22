@@ -86,11 +86,12 @@ def place_names(grid: gpd.GeoDataFrame, meta: dict) -> tuple[pd.Series, pd.Serie
     return j["place"].reindex(centers.index), j["place_dist_m"].reindex(centers.index), pd.Series(hood, index=grid.index, dtype=object)
 
 
-def reliability(grid: pd.DataFrame, n_buildings: pd.Series) -> pd.DataFrame:
+def reliability(grid: pd.DataFrame, n_buildings: pd.Series, n_buildings_osm: pd.Series | None = None) -> pd.DataFrame:
     rc = FC["reliability"]
     cells = []
     for c in rc["poi_categories"]:
-        g = gpd.read_parquet(RAW / f"{c}.parquet")
+        path = RAW / "poi" / f"{c}.parquet"
+        g = gpd.read_parquet(path if path.exists() else RAW / f"{c}.parquet")
         pts = g.to_crs(UTM).geometry.representative_point().to_crs(4326)
         cells += [h3.latlng_to_cell(p.y, p.x, 9) for p in pts]
     poi = pd.Series(cells).value_counts()
@@ -99,9 +100,14 @@ def reliability(grid: pd.DataFrame, n_buildings: pd.Series) -> pd.DataFrame:
     b_ring = np.array([sum(b.get(x, 0) for x in r) for r in ring])
     p_ring = np.array([sum(poi.get(x, 0) for x in r) for r in ring])
     hi, md = rc["high"], rc["medium"]
+    if n_buildings_osm is not None and md.get("buildings_source", "all") == "osm":
+        bo = pd.Series(n_buildings_osm.to_numpy(), index=grid["h3_id"])
+        b_med = np.array([sum(bo.get(x, 0) for x in r) for r in ring])
+    else:
+        b_med = b_ring
     level = np.where((b_ring >= hi["min_buildings"]) & (p_ring >= hi["min_poi"]), "high",
-                     np.where((b_ring >= md["min_buildings"]) | (p_ring >= md["min_poi"]), "medium", "low"))
-    return pd.DataFrame({"h3_id": grid["h3_id"], "buildings_ring": b_ring, "poi_ring": p_ring, "reliability": level})
+                     np.where((b_med >= md["min_buildings"]) | (p_ring >= md["min_poi"]), "medium", "low"))
+    return pd.DataFrame({"h3_id": grid["h3_id"], "buildings_ring": b_ring, "buildings_ring_osm": b_med, "poi_ring": p_ring, "reliability": level})
 
 
 def fmt_min(v: float) -> str:
@@ -131,6 +137,11 @@ def explain(r) -> list[str]:
     return out
 
 
+def overture_stats() -> dict:
+    p = RAW / "poi" / "stats.json"
+    return json.loads(p.read_text()) if p.exists() else {"enabled": False}
+
+
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
     grid = gpd.read_parquet(OUT / "h3_grid.parquet")
@@ -142,7 +153,7 @@ def main():
     df = df.merge(s4.drop(columns=["green_score"]), on="h3_id")
     df = df.merge(s5[["h3_id", "ndvi_mean", "lst_c_mean", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
     df["place"], df["place_dist_m"], df["neighbourhood"] = place_names(grid, meta)
-    df = df.merge(reliability(grid, s4["n_buildings"]), on="h3_id")
+    df = df.merge(reliability(grid, s4["n_buildings"], s4.get("n_buildings_osm")), on="h3_id")
 
     w = pd.Series(FC["weights"], dtype=float)
     S = df[[COMP_COLS[k] for k in w.index]].to_numpy()
@@ -164,7 +175,10 @@ def main():
 
     osm_date = meta["source"].get("data_timestamp") or meta["fetched_at"]
     period = ", ".join(f"{a}–{b}" for a, b in sat.summers())
-    df["sources"] = (f"OSM ({meta['source']['name']}, {osm_date}); Sentinel-2 L2A NDVI və Landsat C2 L2 LST "
+    ov = overture_stats()
+    ov_txt = (f"; Overture Maps {ov['release']} (places CDLA-Permissive-2.0, Apache-2.0, CC0-1.0; buildings ODbL-1.0: OpenStreetMap, Microsoft)"
+              if ov.get("enabled") else "")
+    df["sources"] = (f"OSM ({meta['source']['name']}, {osm_date}){ov_txt}; Sentinel-2 L2A NDVI və Landsat C2 L2 LST "
                      f"({period}, Microsoft Planetary Computer); sərhəd {meta['boundary']['name']}")
     df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -215,7 +229,9 @@ def write_doc(df: pd.DataFrame, w: pd.Series):
     L.append(f"Hexagon və onun {rc['ring_k']}-halqalı qonşuları (cəmi 7 hexagon, təxminən 0.8 km²) üzrə OSM bina sayı və POI sayı "
              f"(POI: {', '.join(rc['poi_categories'])}):\n")
     L.append(f"- **high**: ≥{rc['high']['min_buildings']} bina **və** ≥{rc['high']['min_poi']} POI")
-    L.append(f"- **medium**: ≥{rc['medium']['min_buildings']} bina **və ya** ≥{rc['medium']['min_poi']} POI")
+    L.append(f"- **medium**: ≥{rc['medium']['min_buildings']} bina **və ya** ≥{rc['medium']['min_poi']} POI"
+             + (" (bu şərtdə yalnız OSM binaları sayılır: Overture binaları harada insan yaşadığını göstərir, POI datasının tam olduğunu yox; "
+                "çox binası olub POI-si olmayan hexagon `low` qalır)" if rc["medium"].get("buildings_source") == "osm" else ""))
     L.append("- **low**: qalanları")
     L.append(f"\nHəddlər yaşayış hexagonlarındakı paylanmaya görə seçilib: median 7 bina və 3 POI, p75 isə 30 bina və 10 POI-dir. "
              f"`{', '.join(rc['estimate_levels'])}` səviyyəli hexagonlarda `is_estimate=true` yazılır və bal \"təxmini\" kimi göstərilməlidir. "

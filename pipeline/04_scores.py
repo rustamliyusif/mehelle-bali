@@ -77,13 +77,22 @@ def cell_counts(b: gpd.GeoDataFrame, ids: pd.Series) -> np.ndarray:
 def residential_mask(grid: gpd.GeoDataFrame, cfg: dict) -> pd.DataFrame:
     b = gpd.read_parquet(RAW / "building.parquet")
     ex = cfg["exclude"]
-    nb = cell_counts(b, grid["h3_id"])
+    nb_osm = cell_counts(b, grid["h3_id"])
+    extra_path = RAW / "overture" / "buildings_extra.parquet"
+    if extra_path.exists():
+        e = gpd.read_parquet(extra_path, columns=["geometry"])
+        cells = pd.Series([h3.latlng_to_cell(y, x, 9) for x, y in zip(e.geometry.x, e.geometry.y)], dtype=object)
+        nb_ov = cells.value_counts().reindex(grid["h3_id"], fill_value=0).to_numpy()
+    else:
+        nb_ov = np.zeros(len(grid), dtype=int)
+    nb = nb_osm + nb_ov
     nres = cell_counts(b[b["building"].isin(ex["residential_buildings"])], grid["h3_id"])
     gu = grid[["h3_id", "geometry"]].to_crs(UTM)
     res_share = landuse_share(gu, RAW / "residential.parquet", cfg["landuse"])
     non_share = landuse_share(gu, RAW / "landuse_nonres.parquet", ex["landuse"])
 
-    m = pd.DataFrame({"h3_id": grid["h3_id"], "n_buildings": nb, "n_res_buildings": nres,
+    m = pd.DataFrame({"h3_id": grid["h3_id"], "n_buildings": nb, "n_buildings_osm": nb_osm, "n_buildings_overture": nb_ov,
+                      "n_res_buildings": nres,
                       "residential_landuse_share": res_share.round(3), "nonres_landuse_share": non_share.round(3)})
     m["residential_landuse"] = m["residential_landuse_share"] >= cfg["min_landuse_share"]
     m["base_residential"] = (m["n_buildings"] >= cfg["min_buildings"]) | m["residential_landuse"]
@@ -133,7 +142,8 @@ def main():
     nscore, nsrc = noise_scores(nd, sc["noise"])
 
     out = pd.DataFrame({"h3_id": df["h3_id"], "is_residential": df["is_residential"],
-                        "n_buildings": df["n_buildings"], "n_res_buildings": df["n_res_buildings"],
+                        "n_buildings": df["n_buildings"], "n_buildings_osm": df["n_buildings_osm"],
+                        "n_buildings_overture": df["n_buildings_overture"], "n_res_buildings": df["n_res_buildings"],
                         "residential_landuse": df["residential_landuse"],
                         "residential_landuse_share": df["residential_landuse_share"],
                         "nonres_landuse_share": df["nonres_landuse_share"], "excluded_nonres": df["excluded_nonres"]})
@@ -190,7 +200,7 @@ def write_doc(cfg, df, out, n_src, grid):
     L.append("## 1. Yaşayış maskası\n")
     rc = cfg["residential"]
     ex = rc["exclude"]
-    L.append(f"1. **Əsas şərt.** Hexagonun içində ən azı **{rc['min_buildings']} bina** varsa (binanın daxili nöqtəsinə görə) və ya "
+    L.append(f"1. **Əsas şərt.** Hexagonun içində ən azı **{rc['min_buildings']} bina** varsa (binanın daxili nöqtəsinə görə; OSM binaları üstəgəl OSM-də olmayan Overture binaları, docs/11-overture.md) və ya "
              f"`landuse={'|'.join(rc['landuse'])}` poliqonları hexagon sahəsinin ən azı **{rc['min_landuse_share'] * 100:.0f}%**-ni örtürsə.")
     L.append(f"2. **İstisna.** `landuse={'|'.join(ex['landuse'])}` sahənin ≥{ex['min_share'] * 100:.0f}%-ni örtür, yaşayış landuse payından böyükdür "
              f"və hexagonda heç bir yaşayış tipli bina (`building={'|'.join(ex['residential_buildings'])}`) yoxdursa, hexagon yaşayış sayılmır.")
@@ -207,7 +217,8 @@ def write_doc(cfg, df, out, n_src, grid):
     L.append(f"| Yaşayış deyil | {int((~out['is_residential']).sum()):,} | {(~out['is_residential']).mean() * 100:.1f} |")
     reg = df.assign(r=out["is_residential"]).groupby("region")["r"].agg(["sum", "count"])
     L.append("\nƏrazi üzrə: " + "; ".join(f"{k}: {int(v['sum']):,} / {int(v['count']):,} ({v['sum'] / v['count'] * 100:.1f}%)" for k, v in reg.iterrows()) + ".")
-    L.append("OSM-də bina örtüyü zəifdir (01-data-audit), ona görə binası xəritələnməmiş real yaşayış yerləri maskadan kənarda qala bilər.\n")
+    L.append(f"Binalar: OSM {int(out['n_buildings_osm'].sum()):,}, Overture-dən əlavə {int(out['n_buildings_overture'].sum()):,}. "
+             "OSM-də bina örtüyü zəifdir (01-data-audit), Overture (Microsoft ML Buildings) bu boşluğun bir hissəsini doldurur.\n")
 
     L.append("## 2. Normallaşdırma (məsafə azalması)\n")
     tau, cn, mx = sc["decay_tau_min"], sc["count"], sc["mix"]
