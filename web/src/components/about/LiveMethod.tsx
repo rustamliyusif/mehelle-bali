@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchInfo, isAbort, type Info } from "@/lib/api";
+import { DATA_MODE } from "@/lib/dataMode";
 import { formulaText, pct } from "@/lib/config";
 import { formatDate } from "@/lib/format";
 import { COMPONENT_KEYS, COMPONENT_LABELS } from "@/lib/weights";
@@ -39,7 +40,7 @@ export default function LiveMethod() {
       <StateMessage
         kind={m.kind}
         title="Cari parametrləri yükləmək alınmadı"
-        body={`${m.body} Server yatıbsa, oyanması ~50 saniyə çəkir.`}
+        body={DATA_MODE === "api" ? `${m.body} Server yatıbsa, oyanması ~50 saniyə çəkir.` : m.body}
         onRetry={() => {
           setError(null);
           setAttempt((a) => a + 1);

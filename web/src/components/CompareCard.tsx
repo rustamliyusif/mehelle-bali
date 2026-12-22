@@ -4,7 +4,7 @@ import type { LatLon, ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
 import { locationSubtitle, locationTitle, round } from "@/lib/format";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
-import { EstimateBadge, ScoreBadge, SourceFooter } from "./ScoreCard";
+import { EstimateBadge, NamePending, ScoreBadge, SourceFooter } from "./ScoreCard";
 import StateMessage, { networkMessage } from "./StateMessage";
 import Radar from "./Radar";
 import { Skeleton } from "./Skeleton";
@@ -124,7 +124,7 @@ export default function CompareCard({
             <div className="flex flex-col items-center gap-1 pt-1 text-center">
               {d?.is_residential ? <ScoreBadge score={d.final_score} size="md" /> : <div className="flex h-14 items-center text-xs text-fg-muted">bal yoxdur</div>}
               <div className="line-clamp-2 w-full text-sm leading-tight font-semibold text-fg" title={d ? locationTitle(d, names[i]) : ""} data-testid={`compare-title-${CMP_TAGS[i]}`}>
-                {d ? locationTitle(d, names[i]) : "—"}
+                {d?.place_pending && !names[i] ? <NamePending className="mx-auto h-4 w-20" /> : d ? locationTitle(d, names[i]) : "—"}
               </div>
               {d && (
                 <div className="line-clamp-2 w-full text-xs leading-tight text-fg-muted">{locationSubtitle(d, names[i])}</div>

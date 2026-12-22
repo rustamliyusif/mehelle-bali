@@ -4,7 +4,10 @@ import { ImageResponse } from "next/og";
 import { API_URL, type ScoreResponse } from "./api";
 import { scoreColor, textOn } from "./colors";
 import { formatDate, locationSubtitle, locationTitle } from "./format";
-import { COMPONENT_KEYS, COMPONENT_LABELS } from "./weights";
+import { DATA_MODE } from "./dataMode";
+import { pointFrom } from "./server/params";
+import { scoreAt } from "./server/score";
+import { COMPONENT_KEYS, COMPONENT_LABELS, type Weights } from "./weights";
 import { summarize } from "./explain";
 import { IMAGE_COLORS } from "@/styles/tokens";
 
@@ -34,15 +37,17 @@ function loadFonts() {
 }
 
 export async function fetchScoreServer(params: URLSearchParams, timeoutMs = 8000): Promise<ScoreResponse | null> {
-  const lat = Number(params.get("lat"));
-  const lon = Number(params.get("lon"));
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  const q = new URLSearchParams({ lat: lat.toFixed(6), lon: lon.toFixed(6) });
+  const p = pointFrom(params);
+  if (!p) return null;
+  const override: Partial<Weights> = {};
   for (const k of COMPONENT_KEYS) {
     const v = params.get(`w_${k}`);
-    if (v !== null && /^\d+(\.\d+)?$/.test(v)) q.set(`w_${k}`, v);
+    if (v !== null && /^\d+(\.\d+)?$/.test(v)) override[k] = Number(v);
   }
   try {
+    if (DATA_MODE === "static") return await scoreAt({ lat: Number(p.lat.toFixed(6)), lon: Number(p.lon.toFixed(6)) }, override);
+    const q = new URLSearchParams({ lat: p.lat.toFixed(6), lon: p.lon.toFixed(6) });
+    for (const [k, v] of Object.entries(override)) q.set(`w_${k}`, String(v));
     const res = await fetch(`${API_URL}/score?${q}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     return (await res.json()) as ScoreResponse;

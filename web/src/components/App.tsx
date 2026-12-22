@@ -10,6 +10,7 @@ import {
   fetchHealth,
   isAbort,
   fetchInfo,
+  fetchPlace,
   fetchScore,
   fetchSearch,
   type Info,
@@ -17,7 +18,9 @@ import {
   type LatLon,
   type ScoreResponse,
   type SearchResult,
+  warmUp,
 } from "@/lib/api";
+import { DATA_MODE } from "@/lib/dataMode";
 import { ConfigContext } from "@/lib/config";
 import {
   weightsFromParams,
@@ -129,6 +132,15 @@ export default function App() {
 
   useEffect(() => {
     const ctrl = new AbortController();
+    if (DATA_MODE === "static") {
+      warmUp();
+      fetchInfo(ctrl.signal)
+        .then(setInfo)
+        .catch((e) => {
+          if (!ctrl.signal.aborted) setFailed(e);
+        });
+      return () => ctrl.abort();
+    }
     const start = Date.now();
     const slow = setTimeout(() => setWaking(true), WAKE_AFTER_MS);
     (async () => {
@@ -358,6 +370,7 @@ function MapApp({ info }: { info: Info }) {
         setScore(r);
         setScoreError(null);
         setLoadedKey(key);
+        return r.place_pending ? fetchPlace(r, ctrl.signal).then(setScore) : undefined;
       })
       .catch((e) => {
         if (isAbort(e)) return;
@@ -376,6 +389,9 @@ function MapApp({ info }: { info: Info }) {
         setCmpData(r);
         setScoreError(null);
         setLoadedKey(key);
+        return Promise.all(
+          r.map((x, i) => (x.place_pending ? fetchPlace(x, ctrl.signal).then((named) => setCmpData((ds) => ds.map((d, j) => (j === i && d === x ? named : d)))) : undefined)),
+        );
       })
       .catch((e) => {
         if (isAbort(e)) return;
@@ -560,10 +576,11 @@ function MapApp({ info }: { info: Info }) {
   const announce = useMemo(() => {
     if (loading) return "Bal yüklənir";
     if (compareMode) {
+      if (cmpData.some((d, i) => d?.place_pending && !cmpNames[i])) return "";
       const ready = cmpData.flatMap((d, i) => (d ? [[d, cmpNames[i] ?? null] as [ScoreResponse, string | null]] : []));
       return ready.length ? `Müqayisə: ${ready.map(([d, n]) => `${locationTitle(d, n)} ${d.is_residential ? round(d.final_score) : "bal yoxdur"}`).join(", ")}` : "";
     }
-    if (!score) return "";
+    if (!score || (score.place_pending && !pointName)) return "";
     if (!score.is_residential) return `${locationTitle(score, pointName)}: ${score.message ?? "bal yoxdur"}`;
     const parts = (score.components ?? []).map((c) => `${COMPONENT_LABELS[c.key]} ${c.available ? round(c.score) : "data yoxdur"}`);
     return `${locationTitle(score, pointName)}: Məhəllə Balı ${round(score.final_score)} / 100. ${summarize(score.components, score.weights)} ${parts.join(", ")}.`;

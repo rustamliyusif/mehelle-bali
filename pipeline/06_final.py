@@ -108,30 +108,56 @@ def reliability(grid: gpd.GeoDataFrame, n_buildings: pd.Series, n_buildings_osm:
     return pd.DataFrame({"h3_id": ids, "buildings_ring": b_ring, "buildings_ring_osm": b_med, "poi_ring": p_ring, "reliability": level})
 
 
-def fmt_min(v: float) -> str:
-    return "60+ dəq" if pd.isna(v) or v > 60 else f"{max(1, round(v))} dəq"
+OVER_HOUR = 61
+
+
+def minutes(v: float) -> int:
+    return OVER_HOUR if pd.isna(v) or v > 60 else max(1, round(v))
+
+
+def fmt_min(m: int) -> str:
+    return "60+ dəq" if m == OVER_HOUR else f"{m} dəq"
+
+
+def facts(r) -> dict:
+    ed_w = CFG["scores"]["count"]["window_min"]
+    name = r.get("metro_name")
+    noise = r.get("noise_source")
+    return {
+        "metro": minutes(r["metro_min"]) if pd.notna(r["metro_min"]) else None,
+        "metro_name": name if isinstance(name, str) and name else None,
+        "bus": minutes(r["bus_stop_min"]),
+        "schools": int(r[f"school_n{ed_w}"]),
+        "kindergartens": int(r[f"kindergarten_n{ed_w}"]),
+        "school": minutes(r["school_min"]),
+        "markets": int(r[f"market_n{ed_w}"]),
+        "pharmacies": int(r[f"pharmacy_n{ed_w}"]),
+        "clinic": minutes(r["clinic_min"]),
+        "park": minutes(r["park_large_min"]),
+        "ndvi": f"{r['ndvi_ring']:.2f}" if pd.notna(r["ndvi_ring"]) else None,
+        "noise": noise if pd.notna(noise) else None,
+        "noise_m": int(round(r[f"noise_{noise}_m"], -1)) if pd.notna(noise) else None,
+        "lst": f"{r['lst_c_ring']:.1f}" if pd.notna(r["lst_c_ring"]) else None,
+    }
 
 
 def explain(r) -> list[str]:
+    f = facts(r)
     ed_w = CFG["scores"]["count"]["window_min"]
     out = []
-    if pd.notna(r["metro_min"]):
-        name = r.get("metro_name")
-        out.append(f"{name} metrosuna {fmt_min(r['metro_min'])} piyada" if isinstance(name, str) and name else f"Metroya {fmt_min(r['metro_min'])} piyada")
-    else:
+    if f["metro"] is None:
         out.append("Metroya piyada 60 dəqiqədən çox")
-    out.append(f"Avtobus dayanacağına {fmt_min(r['bus_stop_min'])}")
-    out.append(f"{ed_w} dəqiqədə {int(r[f'school_n{ed_w}'])} məktəb, {int(r[f'kindergarten_n{ed_w}'])} bağça; "
-               f"ən yaxın məktəb {fmt_min(r['school_min'])}")
-    out.append(f"{ed_w} dəqiqədə {int(r[f'market_n{ed_w}'])} market, {int(r[f'pharmacy_n{ed_w}'])} aptek; "
-               f"poliklinikaya {fmt_min(r['clinic_min'])}")
-    out.append(f"Ən yaxın böyük park (≥{CFG['park']['min_area_ha']} ha) {fmt_min(r['park_large_min'])}")
-    if pd.notna(r["ndvi_ring"]):
-        out.append(f"Ətrafın yaşıllıq indeksi (NDVI) {r['ndvi_ring']:.2f}")
-    if pd.notna(r.get("noise_source")):
-        d = r[f"noise_{r['noise_source']}_m"]
-        out.append(f"Ən yaxın səs-küy mənbəyi: {NOISE_AZ.get(r['noise_source'], r['noise_source'])}, {int(round(d, -1))} m")
-    out.append(f"Ətrafın yay səth temperaturu {r['lst_c_ring']:.1f}°C" if pd.notna(r["lst_c_ring"]) else "Səth temperaturu: data yoxdur")
+    else:
+        out.append(f"{f['metro_name']} metrosuna {fmt_min(f['metro'])} piyada" if f["metro_name"] else f"Metroya {fmt_min(f['metro'])} piyada")
+    out.append(f"Avtobus dayanacağına {fmt_min(f['bus'])}")
+    out.append(f"{ed_w} dəqiqədə {f['schools']} məktəb, {f['kindergartens']} bağça; ən yaxın məktəb {fmt_min(f['school'])}")
+    out.append(f"{ed_w} dəqiqədə {f['markets']} market, {f['pharmacies']} aptek; poliklinikaya {fmt_min(f['clinic'])}")
+    out.append(f"Ən yaxın böyük park (≥{CFG['park']['min_area_ha']} ha) {fmt_min(f['park'])}")
+    if f["ndvi"] is not None:
+        out.append(f"Ətrafın yaşıllıq indeksi (NDVI) {f['ndvi']}")
+    if f["noise"] is not None:
+        out.append(f"Ən yaxın səs-küy mənbəyi: {NOISE_AZ.get(f['noise'], f['noise'])}, {f['noise_m']} m")
+    out.append(f"Ətrafın yay səth temperaturu {f['lst']}°C" if f["lst"] is not None else "Səth temperaturu: data yoxdur")
     return out
 
 

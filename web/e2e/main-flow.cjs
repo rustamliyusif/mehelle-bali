@@ -9,6 +9,22 @@ const ONBOARDED = () => localStorage.setItem("mehelle-bali:onboarded", "1");
 
 const subText = async (p) => (await p.textContent('[data-testid="place-subtitle"]')).replace(/\u00a0/g, " ");
 
+const API_MODE = process.env.E2E_DATA_MODE === "api";
+const BACKEND = /onrender\.com|:8000\//;
+const backendCalls = [];
+
+async function withoutBackend(browser) {
+  const open = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    const ctx = await open(opts);
+    ctx.on("request", (r) => {
+      if (BACKEND.test(r.url())) backendCalls.push(r.url());
+    });
+    if (!API_MODE) await ctx.route(BACKEND, (route) => route.abort());
+    return ctx;
+  };
+}
+
 let passed = 0;
 function assert(cond, msg) {
   if (!cond) throw new Error(`FAIL: ${msg}`);
@@ -209,7 +225,7 @@ async function placeNames(browser, errors) {
   await page.waitForTimeout(300);
   await page.mouse.click(620, 420);
   await page.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid^="compare-title-"]')].every((n) => n.textContent.trim()), null, { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid^="compare-title-"]')].every((n) => n.textContent.trim() && !n.querySelector(".skeleton")), null, { timeout: 15000 });
   const cols = await page.locator('[data-testid^="compare-title-"]').allTextContents();
   assert(cols.length === 2 && cols.every((t) => t.trim() && t !== "Seçilmiş nöqtə"), `yer adı: müqayisə sütunlarında dəqiq ad (${cols.join(" | ")})`);
   await ctx.close();
@@ -425,17 +441,20 @@ async function zoomTiers(browser, errors) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   const calls = [];
+  const files = [];
+  const chunks = () => files.filter((f) => f.startsWith("/data/r10/"));
   page.on("request", (r) => {
     const u = new URL(r.url());
     if (u.pathname === "/hexes" && r.method() === "GET") calls.push({ zoom: Number(u.searchParams.get("zoom")), bbox: u.searchParams.get("bbox").split(",").map(Number) });
+    if (u.pathname.startsWith("/data/")) files.push(u.pathname);
   });
-  const health = page.waitForResponse((r) => new URL(r.url()).pathname === "/hexes");
+  const layer = API_MODE ? page.waitForResponse((r) => new URL(r.url()).pathname === "/hexes") : null;
   await page.goto(BASE);
-  const api = new URL((await health).url()).origin;
-  const native = (await (await page.request.get(`${api}/health`)).json()).resolution ?? 9;
+  const native = API_MODE ? ((await (await page.request.get(`${new URL((await layer).url()).origin}/health`)).json()).resolution ?? 9) : 10;
   const map = page.locator('[data-testid="map"]');
   await settle(page);
-  assert(calls.length > 0 && calls.every((c) => c.zoom < 13), "zoom: uzaq görünüşdə yalnız zoom<13 sorğusu gedir");
+  if (API_MODE) assert(calls.length > 0 && calls.every((c) => c.zoom < 13), "zoom: uzaq görünüşdə yalnız zoom<13 sorğusu gedir");
+  else assert(files.length === 1 && files[0].startsWith("/data/agg-"), `zoom: uzaq görünüşdə yalnız res 9 aqreqatı yüklənir (${files.join(", ")})`);
   assert((await map.getAttribute("data-hex-res")) === "9", "zoom: uzaq görünüşdə res 9 hexagonları");
 
   const far = calls.length;
@@ -444,15 +463,67 @@ async function zoomTiers(browser, errors) {
   for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120);
   await page.waitForFunction((n) => document.querySelector('[data-testid="map"]').getAttribute("data-hex-res") === n, String(native), { timeout: 15000 });
   await settle(page);
+  if (API_MODE) {
   const near = calls.slice(far).filter((c) => c.zoom >= 13);
   assert(near.length >= 1 && near.length <= 3, `zoom: yaxınlaşdıqda sorğular debounce olunur (12 təkər addımı, ${near.length} sorğu)`);
   const last = near[near.length - 1].bbox;
   assert(last[2] - last[0] < 0.25 && last[3] - last[1] < 0.15, "zoom: yaxın görünüşdə yalnız görünən ərazi istənilir");
+  } else {
+    const n = chunks().length;
+    assert(n >= 1 && n <= 12 && new Set(chunks()).size === n, `zoom: yaxın görünüşdə yalnız görünən hissələr, hərəsi bir dəfə yüklənir (${n} / 76)`);
+  }
   assert(Number(await map.getAttribute("data-hex-count")) > 0, `zoom: yaxın görünüşdə res ${native} hexagonları görünür`);
 
   for (let i = 0; i < 24; i++) await page.mouse.wheel(0, 120);
   await page.waitForFunction(() => document.querySelector('[data-testid="map"]').getAttribute("data-hex-res") === "9", null, { timeout: 15000 });
   assert(true, "zoom: uzaqlaşdıqda res 9 aqreqatı qayıdır");
+  await ctx.close();
+}
+
+async function staticData(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  let release;
+  const gate = new Promise((r) => (release = r));
+  await page.route("**/api/place?*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto(`${BASE}/?lat=40.379862&lon=49.848636`);
+  await page.waitForSelector('[data-testid="final-score"]', { timeout: 30000 });
+  assert((await page.locator("#score-title .skeleton").count()) === 1 && (await page.locator('[data-testid^="comp-"]').count()) === 6, "statik: kart yer adını gözləmədən açılır");
+  release();
+  await page.waitForFunction(() => document.querySelector("#score-title")?.dataset.kind === "metro", null, { timeout: 15000 });
+  assert((await page.locator("#score-title").textContent()).startsWith("28 May"), "statik: yer adı sonra gəlir");
+
+  await page.unroute("**/api/place?*");
+  await page.route("**/api/place?*", (route) => route.abort());
+  await page.goto(`${BASE}/?lat=40.40930&lon=49.86750`);
+  await page.waitForSelector('[data-testid="final-score"]', { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector("#score-title .skeleton"), null, { timeout: 15000 });
+  assert(await page.isVisible('[data-testid="final-score"]'), "statik: ad xidməti cavab verməsə də bal qalır");
+
+  await page.unroute("**/api/place?*");
+  let missing = 0;
+  await page.route("**/data/agg-*.json", (route) => {
+    missing += 1;
+    return missing === 1 ? route.fulfill({ status: 404, body: "" }) : route.continue();
+  });
+  const again = page.waitForRequest((r) => r.url().includes("/data/manifest.json"));
+  await page.goto(BASE);
+  await again;
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="map"]')?.getAttribute("data-hex-count")) > 0, null, { timeout: 30000 });
+  assert(true, "statik: köhnə fayl silinibsə, manifest yenidən oxunur və xəritə açılır");
+
+  const heavy = page.waitForResponse((r) => r.url().includes("/data/scores-"));
+  await page.goto(`${BASE}/?w_transport=0&w_education=0&w_daily=0&w_green=50&w_noise=50&w_heat=0`);
+  assert((await heavy).ok(), "statik: öz çəkilərində res 9 balı res 10 ballarından dəqiq hesablanır");
+
+  await page.goto(`${BASE}/?lat=41.2&lon=48.0`);
+  await page.waitForSelector('[data-testid="state-outside"]', { timeout: 30000 });
+  assert(true, "statik: əhatə xaricindəki nöqtə tanınır");
   await ctx.close();
 }
 
@@ -486,16 +557,12 @@ async function screenshots(browser) {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
+  await withoutBackend(browser);
   try {
-    await search(browser, errors);
-    await cardAndShare(browser, errors);
-    await placeNames(browser, errors);
-    await subtitleWrap(browser, errors);
-    await toggleAndTheme(browser, errors);
-    await compare(browser, errors);
-    await mobileSheet(browser, errors);
-    await basemap(browser, errors);
-    await zoomTiers(browser, errors);
+    const flows = [search, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, ...(API_MODE ? [] : [staticData])];
+    const only = process.env.E2E_ONLY?.split(",");
+    for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
+    if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);
     if (SHOTS) await screenshots(browser);
     assert(errors.length === 0, `səhifədə JS xətası yoxdur${errors.length ? `: ${errors.join(" | ")}` : ""}`);
     console.log(`\n${passed} yoxlama keçdi`);

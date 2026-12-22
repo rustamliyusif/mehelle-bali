@@ -1,5 +1,7 @@
 # 10 — Deploy hazırlığı (Railway + Vercel)
 
+> **Cari vəziyyət (2026-12-22):** sayt default olaraq statik rejimdə işləyir və backend-ə sorğu göndərmir ([12-static.md](12-static.md)). `NEXT_PUBLIC_API_URL` yalnız `NEXT_PUBLIC_DATA_MODE=api` olanda lazımdır. Aşağıdakı backend təlimatı bu ehtiyat rejim üçündür.
+
 Deploy edilməyib. Bu sənəd API-ni Railway-də, frontend-i Vercel-də GitHub ilə qoşmaq üçün addımları verir. Hər iki servis `main` branch-ə push olunanda avtomatik yenidən deploy edir.
 
 ```

@@ -11,9 +11,11 @@
     "lint": "eslint",
     "e2e": "node e2e/main-flow.cjs",
     "check:contrast": "node scripts/check-contrast.mjs",
-    "a11y": "node e2e/a11y.cjs"
+    "a11y": "node e2e/a11y.cjs",
+    "perf": "node e2e/perf.cjs"
   },
   "dependencies": {
+    "h3-js": "^4.5.0",
     "maplibre-gl": "^6.23.0",
     "next": "16.5.3",
     "react": "19.3.1",

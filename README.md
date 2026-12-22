@@ -23,16 +23,16 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 5. **İzah.** Hər hexagonun kartında "metroya 7 dəq piyada", "15 dəqiqədə 8 məktəb, 2 bağça" kimi sətirlər, data mənbəyi, hesablama tarixi və etibarlılıq səviyyəsi göstərilir. Etibarlılıq OSM-in həmin ərazidə nə qədər dolu olduğunu bildirir.
 6. **Yer adı.** Kartın başlığı rayon adı deyil, dəqiq yerdir: axtarışdan gələndə seçilmiş nəticənin adı, xəritəyə klikdə isə lokal reverse geocoding (40 m-də adlı bina/POI/metro, 60 m-də ünvan, 100 m-də küçə, sonra məhəllə/qəsəbə, ən sonda rayon). Alt sətirdə region geoBoundaries sərhədindən nöqtə üzrə təyin olunur: Bakıda `məhəllə · X rayonu · Bakı`, Abşeronda `məhəllə · Abşeron rayonu`. Xarici geocoding servisi istifadə olunmur.
 
-Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. API onları `GET /` cavabında qaytarır, frontend də oradan oxuyur.
+Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. `pipeline/12_static.py` onları `web/public/data/manifest.json`-a ixrac edir, frontend oradan oxuyur (API rejimində `GET /`).
 
-Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10).
+Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13).
 
 ## Struktur
 
 ```
-pipeline/   Python data pipeline (01–09), config.yaml
-api/        FastAPI: /score, /hex/{h3_id}, /compare, /hexes, /search, /health, /
-web/        Next.js + MapLibre GL frontend
+pipeline/   Python data pipeline (01–13), config.yaml
+api/        FastAPI: /score, /hex/{h3_id}, /compare, /hexes, /search, /health, / (ehtiyat rejim)
+web/        Next.js + MapLibre GL frontend; public/data (statik ballar), server-data (axtarış və yer adı)
 data/       yerli data (git-də yalnız data/processed/06_final.parquet, search_index.parquet, reverse_index.parquet və regions.geojson)
 docs/       mərhələ hesabatları
 ```
@@ -41,7 +41,7 @@ docs/       mərhələ hesabatları
 
 Tələblər: [uv](https://docs.astral.sh/uv/), Node.js ≥ 20.9.
 
-API (repo kökündə; lazım olan data faylları git-dədir):
+Default rejim statikdir: frontend üçün API lazım deyil, aşağıdakı "Frontend" əmri kifayətdir. API yalnız `NEXT_PUBLIC_DATA_MODE=api` rejimi və testlər üçündür (repo kökündə; lazım olan data faylları git-dədir):
 
 ```bash
 uv sync
@@ -73,9 +73,9 @@ cd web && npm run build && npm run start
 cd web && npm run e2e
 ```
 
-e2e testi API-nin `:8000`-da, frontend-in `:3000`-da işlədiyini gözləyir.
+e2e testi frontend-in `:3000`-da işlədiyini gözləyir və backend-ə (onrender.com, `:8000`) gedən sorğuları bloklayır. API rejimində build üçün: `E2E_DATA_MODE=api`.
 
-Pipeline-ı sıfırdan işlətmək üçün skriptlər `pipeline/01_fetch_osm.py`-dan `pipeline/09_validation.py`-a qədər ardıcıl işlədilir (`uv run python pipeline/<skript>.py`). Xam data `data/raw`-a yüklənir və git-ə düşmür.
+Pipeline-ı sıfırdan işlətmək üçün skriptlər `pipeline/01_fetch_osm.py`-dan `pipeline/09_validation.py`-a qədər, sonda isə saytın statik faylları üçün `pipeline/12_static.py` işlədilir (`uv run python pipeline/<skript>.py`). Xam data `data/raw`-a yüklənir və git-ə düşmür.
 
 Deploy (Railway + Vercel): `docs/10-deploy.md`.
 

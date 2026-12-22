@@ -46,9 +46,16 @@ jobs:
           python-version: "3.12"
           enable-cache: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
       - name: Install dependencies
         run: |
           uv sync --locked
+          npm ci --prefix web --omit=dev --ignore-scripts --no-audit --no-fund
           command -v /usr/bin/time >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q time)
           printf '| Addım | Maks. RSS | Müddət |\n|---|---:|---:|\n' > "$RUNNER_TEMP/rss.md"
 
@@ -174,6 +181,9 @@ jobs:
       - name: 09 validation
         run: pipeline/measure.sh 09_validation
 
+      - name: 12 static site data
+        run: pipeline/measure.sh 12_static
+
       - name: Tests
         run: pipeline/measure.sh pytest
 
@@ -192,6 +202,7 @@ jobs:
           git config user.name "Yusif Rustamli"
           git config user.email "242692119+rustamliyusif@users.noreply.github.com"
           git add -f data/processed docs
+          git add -A web/public/data web/server-data
           if git diff --cached --quiet; then
             echo "Dəyişiklik yoxdur" >> "$GITHUB_STEP_SUMMARY"
             exit 0

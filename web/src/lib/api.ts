@@ -1,4 +1,5 @@
 import { COMPONENT_KEYS, type ComponentKey, type WeightLimits, type Weights } from "./weights";
+import { DATA_MODE } from "./dataMode";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
@@ -52,13 +53,10 @@ export interface ScoreResponse {
   resolution?: number;
   aggregated_from?: number;
   snap_m?: number;
+  place_pending?: boolean;
 }
 
-export interface CompareResponse {
-  a: ScoreResponse;
-  b: ScoreResponse;
-  diff_a_minus_b?: Record<string, number | null>;
-}
+export type PlaceLookup = Pick<ScoreResponse, "region" | "raion" | "neighbourhood" | "place">;
 
 export interface SearchResult {
   label: string;
@@ -105,16 +103,30 @@ export function isAbort(e: unknown): boolean {
   return e instanceof DOMException ? e.name === "AbortError" : (e as { name?: string })?.name === "AbortError";
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(path: string, signal?: AbortSignal, base = API_URL): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { signal });
+    res = await fetch(`${base}${path}`, { signal });
   } catch (e) {
     if (isAbort(e)) throw e;
     throw new ApiError("network", null);
   }
   if (!res.ok) throw new ApiError(`API ${res.status}`, res.status);
   return (await res.json()) as T;
+}
+
+const isStatic = DATA_MODE === "static";
+const staticClient = () => import("./static/client");
+
+async function fromStatic<T>(run: (c: Awaited<ReturnType<typeof staticClient>>) => T | Promise<T>, signal?: AbortSignal): Promise<T> {
+  try {
+    const r = await run(await staticClient());
+    signal?.throwIfAborted();
+    return r;
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    throw new ApiError("network", null);
+  }
 }
 
 export interface Health {
@@ -129,20 +141,28 @@ export function fetchHealth(signal?: AbortSignal) {
 }
 
 export function fetchScore(p: LatLon, w: Weights, signal?: AbortSignal) {
+  if (isStatic) return fromStatic((c) => c.staticScore(p, w), signal);
   return getJson<ScoreResponse>(`/score?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}&${weightQuery(w)}`, signal);
 }
 
-export function fetchCompare(a: LatLon, b: LatLon, w: Weights, signal?: AbortSignal) {
-  const q = (p: LatLon) => `${p.lat.toFixed(6)},${p.lon.toFixed(6)}`;
-  return getJson<CompareResponse>(`/compare?a=${q(a)}&b=${q(b)}&${weightQuery(w)}`, signal);
+export async function fetchPlace(score: ScoreResponse, signal?: AbortSignal): Promise<ScoreResponse> {
+  const c = await staticClient();
+  const p = score.query!;
+  const place = await getJson<PlaceLookup>(`/api/place?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}`, signal, "").catch((e) => {
+    if (isAbort(e)) throw e;
+    return null;
+  });
+  if (place) c.rememberPlace(p, place);
+  return c.withPlace(score, place);
 }
 
 export function fetchHexes(bbox: [number, number, number, number], zoom: number, w: Weights, signal?: AbortSignal) {
+  if (isStatic) return fromStatic((c) => c.staticHexes(bbox, zoom, w), signal);
   return getJson<HexFeatureCollection>(`/hexes?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&zoom=${zoom}&${weightQuery(w)}`, signal);
 }
 
 export function fetchSearch(q: string, signal?: AbortSignal) {
-  return getJson<{ query: string; results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}&limit=8`, signal);
+  return getJson<{ query: string; results: SearchResult[] }>(`/search?q=${encodeURIComponent(q)}&limit=8`, signal, isStatic ? "/api" : API_URL);
 }
 
 export interface WeightProfile {
@@ -179,6 +199,11 @@ export interface Info {
   attribution: string;
 }
 
+export function warmUp() {
+  if (isStatic) void staticClient().then((c) => c.warmUp());
+}
+
 export function fetchInfo(signal?: AbortSignal) {
+  if (isStatic) return fromStatic((c) => c.staticInfo(), signal);
   return getJson<Info>("/", signal);
 }

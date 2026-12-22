@@ -117,7 +117,7 @@ export default function AboutPage() {
         </Section>
 
         <Section id="weights" title="Çəkilər və cari parametrlər">
-          <p className="text-sm text-fg-muted">Aşağıdakı rəqəmlər birbaşa API-dən oxunur, ona görə həmişə xəritədəki hesablamaya uyğundur.</p>
+          <p className="text-sm text-fg-muted">Aşağıdakı rəqəmlər birbaşa xəritənin istifadə etdiyi data faylından oxunur, ona görə həmişə xəritədəki hesablamaya uyğundur.</p>
           <LiveMethod />
         </Section>
 

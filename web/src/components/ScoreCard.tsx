@@ -9,7 +9,7 @@ import { pct, useConfig } from "@/lib/config";
 import { componentInfo, summarize } from "@/lib/explain";
 import { useSaved } from "@/lib/saved";
 import StateMessage, { networkMessage } from "./StateMessage";
-import { ScoreCardSkeleton } from "./Skeleton";
+import { ScoreCardSkeleton, Skeleton } from "./Skeleton";
 import Gauge from "./Gauge";
 import InfoPopover from "./InfoPopover";
 
@@ -126,7 +126,16 @@ export function NoScore({ data }: { data: ScoreResponse }) {
   );
 }
 
-function SaveControl({ data, title, subtitle }: { data: ScoreResponse; title: string; subtitle: string }) {
+export function NamePending({ className }: { className: string }) {
+  return (
+    <>
+      <span className="sr-only">Yerin adı yüklənir</span>
+      <span className={`skeleton block rounded-md ${className}`} aria-hidden="true" />
+    </>
+  );
+}
+
+function SaveControl({ data, title, subtitle, pending }: { data: ScoreResponse; title: string; subtitle: string; pending: boolean }) {
   const { find, add, remove } = useSaved();
   const point = data.query ?? data.center;
   const existing = find(point, data.h3_id);
@@ -175,7 +184,7 @@ function SaveControl({ data, title, subtitle }: { data: ScoreResponse; title: st
     );
   }
   return (
-    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} aria-pressed="false" data-testid="save-toggle">
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)} disabled={pending} aria-pressed="false" data-testid="save-toggle">
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
         <path d="M6 3h12v18l-6-4-6 4z" />
       </svg>
@@ -216,6 +225,7 @@ export default function ScoreCard({
   const groups = groupExplanations(data.explanations);
   const title = locationTitle(data, name);
   const sub = locationSubtitle(data, name);
+  const naming = !!data.place_pending;
   const dist = !name && data.place?.distance_m && data.place.title.endsWith(" yaxınlığı") ? data.place.distance_m : null;
   const metroLine = data.explanations?.find((e) => e.includes(" metrosuna "));
   const summary = data.is_residential ? summarize(data.components, data.weights) : "";
@@ -230,15 +240,16 @@ export default function ScoreCard({
         {data.is_residential ? <ScoreBadge score={data.final_score} size="lg" /> : null}
         <div className="min-w-0 flex-1 pr-8">
           <div className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">Məhəllə Balı</div>
-          <h2 id="score-title" data-kind={name ? "search" : (data.place?.kind ?? "")} className="line-clamp-2 text-lg leading-snug font-semibold text-fg" title={title}>
-            {title}
+          <h2 id="score-title" data-kind={name ? "search" : (data.place?.kind ?? "")} className="line-clamp-2 text-lg leading-snug font-semibold text-fg" title={naming && !name ? undefined : title}>
+            {naming && !name ? <NamePending className="h-5 w-40" /> : title}
             {dist !== null && (
               <span className="tnum ml-1.5 align-middle text-xs font-medium text-fg-muted" data-testid="place-distance">
                 ~{dist} m
               </span>
             )}
           </h2>
-          {sub && (
+          {naming && <Skeleton className="mt-1.5 h-4 w-48" />}
+          {!naming && sub && (
             <div className="mt-0.5 text-sm leading-snug text-pretty break-words text-fg-muted" data-testid="place-subtitle">
               {sub.split(" · ").map((part, i) => (
                 <span key={i}>
@@ -349,7 +360,7 @@ export default function ScoreCard({
               PNG
             </button>
           )}
-          {data.is_residential && <SaveControl key={`${data.h3_id}|${title}`} data={data} title={title} subtitle={sub} />}
+          {data.is_residential && <SaveControl key={`${data.h3_id}|${title}`} data={data} title={title} subtitle={sub} pending={naming} />}
         </div>
       )}
       <SourceFooter data={data} />
