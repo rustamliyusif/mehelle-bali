@@ -1,6 +1,6 @@
 # 02 — H3 grid (resolution 9)
 
-- Qurulma tarixi (UTC): 2026-12-22T17:45:33+00:00
+- Qurulma tarixi (UTC): 2026-12-22T19:31:22+00:00
 - Sərhəd: `data/raw/boundary.gpkg` (geoBoundaries gbOpen AZE ADM2: Absheron District, Baku City)
 - Data əhatəsi: tam sərhəd (Geofabrik azerbaijan-latest)
 - OSM mənbəyi: Geofabrik azerbaijan-latest (Tue, 22 Dec 2026 00:11:50 GMT)
