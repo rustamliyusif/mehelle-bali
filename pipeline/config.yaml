@@ -46,7 +46,7 @@ metro:
   detour: {straight_m: 150, route_m: 500, max_cells: 30}
 
 changes:
-  heat_fill: false
+  heat_fill: true
   poi_fixes: true
   noise_mean: true
 

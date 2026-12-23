@@ -1,6 +1,6 @@
 # 23 — İstilik doldurulmasının yoxlanması
 
-Tarix: 2026-12-23. Qərar: sərhəddə sistematik sıçrayış var, `changes.heat_fill` sönülü qalır. Temperaturlar 2025 və 2026 yaylarının (iyun–avqust) səth temperaturu medianıdır (Landsat 8/9, USGS).
+Tarix: 2026-12-23. Qərar: ilk yoxlamada sərhəddə sıçrayış tapıldı; boşluğun kənar zolağı da eyni üsulla hesablanandan sonra sıçrayış itdi və `changes.heat_fill` açıldı. Aşağıdakı cədvəllər düzəlişdən əvvəlki vəziyyəti göstərir. Temperaturlar 2025 və 2026 yaylarının (iyun–avqust) səth temperaturu medianıdır (Landsat 8/9, USGS).
 
 ## Xırdalan nəzarət nöqtəsi
 
@@ -48,6 +48,16 @@ Piksel səviyyəsində: boşluqdan 100–200 m-də rəsmi temperatur parlaqlıq 
 | 95-dən yuxarı | 4,13% (1 741) | 0,92% (56) |
 | 5-dən aşağı | 6,04% | 14,57% |
 
-## Mümkün düzəliş (tətbiq olunmayıb)
+## Düzəliş (tətbiq olunub)
 
-Boşluğa bitişik bir halqa (937 rəsmi yaşayış hexagonu) da eyni üsulla hesablansa, sərhəd fərqi adi fərqə bərabər olur: 0,71 və 0,71 °C, işarəli fərq +0,13 °C. İndiki canlı bala görə təsir: 2 255 hexagon 1-dən çox artır, 1 870 azalır; 5-dən çox artan 83, azalan 129.
+Boşluğa bitişik bir halqa (937 yaşayış hexagonu) rəsmi məhsuldan götürülmür, boşluğun özü kimi hesablanır və saytda "təxmini" yazılır. Sınaq run-ının nəticəsi (`05_satellite.py`, "LST sərhədi"):
+
+| Göstərici | Nəticə | Şərt |
+|---|---:|---:|
+| Sərhəddə qonşu fərqi | 0,72 °C | adi fərqə yaxın |
+| Adi qonşu fərqi (rəsmi–rəsmi) | 0,74 °C | |
+| Doldurulan–doldurulan qonşu fərqi | 0,61 °C | |
+| İşarəli orta fərq (doldurulan − rəsmi) | +0,13 °C | 0,3 °C-dən az |
+| Qonşu cütü | 1 441 | |
+
+Bala təsir: 2 257 hexagon 1-dən çox artır, 1 866 azalır; 5-dən çox artan 82, azalan 127. Məhəllə səhifələri 127 olaraq qalır.
