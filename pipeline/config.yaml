@@ -255,6 +255,7 @@ places:
   metro_label_min: 20
   notable_diff: 8
   part_min_cells: 3
+  redirects: {}
 
 finder:
   minutes: [5, 10, 15, 20]

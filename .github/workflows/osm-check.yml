@@ -1,0 +1,98 @@
+name: osm-check
+
+on:
+  workflow_dispatch:
+    inputs:
+      old_day:
+        description: "Köhnə OSM faylının cache günü"
+        default: "2026-12-22"
+      new_day:
+        description: "Yeni OSM faylının cache günü"
+        default: "2026-12-23"
+      old_commit:
+        description: "Köhnə nəticələrin commit-i"
+        default: c549b2e
+      new_commit:
+        description: "Yeni nəticələrin commit-i"
+        default: 6a1c533
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MB_OSM_SOURCE: pbf
+      MB_PBF_REUSE: "1"
+      PBF_PATH: data/raw/pbf/azerbaijan-latest.osm.pbf
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 30
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - run: uv sync --locked
+
+      - name: Old extract
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.PBF_PATH }}
+          key: osm-pbf-${{ inputs.old_day }}
+
+      - name: Keep old extract
+        env:
+          DAY: ${{ inputs.old_day }}
+        run: |
+          mkdir -p "$(dirname "$PBF_PATH")"
+          dated=$(date -u -d "$DAY -1 day" +%y%m%d)
+          [ -s "$PBF_PATH" ] || curl -fsSL -R --retry 3 -o "$PBF_PATH" "https://download.geofabrik.de/asia/azerbaijan-$dated.osm.pbf"
+          mv "$PBF_PATH" "$RUNNER_TEMP/old.osm.pbf"
+
+      - name: New extract
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.PBF_PATH }}
+          key: osm-pbf-${{ inputs.new_day }}
+
+      - name: Check extracts
+        env:
+          DAY: ${{ inputs.new_day }}
+          OLD: ${{ inputs.old_commit }}
+          NEW: ${{ inputs.new_commit }}
+        run: |
+          dated=$(date -u -d "$DAY -1 day" +%y%m%d)
+          [ -s "$PBF_PATH" ] || curl -fsSL -R --retry 3 -o "$PBF_PATH" "https://download.geofabrik.de/asia/azerbaijan-$dated.osm.pbf"
+          ls -l --time-style=full-iso "$RUNNER_TEMP/old.osm.pbf" "$PBF_PATH"
+          git show "$OLD:data/processed/places.parquet" > "$RUNNER_TEMP/old_places.parquet"
+          git show "$OLD:data/processed/03_access.parquet" > "$RUNNER_TEMP/old_access.parquet"
+          git show "$NEW:data/processed/places.parquet" > "$RUNNER_TEMP/new_places.parquet"
+
+      - name: Raw data
+        run: |
+          uv run python pipeline/01_fetch_osm.py | tail -5
+          uv run python pipeline/01b_overture.py | tail -3
+          MB_ENRICH_JOBS="opendata overture dem" uv run python pipeline/21_enrich_fetch.py | tail -3
+          uv run python pipeline/22_enrich_official.py | tail -2
+          uv run python pipeline/22_enrich_poi.py | tail -1
+          uv run python pipeline/25_use_enriched.py
+
+      - name: Slugs
+        run: |
+          uv run python pipeline/29_seed_slugs.py "$RUNNER_TEMP/old.osm.pbf" "$RUNNER_TEMP/old_places.parquet" "$PBF_PATH" "$RUNNER_TEMP/new_places.parquet"
+          echo "SLUGS-BEGIN"; gzip -9c data/processed/slugs.geojson | base64 -w 4000; echo "SLUGS-END"
+
+      - name: Bus stops
+        if: always()
+        run: uv run python pipeline/30_stop_diff.py "$RUNNER_TEMP/old.osm.pbf" "$PBF_PATH" "$RUNNER_TEMP/old_access.parquet"
+
+      - name: Addresses
+        if: always()
+        run: uv run python pipeline/31_address_check.py

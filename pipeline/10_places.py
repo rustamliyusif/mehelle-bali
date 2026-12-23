@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pipeline"))
 from api.store import LEVELS, Store  # noqa: E402
 from api.text import normalize  # noqa: E402
+import slugs as registry  # noqa: E402
 from gridlib import CFG, UTM  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
@@ -28,21 +29,21 @@ def collect(pbf: Path) -> gpd.GeoDataFrame:
     types = set(PC["types"])
     rows = []
 
-    def add(tags, geom):
+    def add(tags, geom, osm):
         name = tags.get("name:az") or tags.get("name")
         if tags.get("place") in types and name and name.strip():
-            rows.append({"label": name.strip(), "type": tags.get("place"), "geometry": geom})
+            rows.append({"label": name.strip(), "type": tags.get("place"), "osm": osm, "geometry": geom})
 
     class H(osmium.SimpleHandler):
         def node(self, n):
             if n.tags.get("place") in types:
-                add(n.tags, wkb.loads(fab.create_point(n), hex=True))
+                add(n.tags, wkb.loads(fab.create_point(n), hex=True), f"n{n.id}")
 
         def area(self, a):
             if a.tags.get("place") not in types:
                 return
             try:
-                add(a.tags, wkb.loads(fab.create_multipolygon(a), hex=True))
+                add(a.tags, wkb.loads(fab.create_multipolygon(a), hex=True), f"{'w' if a.from_way() else 'r'}{a.orig_id()}")
             except Exception:
                 return
 
@@ -82,7 +83,7 @@ def merge(raw: gpd.GeoDataFrame, clip) -> gpd.GeoDataFrame:
             polys = same[same["m2"] > 0]
             use = polys if len(polys) else same
             out.append({"key": key, "label": display(use["label"].iloc[0]), "type": use["type"].iloc[0],
-                        "drawn": bool(len(polys)), "geometry": use.geometry.union_all()})
+                        "drawn": bool(len(polys)), "osm": sorted(use["osm"]), "geometry": use.geometry.union_all()})
     return gpd.GeoDataFrame(out, geometry="geometry", crs=UTM)
 
 
@@ -114,17 +115,7 @@ def settle(cells: gpd.GeoDataFrame, places: gpd.GeoDataFrame) -> tuple[np.ndarra
         places = places[~small].reset_index(drop=True)
 
 
-def slugs(units: pd.DataFrame) -> list[str]:
-    slug = units["label"].map(normalize).str.replace(" ", "-")
-    twice = slug.duplicated(keep=False)
-    raion = units["raion"].map(lambda r: normalize(r).split(" ")[0])
-    out = slug.where(~twice, slug + "-" + raion)
-    if out.duplicated().any():
-        raise SystemExit(f"Təkrarlanan slug: {sorted(out[out.duplicated()])}")
-    return out.tolist()
-
-
-def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFrame]:
+def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFrame, list]:
     rows = np.flatnonzero(store.residential)
     lat, lon = store.lat[rows], store.lon[rows]
     cells = gpd.GeoDataFrame(geometry=gpd.points_from_xy(lon, lat), crs=4326).to_crs(UTM)
@@ -133,11 +124,11 @@ def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFra
     code, places = settle(cells, merge(raw, clip))
     main = [pd.Series(raion[code == i]).mode()[0] for i in range(len(places))]
     units = pd.concat([
-        pd.DataFrame({"label": sorted(set(raion)), "kind": "raion", "type": "raion", "drawn": True}).assign(raion=lambda d: d["label"]),
-        pd.DataFrame({"label": places["label"], "kind": "place", "type": places["type"], "drawn": places["drawn"], "raion": main}),
+        pd.DataFrame({"label": sorted(set(raion)), "kind": "raion", "type": "raion", "drawn": True}).assign(raion=lambda d: d["label"], osm=lambda d: [[f"raion:{x}"] for x in d["label"]]),
+        pd.DataFrame({"label": places["label"], "kind": "place", "type": places["type"], "drawn": places["drawn"], "raion": main, "osm": places["osm"]}),
     ], ignore_index=True)
     same = units["label"].duplicated(keep=False) & units["kind"].eq("place")
-    units["slug"] = slugs(units)
+    units["base"] = units["label"].map(normalize).str.replace(" ", "-")
     units.loc[same, "label"] = [f"{a} ({b})" for a, b in zip(units.loc[same, "label"], units.loc[same, "raion"])]
     low = store.level[rows] == list(LEVELS).index("low")
     n_raion = int(units["kind"].eq("raion").sum())
@@ -150,11 +141,22 @@ def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFra
     units["low_share"] = [round(float(low[m].mean()), 3) for m in member]
     units["page"] = units["kind"].eq("raion") | (units["low_share"] <= PC["max_low_share"])
     ids = [f"{int(store.ids[i]):x}" for i in rows]
-    return units, pd.DataFrame({"h3_id": ids, "raion": r.astype("int16"), "place": p.astype("int16")})
+    return units, pd.DataFrame({"h3_id": ids, "raion": r.astype("int16"), "place": p.astype("int16")}), [None] * n_raion + places.geometry.tolist()
+
+
+def keep_slugs(units: pd.DataFrame, shapes: list, reg: dict) -> tuple[pd.DataFrame, dict, list[str]]:
+    rows = [{"slug": b, "raion": normalize(u.raion).split(" ")[0], "label": u.label, "kind": u.kind, "osm": list(u.osm), "page": bool(u.page), "low_share": u.low_share, "geometry": g}
+            for b, u, g in zip(units["base"], units.itertuples(), shapes)]
+    slugs, reg, problems = registry.resolve(rows, reg, PC["redirects"])
+    return units.drop(columns="base").assign(slug=slugs), reg, problems
 
 
 def write(raw: gpd.GeoDataFrame) -> None:
-    units, cells = build(raw, Store())
+    units, cells, shapes = build(raw, Store())
+    units, reg, problems = keep_slugs(units, shapes, registry.load())
+    if problems:
+        raise SystemExit("Köhnə məhəllə ünvanları itir, sayt yenilənmir. Təsdiqlənmiş uyğunluq config.yaml-da places.redirects-ə yazılır:\n" + "\n".join(f"- {p}" for p in problems))
+    registry.save(reg)
     units.to_parquet(OUT / "places.parquet", index=False)
     cells.to_parquet(OUT / "place_cells.parquet", index=False)
     p = units[units["kind"].eq("place")]
