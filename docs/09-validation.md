@@ -1,6 +1,6 @@
 # 09 — Validasiya
 
-- Hesablama tarixi (UTC): 2026-12-23T18:45:14+00:00
+- Hesablama tarixi (UTC): 2026-12-23T20:05:20+00:00
 - Skript: `pipeline/09_validation.py`; çıxışlar `data/processed/09_validation.csv`, `09_validation.json`, `09_bus_whatif.csv`
 - Data: `06_final.parquet` (253,197 hexagon, res 10, 48,232 yaşayış), default çəkilər Nəqliyyat 25, Təhsil 20, Gündəlik ehtiyac 20, Yaşıllıq 15, Səs-küy 10, İstilik 10
 
@@ -20,16 +20,16 @@ Yeni ən aşağı 10 yaşayış hexagonu:
 
 | # | h3_id | Ərazi | Ən yaxın məntəqə | Yekun | Nəqliyyat | Təhsil | Gündəlik | Yaşayış landuse % | Qeyri-yaşayış % | Bina |
 |---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| 1 | `8a2ce4a454b7fff` | Bakı | Ələt (0.9 km) | 1.1 | 0 | 0 | 0 | 28 | 0 | 2 |
-| 2 | `8a2c0b68918ffff` | Bakı | Vəlilər (0.7 km) | 1.5 | 0 | 0 | 2 | 0 | 4 | 2 |
-| 3 | `8a2c0b6c914ffff` | Bakı | Qaradağ Stansiyası (0.2 km) | 1.6 | 0 | 0 | 0 | 34 | 0 | 5 |
-| 4 | `8a2c0b6c9adffff` | Bakı | Qaradağ Stansiyası (0.4 km) | 1.6 | 0 | 0 | 0 | 24 | 0 | 7 |
-| 5 | `8a2ce5954607fff` | Abşeron rayonu | Yeni Saray (0.9 km) | 1.7 | 0 | 0 | 2 | 56 | 0 | 0 |
-| 6 | `8a2c0b2c5d87fff` | Abşeron rayonu | Şirvan qəsəbəsi (0.7 km) | 1.8 | 0 | 0 | 0 | 0 | 20 | 7 |
-| 7 | `8a2c0b6c9a8ffff` | Bakı | Qaradağ Stansiyası (0.2 km) | 1.8 | 0 | 0 | 0 | 20 | 0 | 2 |
-| 8 | `8a2ce5b99637fff` | Bakı | Zirə Südçülük (1.4 km) | 1.9 | 0 | 0 | 0 | 11 | 34 | 1 |
-| 9 | `8a2c0b2de087fff` | Abşeron rayonu | Şəfəq qəsəbəsi (1.1 km) | 2.0 | 0 | 0 | 0 | 38 | 6 | 0 |
-| 10 | `8a2c0b2e330ffff` | Abşeron rayonu | Şirvan qəsəbəsi (1.9 km) | 2.0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| 1 | `8a2c0b6c914ffff` | Bakı | Qaradağ Stansiyası (0.2 km) | 2.0 | 0 | 0 | 0 | 34 | 0 | 5 |
+| 2 | `8a2ce4a454b7fff` | Bakı | Ələt (0.9 km) | 2.1 | 0 | 0 | 0 | 28 | 0 | 2 |
+| 3 | `8a2c0b6c9adffff` | Bakı | Qaradağ Stansiyası (0.4 km) | 2.2 | 0 | 0 | 0 | 24 | 0 | 7 |
+| 4 | `8a2c0b6c9147fff` | Bakı | Qaradağ Stansiyası (0.3 km) | 2.3 | 0 | 0 | 0 | 1 | 6 | 3 |
+| 5 | `8a2c0b6c9ad7fff` | Bakı | Qaradağ Stansiyası (0.3 km) | 2.3 | 0 | 0 | 0 | 10 | 0 | 3 |
+| 6 | `8a2c0b68918ffff` | Bakı | Vəlilər (0.7 km) | 2.5 | 0 | 0 | 2 | 0 | 4 | 2 |
+| 7 | `8a2c0b6c9a97fff` | Bakı | Qaradağ Stansiyası (0.1 km) | 2.5 | 0 | 0 | 0 | 91 | 0 | 13 |
+| 8 | `8a2ce5954607fff` | Abşeron rayonu | Yeni Saray (0.9 km) | 2.5 | 0 | 0 | 2 | 56 | 0 | 0 |
+| 9 | `8a2c0b2c5d87fff` | Abşeron rayonu | Şirvan qəsəbəsi (0.7 km) | 2.6 | 0 | 0 | 0 | 0 | 20 | 7 |
+| 10 | `8a2c0b2e330ffff` | Abşeron rayonu | Şirvan qəsəbəsi (1.9 km) | 2.6 | 0 | 0 | 0 | 0 | 0 | 1 |
 
 ## 2. Axtarış sıralaması
 
@@ -50,28 +50,28 @@ Qruplar: **yüksək** ≥70, **orta** 45–70, **aşağı** <45. Gözlənilən q
 
 | Ünvan | Tapılan | Niyə | Gözlənilən | Bal | Halqa | Real | Uyğun | k | Nəql. | Təhs. | Gündəlik | Yaşıl. | Səs | İstilik | Etib. |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 28 May | 28 May | mərkəz, iki xəttin qovşağı, sıx xidmət | yüksək | 66.1 | 61.4 | orta | ✗ | 0 | 98 | 66 | 72 | 48 | 61 | 52 | high |
-| Fəvvarələr meydanı | Fəvvarələr Meydanı | tarixi mərkəz, metro və xidmət yaxın | yüksək | 70.0 | 60.9 | yüksək | ✓ | 0 | 47 | 83 | 81 | 79 | 85 | 74 | high |
-| Gənclik | Gənclik | mərkəzə yaxın, metro, Gənclik parkı | yüksək | 52.7 | 58.1 | orta | ✗ | 0 | 90 | 63 | 64 | 40 | 10 | 50 | high |
+| 28 May | 28 May | mərkəz, iki xəttin qovşağı, sıx xidmət | yüksək | 65.9 | 61.4 | orta | ✗ | 0 | 98 | 66 | 72 | 48 | 58 | 52 | high |
+| Fəvvarələr meydanı | Fəvvarələr Meydanı | tarixi mərkəz, metro və xidmət yaxın | yüksək | 70.0 | 61.0 | yüksək | ✓ | 0 | 47 | 83 | 81 | 79 | 84 | 74 | high |
+| Gənclik | Gənclik | mərkəzə yaxın, metro, Gənclik parkı | yüksək | 55.2 | 58.1 | orta | ✗ | 0 | 90 | 63 | 64 | 40 | 24 | 50 | high |
 | Nərimanov metro | Nəriman Nərimanov | sıx yaşayış, metro, Gənclik Mall | yüksək | 81.1 | 69.4 | yüksək | ✓ | 0 | 90 | 73 | 82 | 78 | 96 | 77 | high |
-| Elmlər Akademiyası | Elmlər Akademiyası | Yasamal, metro, universitetlər | yüksək | 64.3 | 61.8 | orta | ✗ | 0 | 94 | 64 | 76 | 69 | 12 | 79 | high |
-| İnşaatçılar | İnşaatçılar | Yasamal, metro, sıx məhəllə | yüksək | 60.1 | 53.7 | orta | ✗ | 0 | 98 | 73 | 73 | 18 | 98 | 31 | high |
-| Memar Əcəmi | Memar Əcəmi | Nəsimi/Binəqədi sərhədi, iki xətt, bazar | yüksək | 74.9 | 69.0 | yüksək | ✓ | 0 | 88 | 75 | 66 | 66 | 99 | 68 | high |
-| Nizami metro | Nizami | mərkəz, metro | yüksək | 54.3 | 56.7 | orta | ✗ | 0 | 91 | 71 | 79 | 38 | 0 | 48 | high |
-| 8-ci km | 8-ci km Bazarı | sıx, amma magistral və sənaye yaxın | orta | 50.1 | 62.2 | orta | ✓ | 0 | 41 | 73 | 66 | 42 | 60 | 32 | high |
-| Əhmədli | Əhmədli | metro var, yaşıllıq az, yay isti | orta | 65.3 | 61.2 | orta | ✓ | 0 | 86 | 74 | 64 | 64 | 33 | 78 | high |
+| Elmlər Akademiyası | Elmlər Akademiyası | Yasamal, metro, universitetlər | yüksək | 66.1 | 61.9 | orta | ✗ | 0 | 94 | 64 | 76 | 69 | 23 | 79 | high |
+| İnşaatçılar | İnşaatçılar | Yasamal, metro, sıx məhəllə | yüksək | 60.1 | 53.7 | orta | ✗ | 0 | 98 | 73 | 73 | 18 | 97 | 31 | high |
+| Memar Əcəmi | Memar Əcəmi | Nəsimi/Binəqədi sərhədi, iki xətt, bazar | yüksək | 74.9 | 69.2 | yüksək | ✓ | 0 | 88 | 75 | 66 | 66 | 99 | 68 | high |
+| Nizami metro | Nizami | mərkəz, metro | yüksək | 57.9 | 56.9 | orta | ✗ | 0 | 91 | 71 | 79 | 38 | 20 | 48 | high |
+| 8-ci km | 8-ci km Bazarı | sıx, amma magistral və sənaye yaxın | orta | 49.9 | 62.2 | orta | ✓ | 0 | 41 | 73 | 66 | 42 | 58 | 32 | high |
+| Əhmədli | Əhmədli | metro var, yaşıllıq az, yay isti | orta | 65.3 | 61.3 | orta | ✓ | 0 | 86 | 74 | 64 | 64 | 33 | 78 | high |
 | Həzi Aslanov | Həzi Aslanov | xəttin sonu, yeni massivlər | orta | 68.4 | 64.9 | orta | ✓ | 0 | 77 | 84 | 76 | 35 | 99 | 66 | high |
-| Neftçilər | Neftçilər | metro var, sənaye zonasına yaxın | orta | 60.0 | 66.7 | orta | ✓ | 0 | 91 | 74 | 77 | 54 | 6 | 58 | high |
-| Qara Qarayev | Qara Qarayev | metro, sıx sovet massivi, magistral | orta | 64.8 | 67.7 | orta | ✓ | 0 | 94 | 77 | 77 | 48 | 24 | 79 | high |
-| Koroğlu | Koroğlu | metro, böyük qovşaq və magistral | orta | 44.3 | 39.8 | aşağı | ✗ | 0 | 96 | 13 | 34 | 46 | 48 | 43 | high |
-| Bakmil | Bakmil | metro, amma depo və sənaye ətrafı | orta | 44.1 | 29.4 | aşağı | ✗ | 0 | 94 | 13 | 4 | 62 | 98 | 72 | medium |
+| Neftçilər | Neftçilər | metro var, sənaye zonasına yaxın | orta | 62.6 | 66.6 | orta | ✓ | 0 | 91 | 74 | 77 | 54 | 21 | 58 | high |
+| Qara Qarayev | Qara Qarayev | metro, sıx sovet massivi, magistral | orta | 65.4 | 67.8 | orta | ✓ | 0 | 94 | 77 | 77 | 48 | 27 | 79 | high |
+| Koroğlu | Koroğlu | metro, böyük qovşaq və magistral | orta | 41.8 | 38.7 | aşağı | ✗ | 0 | 96 | 4 | 34 | 46 | 46 | 43 | high |
+| Bakmil | Bakmil | metro, amma depo və sənaye ətrafı | orta | 41.3 | 28.3 | aşağı | ✗ | 0 | 94 | 3 | 4 | 62 | 98 | 72 | medium |
 | Binəqədi qəsəbəsi | Binəqədi | metrosuz qəsəbə, infrastruktur zəif | aşağı | 58.1 | 48.2 | orta | ✗ | 0 | 75 | 64 | 71 | 32 | 100 | 37 | high |
 | Sulutəpə | Sulutəpə | metrosuz, dağınıq fərdi evlər | aşağı | 28.1 | 29.5 | aşağı | ✓ | 0 | 9 | 30 | 30 | 24 | 100 | 31 | medium |
-| Biləcəri | Biləcəri | metrosuz, dəmiryolu qovşağı | aşağı | 50.6 | 44.9 | orta | ✗ | 0 | 41 | 66 | 80 | 36 | 45 | 42 | high |
+| Biləcəri | Biləcəri | metrosuz, dəmiryolu qovşağı | aşağı | 50.4 | 45.0 | orta | ✗ | 0 | 41 | 66 | 80 | 36 | 42 | 42 | high |
 | Masazır | Masazır | Abşeron, metrosuz, yeni tikililər | aşağı | 30.2 | 28.8 | aşağı | ✓ | 0 | 6 | 30 | 29 | 20 | 100 | 78 | medium |
-| Xırdalan | Xırdalan | şəhər, xidmət var, metro yoxdur | orta | 70.6 | 62.6 | yüksək | ✗ | 0 | 49 | 73 | 75 | 93 | 99 | — | high |
+| Xırdalan | Xırdalan | şəhər, xidmət var, metro yoxdur | orta | 70.3 | 62.1 | yüksək | ✗ | 0 | 49 | 72 | 75 | 93 | 99 | — | high |
 
-Uyğunluq: **10/20** (halqa ortalaması ilə 9/20). Gözlənilən qrupun sırası ilə bal arasında Spearman ρ = 0.56.
+Uyğunluq: **10/20** (halqa ortalaması ilə 8/20). Gözlənilən qrupun sırası ilə bal arasında Spearman ρ = 0.57.
 
 ### 3.1. Sıralama yoxlaması
 
@@ -79,27 +79,27 @@ Qrup hədləri dəyişdirilmir. Əsas yoxlama sıralamadır: "yüksək" qrupun m
 
 | Gözlənilən qrup | Ünvan | Median bal | Median halqa | Min | Maks |
 |---|---:|---:|---:|---:|---:|
-| yüksək | 8 | 65.2 | 61.1 | 52.7 | 81.1 |
-| orta | 8 | 62.4 | 62.4 | 44.1 | 70.6 |
-| aşağı | 4 | 40.4 | 37.2 | 28.1 | 58.1 |
+| yüksək | 8 | 66.0 | 61.2 | 55.2 | 81.1 |
+| orta | 8 | 64.0 | 62.2 | 41.3 | 70.3 |
+| aşağı | 4 | 40.3 | 37.2 | 28.1 | 58.1 |
 
-- Hexagon balı: yüksək > orta > aşağı — **keçdi ✓**; Spearman ρ = 0.56 (p = 0.011, n = 20)
-- Halqa ortalaması: yüksək > orta > aşağı — **keçmədi ✗**; Spearman ρ = 0.44 (p = 0.051)
+- Hexagon balı: yüksək > orta > aşağı — **keçdi ✓**; Spearman ρ = 0.57 (p = 0.009, n = 20)
+- Halqa ortalaması: yüksək > orta > aşağı — **keçmədi ✗**; Spearman ρ = 0.43 (p = 0.057)
 
 Qrup üzrə uyğunluq (yuxarıdakı ✓/✗) yalnız məlumat üçündür: hədlər köhnə paylanmaya görə yazılıb.
 
 Uyğunsuzluqlar (avtomatik, ən güclü 3 komponent):
 
-- **28 May** (yüksək → orta, 66.1): aşağı çəkən: Yaşıllıq 48, İstilik 52, Səs-küy 61
-- **Gənclik** (yüksək → orta, 52.7): aşağı çəkən: Səs-küy 10, Yaşıllıq 40, İstilik 50
-- **Elmlər Akademiyası** (yüksək → orta, 64.3): aşağı çəkən: Səs-küy 12, Təhsil 64, Yaşıllıq 69
+- **28 May** (yüksək → orta, 65.9): aşağı çəkən: Yaşıllıq 48, İstilik 52, Səs-küy 58
+- **Gənclik** (yüksək → orta, 55.2): aşağı çəkən: Səs-küy 24, Yaşıllıq 40, İstilik 50
+- **Elmlər Akademiyası** (yüksək → orta, 66.1): aşağı çəkən: Səs-küy 23, Təhsil 64, Yaşıllıq 69
 - **İnşaatçılar** (yüksək → orta, 60.1): aşağı çəkən: Yaşıllıq 18, İstilik 31, Təhsil 73
-- **Nizami metro** (yüksək → orta, 54.3): aşağı çəkən: Səs-küy 0, Yaşıllıq 38, İstilik 48
-- **Koroğlu** (orta → aşağı, 44.3): aşağı çəkən: Təhsil 13, Gündəlik ehtiyac 34, İstilik 43
-- **Bakmil** (orta → aşağı, 44.1): aşağı çəkən: Gündəlik ehtiyac 4, Təhsil 13, Yaşıllıq 62
+- **Nizami metro** (yüksək → orta, 57.9): aşağı çəkən: Səs-küy 20, Yaşıllıq 38, İstilik 48
+- **Koroğlu** (orta → aşağı, 41.8): aşağı çəkən: Təhsil 4, Gündəlik ehtiyac 34, İstilik 43
+- **Bakmil** (orta → aşağı, 41.3): aşağı çəkən: Təhsil 3, Gündəlik ehtiyac 4, Yaşıllıq 62
 - **Binəqədi qəsəbəsi** (aşağı → orta, 58.1): yuxarı çəkən: Səs-küy 100, Nəqliyyat 75, Gündəlik ehtiyac 71
-- **Biləcəri** (aşağı → orta, 50.6): yuxarı çəkən: Gündəlik ehtiyac 80, Təhsil 66, Səs-küy 45
-- **Xırdalan** (orta → yüksək, 70.6): yuxarı çəkən: Səs-küy 99, Yaşıllıq 93, Gündəlik ehtiyac 75; data yoxdur: İstilik
+- **Biləcəri** (aşağı → orta, 50.4): yuxarı çəkən: Gündəlik ehtiyac 80, Təhsil 66, Səs-küy 42
+- **Xırdalan** (orta → yüksək, 70.3): yuxarı çəkən: Səs-küy 99, Yaşıllıq 93, Gündəlik ehtiyac 75; data yoxdur: İstilik
 
 ## 4. Avtobus əmsalı üzrə what-if
 
@@ -107,10 +107,10 @@ Uyğunsuzluqlar (avtomatik, ən güclü 3 komponent):
 
 | bus_factor | Uyğunluq | Yaşayış median | Binəqədi qəsəbəsi | Biləcəri | Xırdalan | Sulutəpə | Masazır | 8-ci km |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0.8 | 10/20 | 25.0 | 58.1 | 50.6 | 70.6 | 28.1 | 30.2 | 50.1 |
-| 0.6 | 10/20 | 24.4 | 54.4 | 47.5 | 66.6 | 28.1 | 29.8 | 49.7 |
-| 0.5 | 10/20 | 24.1 | 52.5 | 46.0 | 64.6 | 28.1 | 29.5 | 49.7 |
-| 0.0 | 12/20 | 22.3 | 39.5 | 40.8 | 54.7 | 28.1 | 28.3 | 49.7 |
+| 0.8 | 9/20 | 25.0 | 58.1 | 50.4 | 70.4 | 28.1 | 30.2 | 49.9 |
+| 0.6 | 10/20 | 24.4 | 54.4 | 47.3 | 66.4 | 28.1 | 29.8 | 49.5 |
+| 0.5 | 10/20 | 24.1 | 52.5 | 45.7 | 64.4 | 28.1 | 29.5 | 49.5 |
+| 0.0 | 12/20 | 22.3 | 39.5 | 40.5 | 54.5 | 28.1 | 28.3 | 49.5 |
 
 ## 5. Həssaslıq testi (çəki ±10)
 
@@ -118,20 +118,20 @@ Hər komponentin çəkisi ayrıca +10 və −10 dəyişdirilir (0-dan aşağı d
 
 ### 5.1. Rayonlar (OSM-də poliqonu tam olan 5 rayon)
 
-Baza sıralama: Nəsimi rayonu (60.5) > Yasamal rayonu (53.6) > Nərimanov rayonu (48.9) > Nizami rayonu (46.4) > Xətai rayonu (44.5) > Binəqədi rayonu (30.2) > Suraxanı rayonu (29.6) > Səbail rayonu (29.3) > Sabunçu rayonu (24.5) > Xəzər rayonu (20.8) > Qaradağ rayonu (18.1) > Pirallahı rayonu (16.4)
+Baza sıralama: Nəsimi rayonu (60.5) > Yasamal rayonu (53.9) > Nərimanov rayonu (48.7) > Nizami rayonu (46.3) > Xətai rayonu (44.4) > Binəqədi rayonu (30.3) > Suraxanı rayonu (29.6) > Səbail rayonu (29.4) > Sabunçu rayonu (24.4) > Xəzər rayonu (20.7) > Qaradağ rayonu (18.1) > Pirallahı rayonu (16.3)
 
 | Komponent | Δ | Yeni çəki | Kendall τ | Yeri dəyişən vahid | Maks. yer sürüşməsi | Maks. bal dəyişməsi | Sıralama |
 |---|---:|---:|---:|---:|---:|---:|---|
 | Nəqliyyat | +10 | 35 | 0.97 | 2 | 1 | 1.6 | None |
-| Nəqliyyat | -10 | 15 | 0.97 | 2 | 1 | 2.0 | None |
+| Nəqliyyat | -10 | 15 | 0.97 | 2 | 1 | 2.1 | None |
 | Təhsil | +10 | 30 | 1.00 | 0 | 0 | 1.2 | None |
 | Təhsil | -10 | 10 | 1.00 | 0 | 0 | 1.4 | None |
 | Gündəlik ehtiyac | +10 | 30 | 1.00 | 0 | 0 | 1.3 | None |
-| Gündəlik ehtiyac | -10 | 10 | 0.94 | 3 | 2 | 1.5 | None |
-| Yaşıllıq | +10 | 25 | 0.94 | 3 | 2 | 1.2 | None |
-| Yaşıllıq | -10 | 5 | 1.00 | 0 | 0 | 1.2 | None |
-| Səs-küy | +10 | 20 | 0.97 | 2 | 1 | 5.5 | None |
-| Səs-küy | -10 | 0 | 0.97 | 2 | 1 | 6.7 | None |
+| Gündəlik ehtiyac | -10 | 10 | 0.94 | 3 | 2 | 1.6 | None |
+| Yaşıllıq | +10 | 25 | 0.97 | 2 | 1 | 1.2 | None |
+| Yaşıllıq | -10 | 5 | 1.00 | 0 | 0 | 1.0 | None |
+| Səs-küy | +10 | 20 | 0.97 | 2 | 1 | 5.6 | None |
+| Səs-küy | -10 | 0 | 0.97 | 2 | 1 | 6.6 | None |
 | İstilik | +10 | 20 | 1.00 | 0 | 0 | 2.7 | None |
 | İstilik | -10 | 0 | 0.94 | 3 | 2 | 3.1 | None |
 
@@ -139,18 +139,18 @@ Baza sıralama: Nəsimi rayonu (60.5) > Yasamal rayonu (53.6) > Nərimanov rayon
 
 | Komponent | Δ | Yeni çəki | Kendall τ | Yeri dəyişən vahid | Maks. yer sürüşməsi | Maks. bal dəyişməsi |
 |---|---:|---:|---:|---:|---:|---:|
-| Nəqliyyat | +10 | 35 | 0.96 | 81 | 11 | 2.4 |
-| Nəqliyyat | -10 | 15 | 0.95 | 81 | 12 | 3.1 |
-| Təhsil | +10 | 30 | 0.96 | 77 | 10 | 2.2 |
-| Təhsil | -10 | 10 | 0.96 | 80 | 9 | 2.6 |
-| Gündəlik ehtiyac | +10 | 30 | 0.96 | 77 | 8 | 1.5 |
-| Gündəlik ehtiyac | -10 | 10 | 0.95 | 84 | 9 | 2.4 |
-| Yaşıllıq | +10 | 25 | 0.94 | 83 | 12 | 2.0 |
-| Yaşıllıq | -10 | 5 | 0.94 | 89 | 9 | 2.5 |
-| Səs-küy | +10 | 20 | 0.93 | 90 | 15 | 6.4 |
-| Səs-küy | -10 | 0 | 0.94 | 89 | 11 | 8.0 |
-| İstilik | +10 | 20 | 0.92 | 89 | 14 | 4.1 |
-| İstilik | -10 | 0 | 0.88 | 95 | 22 | 4.8 |
+| Nəqliyyat | +10 | 35 | 0.96 | 84 | 14 | 2.5 |
+| Nəqliyyat | -10 | 15 | 0.94 | 78 | 13 | 3.2 |
+| Təhsil | +10 | 30 | 0.96 | 75 | 8 | 2.2 |
+| Təhsil | -10 | 10 | 0.95 | 84 | 10 | 2.7 |
+| Gündəlik ehtiyac | +10 | 30 | 0.97 | 72 | 8 | 1.6 |
+| Gündəlik ehtiyac | -10 | 10 | 0.95 | 87 | 11 | 2.0 |
+| Yaşıllıq | +10 | 25 | 0.94 | 84 | 11 | 1.8 |
+| Yaşıllıq | -10 | 5 | 0.94 | 91 | 11 | 2.7 |
+| Səs-küy | +10 | 20 | 0.93 | 91 | 15 | 6.4 |
+| Səs-küy | -10 | 0 | 0.94 | 96 | 11 | 8.0 |
+| İstilik | +10 | 20 | 0.91 | 89 | 15 | 4.1 |
+| İstilik | -10 | 0 | 0.88 | 98 | 22 | 4.9 |
 
 ## 6. Doyma düzəlişi: əvvəl və sonra
 
