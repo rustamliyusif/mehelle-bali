@@ -188,6 +188,7 @@ class Store:
         rank = np.array([LEVELS.index(n) if n in LEVELS else 0 for n in names], dtype=np.int8)
         self.level = rank[code]
         self.estimate = c.num("is_estimate", bool)
+        self.nonres = c.num("nonres", bool) if "nonres" in c.names else np.zeros(c.rows, dtype=bool)
         self.heat_est = c.num("heat_estimated", bool) if "heat_estimated" in c.names else np.zeros(c.rows, dtype=bool)
         self.methods = [x for x in first_value(c, "methods").split(",") if x] if "methods" in c.names else []
         self.explain_text = c.arrow("explanation_text")
@@ -326,7 +327,7 @@ class Store:
     def pick(self, lat: float, lon: float) -> tuple[str, float | None]:
         c = self.cell(lat, lon)
         i = self.row(c)
-        if self.res <= AGG_RES or i is None or self.residential[i]:
+        if self.res <= AGG_RES or i is None or self.residential[i] or self.nonres[i]:
             return c, None
         rows = [r for r in (self.row(x) for x in h3.grid_disk(c, 3)) if r is not None and self.residential[r]]
         if not rows:

@@ -19,8 +19,10 @@ for (const w of req.profiles) {
 const explanations = {};
 for (const parent of Object.keys(data.manifest.r10)) {
   const c = await data.chunk(parent);
-  c.ids.forEach((id, i) => (explanations[id] = data.explanations(c, i)));
+  c.ids.forEach((id, i) => (explanations[id] = data.explanations(c.file, i)));
 }
+const hidden = await data.nonresIds();
+hidden?.row.forEach((i, id) => (explanations[id] = data.explanations(hidden.file, i)));
 const timed = async (list, run) => {
   const ms = [];
   const out = [];

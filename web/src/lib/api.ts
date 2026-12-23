@@ -31,6 +31,7 @@ export interface ScoreResponse {
   h3_id?: string;
   in_coverage: boolean;
   is_residential: boolean;
+  nonres?: boolean;
   query?: LatLon;
   center?: LatLon;
   geometry?: GeoJSON.Polygon;

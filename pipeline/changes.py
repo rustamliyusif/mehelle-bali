@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 CONFIG = Path(__file__).resolve().parent / "config.yaml"
-NAMES = ("heat_fill", "poi_fixes", "noise_mean")
+NAMES = ("heat_fill", "poi_fixes", "noise_mean", "nonres_hide")
 
 
 def active() -> list[str]:

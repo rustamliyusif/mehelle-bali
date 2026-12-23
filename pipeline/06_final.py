@@ -15,6 +15,7 @@ from api.store import blend_parts
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import changes
+from nonres import NON
 from gridlib import RES, cell_km2, cells_at, disk_cells, disk_sum, load_grid, reliability_rule
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -189,6 +190,8 @@ def main():
     W = np.where(avail, w.to_numpy(), 0.0)
     wsum = W.sum(axis=1)
     mean, final, _ = blend_parts(S, W, FC.get("weakest", {"enabled": False}))
+    df["nonres"] = df["is_residential"] & df["h3_id"].isin(hidden())
+    df["is_residential"] &= ~df["nonres"]
     res = df["is_residential"].to_numpy()
     final = np.where(res & (wsum > 0), final, np.nan)
     df["final_score"] = np.round(final, 1)
@@ -198,7 +201,7 @@ def main():
     df["missing_components"] = [[COMP_LABELS[k] for k, a in zip(w.index, row) if not a] if r else []
                                 for row, r in zip(avail, res)]
     df["is_estimate"] = res & df["reliability"].isin(FC["reliability"]["estimate_levels"]).to_numpy()
-    df["explanations"] = [explain(r) if r["is_residential"] else [] for _, r in df.iterrows()]
+    df["explanations"] = [explain(r) if r["is_residential"] or r["nonres"] else [] for _, r in df.iterrows()]
     df["explanation_text"] = [" · ".join(e) for e in df["explanations"]]
 
     osm_date = meta["source"].get("data_timestamp") or meta["fetched_at"]
@@ -217,11 +220,18 @@ def main():
     df["methods"] = ",".join(changes.active())
     df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
-    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "neighbourhood", "metro_name", "is_residential", "final_score", "weakest_penalty", "is_estimate", "reliability",
+    cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "neighbourhood", "metro_name", "is_residential", "nonres", "final_score", "weakest_penalty", "is_estimate", "reliability",
              "buildings_ring", "poi_ring"] + [COMP_COLS[k] for k in w.index] + [f"w_{k}" for k in w.index]
             + ["missing_components", "explanations", "explanation_text", "heat_estimated", "methods", "sources", "computed_at"])
     df[cols].to_parquet(OUT / "06_final.parquet", index=False, compression="zstd")
     write_doc(df, w, cell_km2(grid))
+
+
+def hidden() -> list[str]:
+    if not changes.on("nonres_hide"):
+        return []
+    d = pd.read_parquet(OUT / "nonres.parquet", columns=["h3_id", "group"])
+    return d.loc[d["group"].eq(NON), "h3_id"].tolist()
 
 
 def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
@@ -265,6 +275,8 @@ def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
              + ", ".join(f"{k}: {v:,}" for k, v in pd.Series([x for m in r['missing_components'] for x in m]).value_counts().items())
              + "). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.\n")
 
+    if df["nonres"].any():
+        L.append(f"Bal verilməyən qeyri-yaşayış hexagonu (`nonres`): {int(df['nonres'].sum()):,}. Üsul: docs/24-nonresidential.md.\n")
     if df["heat_estimated"].any():
         L.append(f"İstiliyi təxmini olan yaşayış hexagonu (`heat_estimated`): {int(df['heat_estimated'].sum()):,}. Üsul: docs/05-satellite.md.\n")
 

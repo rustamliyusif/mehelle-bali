@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
 import { formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
-import { COMPONENT_LABELS } from "@/lib/weights";
+import { COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
 import { componentInfo, summarize } from "@/lib/explain";
 import { useSaved } from "@/lib/saved";
@@ -128,6 +128,36 @@ export function SourceFooter({ data }: { data: ScoreResponse }) {
   );
 }
 
+const NEARBY: ComponentKey[] = ["transport", "education", "daily", "green"];
+
+function Nonresidential({ data }: { data: ScoreResponse }) {
+  const lines = groupExplanations(data.explanations);
+  return (
+    <div className="space-y-4">
+      <StateMessage
+        kind="nonresidential"
+        title="Bura yaşayış ərazisi deyil"
+        body="Bu hexagonun çoxu vağzal, bazar, sənaye, park və ya başqa qeyri-yaşayış yeridir, ona görə bal verilmir. Aşağıda yalnız yaxındakı obyektlər göstərilir."
+      />
+      <ul className="space-y-3" aria-label="Nəqliyyat və yaxın obyektlər" data-testid="nonres-nearby">
+        {NEARBY.map((k) => {
+          const own = (lines[k] ?? []).filter((x) => !x.includes("NDVI"));
+          return own.length ? (
+            <li key={k} data-testid={`nearby-${k}`}>
+              <p className="text-sm font-medium text-fg">{COMPONENT_LABELS[k]}</p>
+              {own.map((x) => (
+                <p key={x} className="mt-1 text-xs text-fg-muted">
+                  {x}
+                </p>
+              ))}
+            </li>
+          ) : null;
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function NoScore({ data }: { data: ScoreResponse }) {
   if (!data.in_coverage) {
     return (
@@ -138,6 +168,7 @@ export function NoScore({ data }: { data: ScoreResponse }) {
       />
     );
   }
+  if (data.nonres) return <Nonresidential data={data} />;
   return (
     <StateMessage
       kind="nonresidential"

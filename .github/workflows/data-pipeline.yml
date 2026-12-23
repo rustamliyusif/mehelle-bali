@@ -24,11 +24,11 @@ on:
         type: boolean
         default: false
       changes:
-        description: "Sınaq: heat_fill,poi_fixes,noise_mean, all və ya none (boş: config.yaml)"
+        description: "Sınaq: heat_fill,poi_fixes,noise_mean,nonres_hide, all və ya none (boş: config.yaml)"
         type: string
         default: ""
       effect_report:
-        description: "docs/22: istilik, məktəb və səs-küy dəyişikliklərinin təsiri"
+        description: "docs/22 və docs/24: dəyişikliklərin və qeyri-yaşayış filtrinin təsiri"
         type: boolean
         default: false
       approve_changes:
@@ -230,6 +230,9 @@ jobs:
           path: data/interim/satellite/hex.*
           key: satellite-${{ steps.satkey.outputs.key }}${{ steps.satkey.outputs.fill }}
 
+      - name: 24 non-residential cells
+        run: pipeline/measure.sh nonres
+
       - name: 06 final
         run: pipeline/measure.sh 06_final
 
@@ -270,6 +273,10 @@ jobs:
       - name: 22 change effect
         if: inputs.effect_report
         run: uv run python pipeline/36_change_effect.py "$RUNNER_TEMP/prev"
+
+      - name: 24 non-residential report
+        if: inputs.effect_report
+        run: uv run python pipeline/39_nonresidential.py "$RUNNER_TEMP/prev"
 
       - name: Tests
         run: pipeline/measure.sh pytest

@@ -86,7 +86,7 @@ def hex_facts(store: Store) -> list[dict | None]:
     want = [h3.int_to_str(int(x)) for x in store.ids]
     df = df.reindex(want).reset_index()
     out: list[dict | None] = [None] * len(want)
-    for r in df[store.residential].to_dict("records"):
+    for r in df[store.residential | store.nonres].to_dict("records"):
         i = store.row(r["h3_id"])
         text = F.explain(r)
         if text != store.explanations(i):
@@ -118,6 +118,14 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
             **({"lstEst": [int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
         },
     }
+
+
+def nonres(store: Store, facts: list) -> dict:
+    parent, pos, order = groups(store.ids)
+    rows = order[store.nonres[order]]
+    c = chunk(store, facts, rows, pos[rows])
+    ids, count = np.unique(parent[rows], return_counts=True)
+    return {"groups": [h3.int_to_str(int(x)) for x in ids], "count": count.tolist(), "pos": pos[rows].tolist(), "metroNames": c["metroNames"], "noiseKinds": c["noiseKinds"], "facts": c["facts"]}
 
 
 def bounds(store: Store, rows: np.ndarray) -> list[float]:
@@ -233,6 +241,7 @@ def public_data(store: Store) -> dict:
         "levels": list(LEVELS), "labels": {k: v[1] for k, v in COMPONENTS.items()},
         "estimateLevels": store.cfg["final"]["reliability"]["estimate_levels"],
         "agg": w.hashed("agg", agg), "scores": w.hashed("scores", fine), "cover": w.hashed("cover", cover), "finder": w.hashed("finder", find), "layers": w.hashed("layers", lay), "r10": r10,
+        **({"nonres": w.hashed("nonres", nonres(store, facts))} if store.nonres.any() else {}),
         "finderConfig": F.CFG["finder"],
         "info": info(store).model_dump(exclude_none=True),
     }

@@ -28,6 +28,7 @@ class ScoreResponse(BaseModel):
     h3_id: str | None = None
     in_coverage: bool
     is_residential: bool
+    nonres: bool | None = Field(None, description="Qeyri-yaşayış obyekti (vağzal, sənaye, park və s.): bal yoxdur, yalnız məsafələr qaytarılır")
     query: Location | None = None
     center: Location | None = None
     geometry: dict[str, Any] | None = Field(None, description="Hexagonun GeoJSON Polygon konturu")

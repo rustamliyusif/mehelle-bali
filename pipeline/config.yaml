@@ -49,6 +49,22 @@ changes:
   heat_fill: true
   poi_fixes: true
   noise_mean: true
+  nonres_hide: false
+
+nonresidential:
+  major: 0.5
+  some: 0.25
+  edge_m: 15
+  house_m2: [35, 400]
+  cottage_m2: [25, 600]
+  inside_max: {kənd təsərrüfatı: 1, sənaye: 3, hərbi: 3, ticarət: 3, "park, meşə, su": 3, idman və əyləncə: 3}
+  inside_max_other: 6
+  risky_kinds: ["park, meşə, su", kənd təsərrüfatı, idman və əyləncə]
+  villa_kinds: ["park, meşə, su", idman və əyləncə]
+  lu_rest: 0.2
+  lu_rest_risky: 0.05
+  living_names: '\b(ba[gq](i|lar|lari)?|qesebe(si)?|kend(i)?|massiv(i)?|yasayis)\b'
+  name_share: 0.05
 
 guard:
   points: 5

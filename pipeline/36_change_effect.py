@@ -44,7 +44,7 @@ def main() -> None:
     cols = list(COLS.values())
     a, b = old.loc[both, cols].astype(float), new.loc[both, cols].astype(float)
     base, after = final(a), final(b)
-    L = ["# 22 — Üç dəyişikliyin təsiri", "", f"Aktiv: {', '.join(changes.active()) or 'heç biri'}. Hesablanıb: {new['computed_at'].iloc[0][:16]} UTC. Skript: `pipeline/36_change_effect.py`.", "",
+    L = ["# 22 — Dəyişikliklərin təsiri", "", f"Aktiv: {', '.join(changes.active()) or 'heç biri'}. Hesablanıb: {new['computed_at'].iloc[0][:16]} UTC. Skript: `pipeline/36_change_effect.py`.", "",
          f"Müqayisə: {len(both):,} yaşayış hexagonu. Yaşayış maskasından çıxan {int(old['is_residential'].sum()) - len(both)}, əlavə olunan {int(new['is_residential'].sum()) - len(both)}. "
          f"Yekun balın yenidən hesablanması bazadakı balla ən çoxu {max(np.abs(base - old.loc[both, 'final_score']).max(), np.abs(after - new.loc[both, 'final_score']).max()):.2f} fərqlənir.", "",
          "## Təsir", "", "| Dəyişiklik | >1 artan | >1 azalan | >5 artan | >5 azalan | Dəyişən | Aralıq |", "|---|---:|---:|---:|---:|---:|---|"]
@@ -56,7 +56,7 @@ def main() -> None:
     s = b.copy()
     for k in REST:
         s[COLS[k]] = a[COLS[k]]
-    L.append(f"| **Üçü birlikdə** | {effect(final(s) - base)} |")
+    L.append(f"| **Birlikdə** | {effect(final(s) - base)} |")
     s = a.copy()
     for k in REST:
         s[COLS[k]] = b[COLS[k]]

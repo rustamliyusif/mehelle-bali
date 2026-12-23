@@ -177,7 +177,7 @@ async function placeNames(browser, errors) {
     await page.waitForFunction((t) => document.querySelector("#score-title")?.textContent.startsWith(t), q, { timeout: 15000 });
     const s = await subText(page);
     assert(s.endsWith("Abşeron rayonu") && !s.split(" · ").includes("Bakı") && !s.split(" · ").includes(q), `region: ${q} → "${s}"`);
-    if (q === "Xırdalan") {
+    if (q === "Masazır") {
       await page.click('[data-testid="share"]');
       await toastWith(page, "kopyalandı");
       const u = await page.evaluate(() => navigator.clipboard.readText());
@@ -192,7 +192,7 @@ async function placeNames(browser, errors) {
       await page.keyboard.press("Enter");
       await page.click('[data-testid="toggle-saved"]');
       await page.waitForSelector('[data-testid="saved-subtitle"]');
-      const ss = await page.locator('[data-testid="saved-item"]', { hasText: "Xırdalan" }).locator('[data-testid="saved-subtitle"]').textContent();
+      const ss = await page.locator('[data-testid="saved-item"]', { hasText: "Masazır" }).locator('[data-testid="saved-subtitle"]').textContent();
       assert(ss === s, `region: Saxlanılanlarda alt sətir (${ss})`);
       await page.keyboard.press("Escape");
     }
@@ -1030,7 +1030,7 @@ async function heatEstimate(browser, errors) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(ONBOARDED);
   const { info } = await (await page.request.get(`${BASE}/data/manifest.json`)).json();
-  await page.goto(`${BASE}/?lat=40.453171&lon=49.745458`);
+  await page.goto(`${BASE}/?lat=40.452445&lon=49.743550`);
   const row = page.locator('[data-testid="comp-heat"]:visible').first();
   await row.waitFor({ timeout: 30000 });
   const badge = row.locator('[data-testid="heat-estimate"]');
@@ -1043,12 +1043,36 @@ async function heatEstimate(browser, errors) {
   await page.close();
 }
 
+async function nonresidential(browser, errors) {
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(ONBOARDED);
+  const { info } = await (await page.request.get(`${BASE}/data/manifest.json`)).json();
+  const on = info.config.methods?.includes("nonres_hide");
+  await page.goto(`${BASE}/?lat=40.41811&lon=49.79691`);
+  if (on) {
+    const state = page.locator('[data-testid="state-nonresidential"]:visible').first();
+    await state.waitFor({ timeout: 30000 });
+    assert((await state.innerText()).includes("Bura yaşayış ərazisi deyil"), "qeyri-yaşayış: avtovağzalda bal əvəzinə izah yazılır");
+    const near = await page.locator('[data-testid="nonres-nearby"]:visible').first().innerText();
+    assert(/metro/i.test(near) && /Avtobus/.test(near) && /market/.test(near) && /məktəb/.test(near), "qeyri-yaşayış: nəqliyyat və yaxın obyektlər görünür");
+    assert((await page.locator('[data-testid^="comp-"]:visible, [data-testid="snap-note"]:visible, [data-testid="score-summary"]:visible').count()) === 0, "qeyri-yaşayış: komponent balı və qonşunun balı göstərilmir");
+    if (process.env.E2E_SHOT) await page.screenshot({ path: process.env.E2E_SHOT });
+  } else {
+    await page.locator('[data-testid="comp-transport"]:visible').first().waitFor({ timeout: 30000 });
+    assert(true, "qeyri-yaşayış: gizlətmə sönülüdür, avtovağzalda bal görünür");
+  }
+  await page.goto(`${BASE}/haqqinda`);
+  assert((await page.locator('[data-testid="nonres-method"]').count()) === (on ? 1 : 0), "qeyri-yaşayış: metodologiya izahı datanın vəziyyətinə uyğundur");
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, finder, heatEstimate, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, finder, heatEstimate, nonresidential, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

@@ -113,6 +113,23 @@ export default function AboutPage() {
           </dl>
         </Section>
 
+        {has("nonres_hide") && (
+          <Section id="nonresidential" title="Bal verilməyən yerlər">
+            <div className="space-y-2 text-sm text-fg-muted" data-testid="nonres-method">
+              <p>
+                Vağzal, bazar, zavod, qəbiristanlıq, hərbi hissə, böyük park və tarla kimi yerlərdə bal verilmir. Belə hexagon xəritədə rənglənmir, «Uyğun yer»
+                axtarışına, müqayisəyə və məhəllə ortalamalarına düşmür. Üstünə klikləyəndə yalnız nəqliyyat və yaxındakı obyektlər görünür.
+              </p>
+              <p>
+                Hexagon o halda qeyri-yaşayış sayılır ki, sahəsinin ən azı yarısı OpenStreetMap-də belə obyektdir və orada yaşayış binasına oxşayan heç nə
+                yoxdur. Şübhə olanda bal saxlanılır: məsələn, adında «bağ», «qəsəbə», «kənd», «massiv» və ya «yaşayış» olan yerlər və içində ev boyda bina olan
+                parklar və tarlalar.
+              </p>
+              <p>Səhv təsnif edilən yerlər peyk şəklinə baxılaraq əl ilə düzəldilir, bu düzəliş avtomatik qaydadan üstündür.</p>
+            </div>
+          </Section>
+        )}
+
         <Section id="layers" title="Bala daxil olmayan qatlar">
           <p className="text-sm text-fg-muted" data-testid="extra-layers">
             Xəritədəki rəng seçimində üç əlavə qat var: ağac örtüyü (3 m-dən hündür ağacların ~200 m ətrafdakı payı), dənizə məsafə və ən yaxın sənaye

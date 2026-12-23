@@ -124,6 +124,9 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
                 **where(store, query or center, i if snap_m is None else store.row(store.cell(query.lat, query.lon))))
     if not store.residential[i]:
         base.pop("neighbourhood")
+        if store.nonres[i]:
+            return ScoreResponse(**base, is_residential=False, nonres=True, explanations=store.explanations(i), sources=store.sources, computed_at=store.computed_at,
+                                 message="Bura yaşayış ərazisi deyil, bal verilmir")
         return ScoreResponse(**base, is_residential=False, message="Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir")
     _, eff = store.final_scores(np.array([i]), w)
     mean, final, weak = store.breakdown(store.S[i], w)

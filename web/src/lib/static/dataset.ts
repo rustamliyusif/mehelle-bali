@@ -24,6 +24,7 @@ export interface Manifest {
   cover: string;
   finder: string;
   layers: string;
+  nonres?: string;
   finderConfig: FinderConfig;
   r10: Record<string, [string, number, number, number, number]>;
   info: Info;
@@ -40,13 +41,27 @@ interface AggFile {
   final: number[];
 }
 
-interface ChunkFile {
-  pos: number[];
-  level: number[];
-  s: number[][];
+interface FactsFile {
   metroNames: string[];
   noiseKinds: string[];
   facts: Record<string, (number | null)[]> & Record<"metroName" | "noise", number[]>;
+}
+
+interface ChunkFile extends FactsFile {
+  pos: number[];
+  level: number[];
+  s: number[][];
+}
+
+interface NonresFile extends FactsFile {
+  groups: string[];
+  count: number[];
+  pos: number[];
+}
+
+interface Nonres {
+  file: NonresFile;
+  row: Map<string, number>;
 }
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -131,6 +146,7 @@ export class Dataset {
   private aggregate?: Promise<Agg>;
   private children?: Promise<Scores[]>;
   private layers?: Promise<LayerFile>;
+  private hidden?: Promise<Nonres>;
   private cover?: Promise<Record<string, (string | number)[]>>;
 
   constructor(manifest: Manifest, load: Loader, h3: H3) {
@@ -237,11 +253,38 @@ export class Dataset {
     return runAt((await this.cover)[this.parent(id)], this.h3.cellToChildPos(id, this.manifest.chunkResolution)) === "1";
   }
 
-  async pick(lat: number, lon: number): Promise<{ id: string; own: string; snap: number | null; hit: { chunk: Chunk; i: number } | null; covered: boolean }> {
+  async nonresIds(): Promise<Nonres | null> {
+    if (!this.manifest.nonres) return null;
+    this.hidden ??= this.keep(
+      this.load<NonresFile>(`nonres-${this.manifest.nonres}.json`).then((file) => {
+        const row = new Map<string, number>();
+        let i = 0;
+        file.groups.forEach((g, k) => {
+          for (const end = i + file.count[k]; i < end; i += 1) row.set(this.h3.childPosToCell(file.pos[i], g, this.manifest.resolution), i);
+        });
+        return { file, row };
+      }),
+      () => (this.hidden = undefined),
+    );
+    return this.hidden;
+  }
+
+  private async nonres(id: string): Promise<{ file: NonresFile; i: number } | null> {
+    const hidden = await this.nonresIds();
+    const i = hidden?.row.get(id);
+    return !hidden || i === undefined ? null : { file: hidden.file, i };
+  }
+
+  async pick(
+    lat: number,
+    lon: number,
+  ): Promise<{ id: string; own: string; snap: number | null; hit: { chunk: Chunk; i: number } | null; covered: boolean; nonres?: { file: NonresFile; i: number } }> {
     const own = this.h3.latLngToCell(lat, lon, this.manifest.resolution);
     const direct = await this.find(own);
     if (direct) return { id: own, own, snap: null, hit: direct, covered: true };
     if (!(await this.covered(own))) return { id: own, own, snap: null, hit: null, covered: false };
+    const nonres = await this.nonres(own);
+    if (nonres) return { id: own, own, snap: null, hit: null, covered: true, nonres };
     const near = await Promise.all(this.h3.gridDisk(own, SNAP_RING).map((c) => this.find(c)));
     let best: { chunk: Chunk; i: number } | null = null;
     let dist = Infinity;
@@ -263,21 +306,21 @@ export class Dataset {
     return { type: "Polygon", coordinates: [ring] };
   }
 
-  private facts(c: Chunk, i: number): Facts {
-    const f = c.file.facts;
+  private facts(file: FactsFile, i: number): Facts {
+    const f = file.facts;
     const name = f.metroName[i];
     const noise = f.noise[i];
     const plain = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v[i]])) as unknown as Facts;
-    return { ...plain, metroName: name < 0 ? null : c.file.metroNames[name], noise: noise < 0 ? null : c.file.noiseKinds[noise] };
+    return { ...plain, metroName: name < 0 ? null : file.metroNames[name], noise: noise < 0 ? null : file.noiseKinds[noise] };
   }
 
-  explanations(c: Chunk, i: number): string[] {
+  explanations(file: FactsFile, i: number): string[] {
     const cfg = this.manifest.info.config;
-    return explanationLines(this.facts(c, i), cfg.count_window_min, cfg.park_min_area_ha);
+    return explanationLines(this.facts(file, i), cfg.count_window_min, cfg.park_min_area_ha);
   }
 
   async score(p: LatLon, w: Weights): Promise<ScoreResponse> {
-    const { id, snap, hit, covered } = await this.pick(p.lat, p.lon);
+    const { id, snap, hit, covered, nonres } = await this.pick(p.lat, p.lon);
     const geometry = this.polygon(id);
     if (!covered) {
       return { h3_id: id, in_coverage: false, is_residential: false, query: p, geometry, message: "Bu nöqtə hazırkı data əhatəsindən kənardadır" };
@@ -285,6 +328,17 @@ export class Dataset {
     const [lat, lon] = this.h3.cellToLatLng(id);
     const base = { h3_id: id, resolution: this.manifest.resolution, in_coverage: true, query: p, center: { lat, lon }, geometry };
     const cfg = this.manifest.info.config;
+    if (nonres) {
+      return {
+        ...base,
+        is_residential: false,
+        nonres: true,
+        explanations: this.explanations(nonres.file, nonres.i),
+        sources: this.manifest.info.sources,
+        computed_at: this.manifest.info.computed_at,
+        message: "Bura yaşayış ərazisi deyil, bal verilmir",
+      };
+    }
     const s = hit?.chunk.scores[hit.i];
     const b = s && blend(s, w, cfg.weakest);
     if (!hit || !s || !b) {
@@ -311,7 +365,7 @@ export class Dataset {
       reliability,
       components,
       missing_components: components.filter((c) => !c.available).map((c) => c.label),
-      explanations: this.explanations(hit.chunk, hit.i),
+      explanations: this.explanations(hit.chunk.file, hit.i),
       weights: weightsPct(w),
       sources: this.manifest.info.sources,
       computed_at: this.manifest.info.computed_at,

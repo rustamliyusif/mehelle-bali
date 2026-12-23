@@ -52,6 +52,9 @@ def request_data(store):
     rows = [*rnd.sample(res.tolist(), 150), *rnd.sample(np.flatnonzero(~store.residential).tolist(), 40)]
     points = [{"lat": round(float(store.lat[i]) + rnd.uniform(-6e-4, 6e-4), 6), "lon": round(float(store.lon[i]) + rnd.uniform(-6e-4, 6e-4), 6)} for i in rows]
     points += [{"lat": round(rnd.uniform(40.30, 40.47), 6), "lon": round(rnd.uniform(49.70, 50.05), 6)} for _ in range(7)]
+    hidden = np.flatnonzero(store.nonres).tolist()
+    rnd2 = random.Random(5)
+    points[150:150 + min(15, len(hidden))] = [{"lat": round(float(store.lat[i]), 6), "lon": round(float(store.lon[i]), 6)} for i in rnd2.sample(hidden, min(15, len(hidden)))]
     points += [{"lat": 41.2, "lon": 48.0}, {"lat": 40.379862, "lon": 49.848636}, {"lat": 40.3925, "lon": 49.8195}]
     for i, p in enumerate(points):
         p["weights"] = {} if i % 2 else profiles[1 + i % 3]
@@ -109,7 +112,7 @@ def test_res9_aggregate_matches_api_with_custom_weights(store, request_data, sta
 
 
 def test_explanations_match(store, static):
-    rows = np.flatnonzero(store.residential)
+    rows = np.flatnonzero(store.residential | store.nonres)
     assert len(static["explanations"]) == len(rows)
     bad = [i for i in rows if static["explanations"][h3.int_to_str(int(store.ids[i]))] != [x.replace("-0.00", "0.00") for x in store.explanations(i)]]
     assert not bad
@@ -151,7 +154,7 @@ def test_searches_match_api(client, request_data, static):
 
 def test_no_stale_files():
     m = json.loads(MANIFEST.read_text())
-    want = {"manifest.json", *(f"{k}-{m[k]}.json" for k in ("agg", "scores", "cover", "finder", "layers")), *(f"r10/{k[:7]}-{v[0]}.json" for k, v in m["r10"].items())}
+    want = {"manifest.json", *(f"{k}-{m[k]}.json" for k in ("agg", "scores", "cover", "finder", "layers", "nonres") if k in m), *(f"r10/{k[:7]}-{v[0]}.json" for k, v in m["r10"].items())}
     root = MANIFEST.parent
     assert {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()} == want
     assert list(m["labels"]) == list(COMPONENTS)
