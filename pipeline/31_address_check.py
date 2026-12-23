@@ -14,7 +14,7 @@ from shapely.geometry import Point
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "pipeline")]
 from api.store import blend  # noqa: E402
-from gridlib import CFG, cells_at, load_grid  # noqa: E402
+from gridlib import CFG, cells_at  # noqa: E402
 
 W = import_module("24_enrich_access")
 A = W.access
@@ -36,7 +36,6 @@ def final(S: dict) -> float:
 
 def main():
     meta = json.loads((A.RAW / "meta.json").read_text())
-    grid = load_grid()
     net = W.walk_net(meta, gpd.read_file(A.RAW / "boundary.gpkg").to_crs(4326).union_all())
     M, _ = W.slope_matrix(net, CFG["slope"]["dem"])
     tree = cKDTree(net["xy"])

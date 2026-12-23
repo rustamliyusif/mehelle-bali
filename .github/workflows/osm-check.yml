@@ -19,6 +19,10 @@ on:
         description: "Yalnız slug reyestri"
         type: boolean
         default: false
+      only_what_if:
+        description: "Yalnız məktəb və səs-küy hesabatı"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -90,14 +94,19 @@ jobs:
           uv run python pipeline/25_use_enriched.py
 
       - name: Slugs
+        if: ${{ !inputs.only_what_if }}
         run: |
           uv run python pipeline/29_seed_slugs.py pages "$PBF_PATH" "$RUNNER_TEMP/new_places.parquet"
           echo "SLUGS-BEGIN"; gzip -9c data/processed/slugs.geojson | base64 -w 4000; echo "SLUGS-END"
 
       - name: Bus stops
-        if: ${{ !cancelled() && !inputs.only_slugs }}
+        if: ${{ !cancelled() && !inputs.only_slugs && !inputs.only_what_if }}
         run: uv run python pipeline/30_stop_diff.py "$RUNNER_TEMP/old.osm.pbf" "$PBF_PATH" "$RUNNER_TEMP/old_access.parquet"
 
       - name: Addresses
-        if: ${{ !cancelled() && !inputs.only_slugs }}
+        if: ${{ !cancelled() && !inputs.only_slugs && !inputs.only_what_if }}
         run: uv run python pipeline/31_address_check.py
+
+      - name: Schools and noise
+        if: ${{ !cancelled() && !inputs.only_slugs }}
+        run: uv run python pipeline/33_what_if.py
