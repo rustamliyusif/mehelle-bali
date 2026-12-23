@@ -4,7 +4,7 @@ import Footer from "@/components/Footer";
 import LiveMethod from "@/components/about/LiveMethod";
 
 export const metadata: Metadata = {
-  title: "Haqqında və metodologiya — Məhəllə Balı",
+  title: "Haqqında və metodologiya",
   description:
     "Məhəllə Balı necə hesablanır: komponentlər, çəkilər, data mənbələri (OpenStreetMap, Overture Maps, Sentinel-2, Landsat), lisenziyalar və məhdudiyyətlər.",
   alternates: { canonical: "/haqqinda" },
@@ -51,7 +51,7 @@ const SOURCES = [
 
 const LIMITS = [
   "Yalnız Bakı və Abşeron əhatə olunur. Bakıdan kənarda OSM datası zəifdir.",
-  "Bal OSM-də olanı ölçür: xəritədə olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
+  "Bal OpenStreetMap və Overture Maps datasında olanı ölçür: hər ikisində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
   "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat temperatur məhsulu boşdur, orada istilik komponenti çıxarılır.",
   "Bal mənzilin özünü (təmir, mərtəbə, qiymət) deyil, ətrafını qiymətləndirir.",
@@ -165,8 +165,13 @@ export default function AboutPage() {
 
         <Section id="privacy" title="Məxfilik">
           <p className="text-sm text-fg-muted">
-            Şəxsi data toplanmır. Ünvan sorğuları anonimdir, hesab və ya qeydiyyat yoxdur. Tema, son axtarışlar və saxlanılan yerlər yalnız sizin
+            Tətbiq şəxsi data toplamır, hesab və ya qeydiyyat yoxdur, ünvan sorğuları istifadəçiyə bağlanmır. Tema, son axtarışlar və saxlanılan yerlər yalnız sizin
             brauzerinizdə (localStorage) saxlanılır.
+          </p>
+          <p className="text-sm text-fg-muted" data-testid="privacy-hosting">
+            Sayt Vercel serverlərində yerləşir. Hər veb-sayt kimi, səhifəni açanda, axtarış edəndə və ya xəritəyə klikləyəndə Vercel-in texniki sorğu
+            jurnalına IP ünvanı, vaxt, brauzer məlumatı və sorğunun ünvanı (axtarış mətni və ya nöqtənin koordinatı daxil) düşə bilər. Axtarış və yer adı
+            cavabları Vercel-in keşində 24 saata qədər qala bilər. Məhəllə Balı bu məlumatları ayrıca bazada saxlamır və hesabla əlaqələndirmir.
           </p>
         </Section>
       </main>

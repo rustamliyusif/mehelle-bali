@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Dialog from "./Dialog";
 
@@ -22,8 +22,9 @@ const STEPS = [
   },
 ];
 
-export default function Onboarding({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Onboarding({ open, onClose, onShown }: { open: boolean; onClose: () => void; onShown: () => () => void }) {
   const [step, setStep] = useState(0);
+  useEffect(() => onShown(), [onShown]);
   const s = STEPS[step];
   const last = step === STEPS.length - 1;
   return (

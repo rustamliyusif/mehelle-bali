@@ -45,6 +45,8 @@
   --map-hex-low-opacity: 0.25;
   --map-hex-outline-opacity: 0.12;
   --map-hatch-opacity: 0.55;
+  --map-label: #1f2937;
+  --map-label-halo: rgba(255, 255, 255, 0.9);
   --map-sat-hex-opacity: 0.45;
   --map-sat-hex-low-opacity: 0.2;
   --map-sat-hex-outline-opacity: 0.35;
@@ -126,6 +128,8 @@
   --map-hex-low-opacity: 0.38;
   --map-hex-outline-opacity: 0.22;
   --map-hatch-opacity: 0.7;
+  --map-label: #f1f5f9;
+  --map-label-halo: rgba(5, 9, 14, 0.9);
 
   --shadow-color: 220 40% 2%;
   --sh-sm: 0 1px 2px hsl(var(--shadow-color) / 0.5);

@@ -51,7 +51,7 @@ export default function WeightPanel({
 
   return (
     <div className="space-y-4" data-testid="weights">
-      <h2 className="pr-10 text-base font-semibold text-fg">Çəkilər</h2>
+      <h2 className="pr-14 text-base font-semibold md:pr-10 text-fg">Çəkilər</h2>
 
       <div role="radiogroup" aria-label="Hazır profillər" className="grid grid-cols-2 gap-2" data-testid="profiles">
         {cfg.profiles.map((p) => {

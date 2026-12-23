@@ -80,7 +80,7 @@ export default function SavedPanel({ onOpen }: { onOpen: (p: LatLon) => void }) 
   const { items } = useSaved();
   return (
     <div className="space-y-2" data-testid="saved-panel">
-      <h2 className="pr-10 text-base font-semibold text-fg">Saxlanılanlar</h2>
+      <h2 className="pr-14 text-base font-semibold md:pr-10 text-fg">Saxlanılanlar</h2>
       {items.length === 0 ? (
         <p className="text-sm text-fg-muted">
           Hələ yer saxlamamısınız. Bal kartında «Saxla» düyməsini basın. Siyahı yalnız bu brauzerdə saxlanılır.

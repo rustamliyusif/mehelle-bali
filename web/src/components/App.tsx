@@ -52,6 +52,7 @@ const Onboarding = dynamic(() => import("./Onboarding"), { ssr: false });
 const SavedPanel = dynamic(() => import("./SavedPanel"), { ssr: false });
 import { locationTitle, placeKey, round } from "@/lib/format";
 import { summarize } from "@/lib/explain";
+import { startMapAfterDialog } from "@/lib/mapWarmup";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
 import WakeScreen from "./WakeScreen";
@@ -60,6 +61,8 @@ import AppShell from "./AppShell";
 import SampleSearches from "./SampleSearches";
 import { readFlag, STORAGE, writeFlag } from "@/lib/storage";
 import StateMessage, { networkMessage } from "./StateMessage";
+import MapBoundary from "./MapBoundary";
+import MapFallback, { type MapFailure } from "./MapFallback";
 import { MapLayerSkeleton, MapSkeleton, ScoreCardSkeleton } from "./Skeleton";
 
 const HEX_STORAGE_KEY = "mehelle-bali:hexes";
@@ -276,6 +279,10 @@ function MapApp({ info }: { info: Info }) {
   const [onboardingOpen, setOnboardingOpen] = useState(() => readFlag(STORAGE.onboarded) !== "1");
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [mapEnabled, setMapEnabled] = useState(() => !onboardingOpenInitial());
+  const [mapFailure, setMapFailure] = useState<MapFailure | null>(() => ("WebGL2RenderingContext" in window ? null : "webgl"));
+  const onOnboardingShown = useCallback(() => startMapAfterDialog(theme, () => setMapEnabled(true)), [theme]);
+  const onMapUnsupported = useCallback(() => setMapFailure("webgl"), []);
+  const onMapCrash = useCallback(() => setMapFailure("load"), []);
   const [sampleBusy, setSampleBusy] = useState<string | null>(null);
 
   const requestKey = useMemo(() => {
@@ -595,7 +602,10 @@ function MapApp({ info }: { info: Info }) {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-bg">
-      {mapEnabled ? (
+      {mapFailure ? (
+        <MapFallback reason={mapFailure} onLocate={locate} locating={locating} />
+      ) : mapEnabled ? (
+      <MapBoundary onError={onMapCrash}>
       <MapView
         theme={theme}
         basemap={basemap}
@@ -607,8 +617,10 @@ function MapApp({ info }: { info: Info }) {
         onBoundsChange={onBoundsChange}
         onMapClick={pick}
         onLocate={locate}
+        onUnsupported={onMapUnsupported}
         locating={locating}
       />
+      </MapBoundary>
       ) : (
         <MapSkeleton />
       )}
@@ -620,7 +632,7 @@ function MapApp({ info }: { info: Info }) {
         {announce}
       </div>
       <header data-app-header className="safe-top absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
-        <div className="flex items-center gap-2 md:w-[26rem]">
+        <div className="flex items-center gap-2 md:min-w-0 md:max-w-[30rem] md:flex-1">
           <Link
             href="/haqqinda"
             className="hidden h-11 shrink-0 items-center gap-2 rounded-xl bg-surface px-3 text-sm font-bold text-fg shadow-md hover:bg-surface-2 sm:flex"
@@ -629,11 +641,11 @@ function MapApp({ info }: { info: Info }) {
             <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent" aria-hidden="true">
               <path d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor" />
             </svg>
-            Məhəllə Balı
+            <span className="md:max-xl:sr-only">Məhəllə Balı</span>
           </Link>
           <SearchBox ref={searchRef} onSelect={onSearchSelect} />
         </div>
-        <nav className="flex items-center gap-2" aria-label="Xəritə alətləri">
+        <nav className="flex shrink-0 items-center gap-2" aria-label="Xəritə alətləri">
           <button
             type="button"
             onClick={() => setWeightsOpen((o) => !o)}
@@ -646,11 +658,12 @@ function MapApp({ info }: { info: Info }) {
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" />
             </svg>
-            <span className="max-md:sr-only">Çəkilər</span>
+            <span className="max-xl:sr-only">Çəkilər</span>
           </button>
           <button
             type="button"
             onClick={toggleHexes}
+            disabled={!!mapFailure}
             aria-pressed={hexVisible}
             aria-keyshortcuts="h"
             title={hexVisible ? "Hexagon qatını gizlət (H)" : "Hexagon qatını göstər (H)"}
@@ -666,7 +679,7 @@ function MapApp({ info }: { info: Info }) {
                 strokeLinejoin="round"
               />
             </svg>
-            <span className="max-md:sr-only">Hexagonlar</span>
+            <span className="max-xl:sr-only">Hexagonlar</span>
           </button>
           <button
             type="button"
@@ -680,7 +693,7 @@ function MapApp({ info }: { info: Info }) {
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 4h6v16H4zM14 4h6v16h-6z" />
             </svg>
-            <span className="max-md:sr-only">Müqayisə</span>
+            <span className="max-xl:sr-only">Müqayisə</span>
           </button>
           <button
             type="button"
@@ -694,7 +707,7 @@ function MapApp({ info }: { info: Info }) {
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
               <path d="M6 3h12v18l-6-4-6 4z" />
             </svg>
-            <span className="max-lg:sr-only">Saxlanılanlar</span>
+            <span className="max-xl:sr-only">Saxlanılanlar</span>
           </button>
           <button
             type="button"
@@ -713,7 +726,7 @@ function MapApp({ info }: { info: Info }) {
 
       {hexVisible && hexLoading && <MapLayerSkeleton />}
 
-      {satelliteAvailable && mapEnabled && (
+      {satelliteAvailable && mapEnabled && !mapFailure && (
         <BasemapSwitch
           value={basemap}
           onChange={setBasemap}
@@ -723,7 +736,7 @@ function MapApp({ info }: { info: Info }) {
 
       {!point && !cmpPoints.length && !panelOpen && !weightsOpen && !savedOpen && (
         <div className={`absolute top-32 left-3 z-(--z-overlay) md:top-20 md:left-4 md:w-[26rem] ${satelliteAvailable ? "max-md:right-16" : "max-md:right-3"}`}>
-          <SampleSearches onPick={runSample} busy={sampleBusy} />
+          <SampleSearches onPick={runSample} busy={sampleBusy} hasMap={!mapFailure} />
           <Footer compact className="mt-2 w-fit md:hidden" />
         </div>
       )}
@@ -734,7 +747,7 @@ function MapApp({ info }: { info: Info }) {
 
       {shortcutsOpen && <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />}
 
-      {onboardingOpen && <Onboarding open={onboardingOpen} onClose={closeOnboarding} />}
+      {onboardingOpen && <Onboarding open={onboardingOpen} onClose={closeOnboarding} onShown={onOnboardingShown} />}
 
       {weightsOpen && (
         <Panel label="Çəkilər" closeLabel="Çəkiləri bağla" onClose={() => setWeightsOpen(false)} desktopClassName="top-20 left-4 w-80" testId="weights-panel">
@@ -772,6 +785,7 @@ function MapApp({ info }: { info: Info }) {
               onShare={onShareCompare}
               names={cmpNames}
               max={MAX_COMPARE}
+              hasMap={!mapFailure}
             />
           ) : (
             <ScoreCard
@@ -786,7 +800,7 @@ function MapApp({ info }: { info: Info }) {
         </Panel>
       )}
 
-      {hexVisible && (
+      {hexVisible && !mapFailure && (
         <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:left-4 ${satelliteAvailable ? "md:bottom-[5.25rem]" : "md:bottom-8"} ${panelOpen || weightsOpen || savedOpen ? "hidden md:block" : ""}`}>
           <Legend />
         </div>

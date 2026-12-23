@@ -238,9 +238,9 @@ export default function ScoreCard({
     >
       <div className="flex items-start gap-4">
         {data.is_residential ? <ScoreBadge score={data.final_score} size="lg" /> : null}
-        <div className="min-w-0 flex-1 pr-8">
+        <div className="min-w-0 flex-1 pr-14 md:pr-10">
           <div className="text-xs font-semibold tracking-wide text-fg-subtle uppercase">Məhəllə Balı</div>
-          <h2 id="score-title" data-kind={name ? "search" : (data.place?.kind ?? "")} className="line-clamp-2 text-lg leading-snug font-semibold text-fg" title={naming && !name ? undefined : title}>
+          <h2 id="score-title" data-kind={name ? "search" : (data.place?.kind ?? "")} className="line-clamp-2 text-lg leading-snug break-words font-semibold text-fg" title={naming && !name ? undefined : title}>
             {naming && !name ? <NamePending className="h-5 w-40" /> : title}
             {dist !== null && (
               <span className="tnum ml-1.5 align-middle text-xs font-medium text-fg-muted" data-testid="place-distance">

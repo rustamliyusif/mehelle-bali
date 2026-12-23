@@ -54,6 +54,7 @@ export default function CompareCard({
   onShare,
   names = [],
   max,
+  hasMap = true,
 }: {
   points: LatLon[];
   data: (ScoreResponse | null)[];
@@ -64,15 +65,16 @@ export default function CompareCard({
   onShare: () => void;
   names?: (string | null)[];
   max: number;
+  hasMap?: boolean;
 }) {
   const header = (
-    <div className="pr-10">
+    <div className="pr-14 md:pr-10">
       <h2 className="text-base font-semibold text-fg">Müqayisə</h2>
       <p className="text-sm text-fg-muted" data-testid="compare-hint">
         {points.length === 0
-          ? `Xəritəyə klikləyin və ya axtarın: ${max} yerə qədər əlavə edə bilərsiniz.`
+          ? `${hasMap ? "Xəritəyə klikləyin və ya axtarın" : "Yuxarıdakı axtarışdan yer seçin"}: ${max} yerə qədər əlavə edə bilərsiniz.`
           : points.length < max
-            ? `Daha bir yer əlavə etmək üçün xəritəyə klikləyin (${points.length}/${max}).`
+            ? `Daha bir yer əlavə etmək üçün ${hasMap ? "xəritəyə klikləyin" : "axtarışdan yer seçin"} (${points.length}/${max}).`
             : `Maksimum ${max} yer. Yenisi üçün birini silin.`}
       </p>
     </div>

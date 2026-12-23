@@ -527,6 +527,199 @@ async function staticData(browser, errors) {
   await ctx.close();
 }
 
+async function narrowSearch(browser, errors) {
+  for (const width of [768, 1024, 1280]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 760 } });
+    await ctx.addInitScript(ONBOARDED);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(BASE);
+    await page.fill("#search-input", "nərimanov");
+    await page.waitForSelector('[data-testid="search-result"]');
+    const m = await page.evaluate(() => {
+      const w = (s) => document.querySelector(s).getBoundingClientRect();
+      const names = [...document.querySelectorAll('[data-testid="result-name"]')].map((n) => ({ text: n.textContent, w: n.getBoundingClientRect().width, clipped: n.scrollWidth > n.clientWidth + 1 }));
+      return { input: w("#search-input").width, list: w('[data-testid="search-list"]'), theme: w('[data-testid="theme-switcher"]').right, names, scroll: document.documentElement.scrollWidth };
+    });
+    assert(m.input >= 224, `${width} px: axtarış xanası ${Math.round(m.input)} px`);
+    assert(m.list.width >= 320 && m.list.right <= width, `${width} px: siyahı ${Math.round(m.list.width)} px, ekrana sığır`);
+    assert(m.names.length > 0 && m.names.every((n) => n.text.length > 2 && n.w >= 120 && !n.clipped), `${width} px: bütün ${m.names.length} nəticənin adı görünür`);
+    assert(m.theme <= width && m.scroll <= width, `${width} px: alət düymələri ekrandan çıxmır`);
+    for (const id of ["weights", "hexes", "compare", "saved"]) {
+      const name = (await page.textContent(`[data-testid="toggle-${id}"]`)).trim();
+      if (!name) throw new Error(`FAIL: ${width} px: ${id} düyməsinin adı yoxdur`);
+    }
+    await ctx.close();
+  }
+}
+
+async function mobileTitle(browser, errors) {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 375, height: 812 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const overlap = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('[data-testid="panel-close"]').getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#score-title"));
+      return [...range.getClientRects()].some((r) => r.right > c.left && r.left < c.right && r.bottom > c.top && r.top < c.bottom);
+    });
+  for (const ad of ["Məmməd Əmin Rəsulzadə küçəsi ilə Üzeyir Hacıbəyli prospektinin kəsişməsi", "Azərbaycandövlətiqtisaduniversitetininyataqxanası", "Nərimanov"]) {
+    await page.goto(`${BASE}/?lat=40.39410&lon=49.85230&ad=${encodeURIComponent(ad)}`);
+    await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
+    assert(!(await overlap()), `375 px: "${ad.slice(0, 24)}…" adı × düyməsi ilə üst-üstə düşmür`);
+  }
+  await ctx.close();
+}
+
+async function noWebgl(_browser, errors) {
+  const nb = await chromium.launch({ args: ["--disable-3d-apis"] });
+  await withoutBackend(nb);
+  try {
+    for (const opts of [{ viewport: { width: 1280, height: 800 } }, { ...devices["iPhone 13"] }]) {
+      const tag = opts.isMobile ? "mobil" : "masaüstü";
+      const ctx = await nb.newContext(opts);
+      await ctx.addInitScript(ONBOARDED);
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.goto(BASE);
+      await page.waitForSelector('[data-testid="map-fallback"][data-reason="webgl"]', { timeout: 30000 });
+      assert((await page.textContent('[data-testid="map-fallback"]')).includes("WebGL2"), `WebGL yoxdur (${tag}): xəritə yerinə izah göstərilir`);
+      await page.fill("#search-input", "nərimanov");
+      await page.waitForSelector('[data-testid="search-result"]');
+      await page.keyboard.press("Enter");
+      await page.waitForSelector('[data-testid="final-score"]');
+      assert(Number(await page.textContent('[data-testid="final-score"]')) > 0, `WebGL yoxdur (${tag}): axtarış və bal kartı işləyir`);
+      await page.click('[data-testid="toggle-compare"]');
+      await page.fill("#search-input", "28 may");
+      await page.waitForFunction(() => document.querySelector('[data-testid="search-result"]')?.textContent.includes("28 May"));
+      await page.keyboard.press("Enter");
+      await page.waitForSelector('[data-testid="compare-col-B"]');
+      assert(Number(await page.locator('[data-testid="compare-row-final"] td').nth(1).locator(".tnum").textContent()) > 0, `WebGL yoxdur (${tag}): müqayisə işləyir`);
+      await ctx.close();
+    }
+  } finally {
+    await nb.close();
+  }
+}
+
+async function errorPage(browser) {
+  for (const [tag, all] of [["səhifə", false], ["ümumi", true]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(ONBOARDED);
+    await ctx.addInitScript((everything) => {
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => {
+        if (everything || q === "(max-width: 767px)") throw new Error("e2e");
+        return real(q);
+      };
+    }, all);
+    const page = await ctx.newPage();
+    await page.goto(BASE);
+    await page.waitForSelector('[data-testid="error-page"]', { timeout: 15000 });
+    const text = await page.textContent("body");
+    assert(text.includes("Səhifə açılmadı") && text.includes("Yenidən cəhd et") && !/couldn.t load|Reload/.test(text), `xəta səhifəsi Azərbaycancadır (${tag})`);
+    await ctx.close();
+  }
+}
+
+async function firstVisit(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(BASE);
+  await page.waitForSelector('[data-testid="onboarding"][open]', { timeout: 15000 });
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="map"]')?.getAttribute("data-hex-count")) > 0, null, { timeout: 30000 });
+  assert(await page.isVisible('[data-testid="onboarding"][open]'), "ilk giriş: pəncərə açıq ikən xəritə və hexagonlar arxada yüklənir");
+  await page.click('[data-testid="onboarding-skip"]');
+  await page.waitForSelector('[data-testid="onboarding"]', { state: "detached" });
+  assert(Number(await page.getAttribute('[data-testid="map"]', "data-hex-count")) > 0, "ilk giriş: pəncərə bağlananda xəritə hazırdır");
+  await page.reload();
+  await mapIdle(page);
+  assert((await page.locator('[data-testid="onboarding"]').count()) === 0, "ilk giriş: pəncərə ikinci dəfə çıxmır");
+  await ctx.close();
+}
+
+async function mapLabels(browser, errors) {
+  for (const theme of ["dark", "light"]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: theme });
+    await ctx.addInitScript(ONBOARDED);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(BASE);
+    await mapIdle(page);
+    assert((await page.getAttribute('[data-testid="map"]', "data-labels-on-top")) === "1", `yazılar hexagonların üstündədir (${theme})`);
+    if (theme === "dark" && process.env.E2E_ARCGIS) {
+      await page.click('[data-testid="basemap-sat"]');
+      await page.waitForSelector('[data-testid="map"][data-basemap="sat"]');
+      assert((await page.getAttribute('[data-testid="map"]', "data-labels-on-top")) === "1", "yazılar hexagonların üstündədir (peyk)");
+    }
+    await ctx.close();
+  }
+}
+
+async function aboutPage(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${BASE}/haqqinda`);
+  assert((await page.title()).split("Məhəllə Balı").length === 2, `haqqında: başlıqda ad bir dəfədir (${await page.title()})`);
+  const text = await page.textContent("main");
+  assert(text.includes("Bal OpenStreetMap və Overture Maps datasında olanı ölçür") && !text.includes("Bal OSM-də olanı ölçür"), "haqqında: bal OSM və Overture ilə izah olunur");
+  assert(/Vercel.*IP ünvanı/s.test(await page.textContent('[data-testid="privacy-hosting"]')), "haqqında: hostinqin sorğu jurnalı izah olunur");
+  await ctx.close();
+}
+
+async function serviceWorker(browser, errors) {
+  for (const blocked of [false, true]) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(ONBOARDED);
+    if (blocked) await ctx.route("**/sw.js", (r) => r.abort());
+    const page = await ctx.newPage();
+    const logs = [];
+    page.on("console", (m) => logs.push(m.text()));
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(BASE);
+    if (!blocked) await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration("/"))?.active, null, { timeout: 15000 });
+    await mapIdle(page);
+    await page.reload();
+    await mapIdle(page);
+    await page.waitForTimeout(1500);
+    assert(!logs.some((l) => /fetching the script|ServiceWorker/i.test(l)), `service worker: ${blocked ? "sw.js əlçatmaz olanda" : "adi halda"} konsolda qeydiyyat xətası yoxdur`);
+    await ctx.close();
+  }
+}
+
+async function weightsShareDownload(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 }, permissions: ["clipboard-read", "clipboard-write"], acceptDownloads: true });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${BASE}/?lat=40.39410&lon=49.85230`);
+  await page.waitForSelector('[data-testid="final-score"]', { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector('[data-testid="save-toggle"]').disabled);
+  const before = await page.textContent('[data-testid="final-score"]');
+  await page.click('[data-testid="toggle-weights"]');
+  const slider = page.locator('[data-testid="weights-panel"] input[type="range"]').first();
+  await slider.focus();
+  await page.keyboard.press("End");
+  await page.waitForFunction((b) => document.querySelector('[data-testid="final-score"]')?.textContent !== b, before, { timeout: 15000 });
+  const after = await page.textContent('[data-testid="final-score"]');
+  assert(/w_/.test(page.url()), `çəkilər paneli: slayder balı dəyişir (${before} → ${after})`);
+  await page.click('[data-testid="share"]');
+  await toastWith(page, "kopyalandı");
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  const q = await ctx.newPage();
+  await q.goto(url);
+  await q.waitForSelector('[data-testid="final-score"]', { timeout: 30000 });
+  assert((await q.textContent('[data-testid="final-score"]')) === after, "paylaşma linki öz çəkilərini və eyni balı saxlayır");
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.click('[data-testid="download-png"]')]);
+  const buf = fs.readFileSync(await file.path());
+  assert(/^mehelle-bali-.+\.png$/.test(file.suggestedFilename()) && buf.subarray(1, 4).toString() === "PNG" && buf.readUInt32BE(16) === 1200, `PNG yüklənir (${file.suggestedFilename()}, ${Math.round(buf.length / 1024)} KB)`);
+  await ctx.close();
+}
+
 async function screenshots(browser) {
   fs.mkdirSync(OUT, { recursive: true });
   const shots = [
@@ -559,7 +752,7 @@ async function screenshots(browser) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

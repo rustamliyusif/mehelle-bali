@@ -2,10 +2,10 @@
 
 export const SAMPLE_QUERIES = ["28 May", "Nərimanov", "Xırdalan"] as const;
 
-export default function SampleSearches({ onPick, busy }: { onPick: (q: string) => void; busy: string | null }) {
+export default function SampleSearches({ onPick, busy, hasMap = true }: { onPick: (q: string) => void; busy: string | null; hasMap?: boolean }) {
   return (
     <div className="pointer-events-auto rounded-xl border border-border bg-surface/95 p-3 shadow-md backdrop-blur" data-testid="samples">
-      <p className="mb-2 text-sm text-fg-muted">Xəritəyə klik et və ya nümunəyə bax:</p>
+      <p className="mb-2 text-sm text-fg-muted">{hasMap ? "Xəritəyə klik et və ya nümunəyə bax:" : "Ünvan axtar və ya nümunəyə bax:"}</p>
       <div className="flex flex-wrap gap-2">
         {SAMPLE_QUERIES.map((q) => (
           <button

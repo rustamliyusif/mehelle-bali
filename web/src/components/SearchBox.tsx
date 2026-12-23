@@ -165,7 +165,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
   const activeId = showList && active >= 0 && items[active] ? optId(active) : undefined;
 
   return (
-    <div ref={boxRef} className="relative w-full" data-testid="search">
+    <div ref={boxRef} className="relative w-full min-w-0 md:min-w-56" data-testid="search">
       <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-fg-subtle" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" />
       </svg>
@@ -188,7 +188,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
         enterKeyHint="search"
         autoComplete="off"
         spellCheck={false}
-        className="h-11 w-full rounded-xl border border-border-strong bg-surface pr-12 pl-10 text-base text-fg shadow-md placeholder:text-fg-subtle focus-visible:border-focus"
+        className="h-11 w-full rounded-xl border border-border-strong bg-surface pr-12 pl-10 text-base text-ellipsis text-fg shadow-md placeholder:text-fg-subtle focus-visible:border-focus"
         data-testid="search-input"
       />
       {status === "loading" ? (
@@ -216,7 +216,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
         {status === "loading" ? "Axtarılır" : status === "empty" ? "Heç nə tapılmadı" : !showRecent && results.length ? `${results.length} nəticə` : ""}
       </div>
       {showList && (
-        <div className="absolute z-(--z-popover) mt-1 w-full overflow-hidden rounded-xl border border-border bg-surface shadow-xl">
+        <div className="absolute z-(--z-popover) mt-1 w-full min-w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-surface shadow-xl" data-testid="search-list">
           {showRecent && (
             <div className="flex items-center justify-between px-4 pt-2 text-xs text-fg-subtle">
               <span id={`${listId}-recent`}>Son axtarışlar</span>
@@ -273,7 +273,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
                     <KindIcon kind={showRecent ? "recent" : kind} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-fg">
+                    <div className="line-clamp-2 text-sm font-medium break-words text-fg" title={r.label} data-testid="result-name">
                       {showRecent
                         ? r.label
                         : highlight(r.label, term).map((part, j) =>
