@@ -15,6 +15,10 @@ on:
       new_commit:
         description: "Yeni nəticələrin commit-i"
         default: 6a1c533
+      only_slugs:
+        description: "Yalnız slug reyestri"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -76,6 +80,7 @@ jobs:
           git show "$NEW:data/processed/places.parquet" > "$RUNNER_TEMP/new_places.parquet"
 
       - name: Raw data
+        if: ${{ !inputs.only_slugs }}
         run: |
           uv run python pipeline/01_fetch_osm.py | tail -5
           uv run python pipeline/01b_overture.py | tail -3
@@ -86,13 +91,13 @@ jobs:
 
       - name: Slugs
         run: |
-          uv run python pipeline/29_seed_slugs.py "$RUNNER_TEMP/old.osm.pbf" "$RUNNER_TEMP/old_places.parquet" "$PBF_PATH" "$RUNNER_TEMP/new_places.parquet"
+          uv run python pipeline/29_seed_slugs.py pages "$PBF_PATH" "$RUNNER_TEMP/new_places.parquet"
           echo "SLUGS-BEGIN"; gzip -9c data/processed/slugs.geojson | base64 -w 4000; echo "SLUGS-END"
 
       - name: Bus stops
-        if: always()
+        if: ${{ !cancelled() && !inputs.only_slugs }}
         run: uv run python pipeline/30_stop_diff.py "$RUNNER_TEMP/old.osm.pbf" "$PBF_PATH" "$RUNNER_TEMP/old_access.parquet"
 
       - name: Addresses
-        if: always()
+        if: ${{ !cancelled() && !inputs.only_slugs }}
         run: uv run python pipeline/31_address_check.py

@@ -2,6 +2,7 @@ import sys
 from importlib import import_module
 from pathlib import Path
 
+import geopandas as gpd
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,8 +13,8 @@ from api.store import Store  # noqa: E402
 P = import_module("10_places")
 
 
-def rows(pbf: str, store: Store, published: str):
-    units, _, shapes = P.build(P.collect(Path(pbf)), store)
+def pages(pbf: str, published: str):
+    units, _, shapes = P.build(P.collect(Path(pbf)), Store())
     seen = pd.read_parquet(published).set_index("slug")
     units["page"] = True
     named, _, _ = P.keep_slugs(units, shapes, {})
@@ -21,29 +22,33 @@ def rows(pbf: str, store: Store, published: str):
         raise SystemExit(f"{published}: slug-lar uyğun deyil: {sorted(set(named['slug']) ^ set(seen.index))}")
     units["page"] = seen["page"].reindex(named["slug"]).to_numpy()
     units["low_share"] = seen["low_share"].reindex(named["slug"]).to_numpy()
-    return named["slug"].tolist(), units, shapes
-
-
-def main(old_pbf: str, old_places: str, new_pbf: str, new_places: str):
-    store = Store()
-    slugs, units, shapes = rows(new_pbf, store, new_places)
     _, reg, problems = P.keep_slugs(units, shapes, {})
-    was, before, outline = rows(old_pbf, store, old_places)
-    now = [{"kind": k, "osm": o, "area": registry.flat(registry.slim(g))} for k, o, g in zip(units["kind"], units["osm"], shapes)]
-    for s, u, g in zip(was, before.itertuples(), outline):
-        if s in reg or not u.page:
-            continue
-        e = {"slug": s, "status": "redirect", "label": u.label, "kind": u.kind, "osm": sorted(u.osm), "geometry": registry.slim(g)}
-        hit = registry.successor(e | {"area": registry.flat(e["geometry"])}, now)
-        if hit is None or not units["page"].iloc[hit[0]]:
-            problems.append(f"{s}: «{u.label}» ({', '.join(u.osm)}) üçün uyğun səhifə yoxdur")
-            continue
-        reg[s] = e | {"to": slugs[hit[0]], "why": hit[1]}
-        print(f"{s} -> {slugs[hit[0]]} | {u.label} -> {units['label'].iloc[hit[0]]} | {hit[1]}")
     registry.save(reg)
+    report(reg, problems)
+
+
+def moved(old: str):
+    reg, problems = registry.load(), []
+    now = [e | {"area": registry.flat(e["geometry"])} for e in reg.values() if e["status"] in registry.OWNER]
+    for r in gpd.read_file(old).itertuples():
+        if r.slug in reg:
+            continue
+        e = {"slug": r.slug, "status": "redirect", "label": r.label, "kind": r.kind, "osm": r.osm.split(","), "geometry": r.geometry}
+        hit = registry.successor(e | {"area": registry.flat(r.geometry)}, now)
+        if hit is None or now[hit[0]]["status"] != "page":
+            problems.append(f"{r.slug}: «{r.label}» ({r.osm}) üçün uyğun səhifə yoxdur")
+            continue
+        to = now[hit[0]]
+        reg[r.slug] = e | {"to": to["slug"], "why": hit[1]}
+        print(f"{r.slug} -> {to['slug']} | {r.label} -> {to['label']} | {r.osm} -> {','.join(to['osm'])} | {hit[1]}")
+    registry.save(reg)
+    report(reg, problems)
+
+
+def report(reg: dict, problems: list[str]):
     print(f"reyestr: {len(reg)}, səhifə {sum(e['status'] == 'page' for e in reg.values())}, yönləndirmə {len(registry.redirects(reg))}")
-    print("\n".join(problems) or "uyğunsuz köhnə ünvan yoxdur")
+    print("\n".join(problems) or "uyğunsuz ünvan yoxdur")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    {"pages": pages, "moved": moved}[sys.argv[1]](*sys.argv[2:])
