@@ -2,6 +2,9 @@ import json
 import shutil
 from pathlib import Path
 
+import changes
+import poi_fixes
+
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 SRC = RAW / "enrich"
 
@@ -20,6 +23,9 @@ def main():
     p = RAW / "poi" / "stats.json"
     stats = json.loads(p.read_text())
     stats["enriched"] = {"by_source": added, "by_category": {c: sum(v.values()) for c, v in st["added"].items()}}
+    if changes.on("poi_fixes"):
+        stats["fixes"] = poi_fixes.apply(RAW / "poi")
+        print(json.dumps(stats["fixes"], ensure_ascii=False), flush=True)
     p.write_text(json.dumps(stats, ensure_ascii=False, indent=2))
     print(json.dumps(stats["enriched"], ensure_ascii=False))
 

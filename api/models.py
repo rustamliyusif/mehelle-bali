@@ -9,6 +9,7 @@ class Component(BaseModel):
     score: float | None = Field(None, description="0–100; null: data yoxdur")
     weight_pct: float = Field(description="Bu hexagonda faktiki istifadə olunan çəki, %")
     available: bool
+    estimated: bool | None = Field(None, description="true: rəsmi məhsulda boşluq var, dəyər təxmin edilib")
 
 
 class Location(BaseModel):
@@ -139,6 +140,7 @@ class ScoringConfig(BaseModel):
     mix: dict[str, float]
     noise_sources: dict[str, NoiseSource]
     park_min_area_ha: float
+    methods: list[str] = []
     reliability: dict[str, Any]
     targets: dict[str, Any]
 

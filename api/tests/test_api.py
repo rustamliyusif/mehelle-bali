@@ -92,11 +92,16 @@ def test_negative_weight_rejected(client):
     assert r.status_code == 422
 
 
-def test_missing_component_redistributed(client):
+def test_missing_component_redistributed(client, monkeypatch):
+    import numpy as np
     import pandas as pd
 
-    df = pd.read_parquet(DATA_DIR / "06_final.parquet")
-    row = df[df["is_residential"] & df["heat_score"].isna()].iloc[0]
+    df = pd.read_parquet(DATA_DIR / "06_final.parquet", columns=["h3_id", "is_residential"])
+    row = df[df["is_residential"]].iloc[0]
+    store = client.app.state.store
+    s = store.S.copy()
+    s[store.row(row["h3_id"]), 5] = np.nan
+    monkeypatch.setattr(store, "S", s)
     j = client.get(f"/hex/{row['h3_id']}").json()
     heat = next(c for c in j["components"] if c["key"] == "heat")
     assert not heat["available"] and heat["weight_pct"] == 0

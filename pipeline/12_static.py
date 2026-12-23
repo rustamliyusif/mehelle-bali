@@ -80,7 +80,9 @@ def hex_facts(store: Store) -> list[dict | None]:
     df = pd.read_parquet(store.data_dir / "03_access.parquet")
     df = df.merge(pd.read_parquet(store.data_dir / "04_scores.parquet"), on="h3_id")
     s5 = F.sat.add_scores(pd.read_parquet(store.data_dir / "05_satellite.parquet"), F.sat.smooth_k(cell_km2(load_grid())))
-    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring"]], on="h3_id").set_index("h3_id")
+    if "lst_filled" not in s5:
+        s5["lst_filled"] = False
+    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "lst_filled"]], on="h3_id").set_index("h3_id")
     want = [h3.int_to_str(int(x)) for x in store.ids]
     df = df.reindex(want).reset_index()
     out: list[dict | None] = [None] * len(want)
@@ -113,6 +115,7 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
             "noise": [noise.index(x["noise"]) if x["noise"] else NONE for x in f],
             "noiseM": num("noise_m"),
             "lst": fixed("lst", 10),
+            **({"lstEst": [int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
         },
     }
 

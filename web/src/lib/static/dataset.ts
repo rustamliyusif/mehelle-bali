@@ -298,6 +298,7 @@ export class Dataset {
       ...(s[j] === null ? {} : { score: round1(s[j]) }),
       weight_pct: round1(pct[j]),
       available: s[j] !== null,
+      ...(key === "heat" && hit.chunk.file.facts.lstEst?.[hit.i] ? { estimated: true } : {}),
     }));
     return {
       ...base,

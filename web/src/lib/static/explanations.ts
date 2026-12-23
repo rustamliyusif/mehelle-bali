@@ -13,6 +13,7 @@ export interface Facts {
   noise: string | null;
   noiseM: number;
   lst: number | null;
+  lstEst?: number;
 }
 
 const OVER_HOUR = 61;
@@ -31,6 +32,6 @@ export function explanationLines(f: Facts, windowMin: number, parkHa: number): s
   out.push(`Ən yaxın böyük park (≥${parkHa} ha) ${minutes(f.park)}`);
   if (f.ndvi !== null) out.push(`Ətrafın yaşıllıq indeksi (NDVI) ${(f.ndvi / 100).toFixed(2)}`);
   if (f.noise !== null) out.push(`Ən yaxın səs-küy mənbəyi: ${f.noise}, ${f.noiseM} m`);
-  out.push(f.lst !== null ? `Ətrafın yay səth temperaturu ${(f.lst / 10).toFixed(1)}°C` : "Səth temperaturu: data yoxdur");
+  out.push(f.lst !== null ? `Ətrafın yay səth temperaturu ${(f.lst / 10).toFixed(1)}°C${f.lstEst ? " (təxmini)" : ""}` : "Səth temperaturu: data yoxdur");
   return out;
 }

@@ -25,6 +25,7 @@ export interface Unit extends Averages {
   min: number;
   max: number;
   heat_gap: number;
+  heat_est?: number;
   levels: Record<"low" | "medium" | "high", number>;
   metro: { share: number; name: string; min?: number; mean?: number; km?: number };
   parts: [Part, Part] | null;
@@ -39,6 +40,7 @@ export interface MehelleFile {
   skipped: number;
   min_cells: number;
   max_low_share: number;
+  methods?: string[];
   city: Averages;
   items: Unit[];
 }
@@ -134,6 +136,7 @@ export function reliabilityText(u: Unit): string {
 }
 
 export function heatText(u: Unit): string | null {
+  if (u.heat_est) return `İstilik hexagonların ${percent(u.heat_est)}-ində təxminidir: orada Landsat temperatur məhsulu boşdur, dəyər eyni şəkillərin istilik siqnalından hesablanıb.`;
   if (!u.heat_gap) return null;
   if (u.components[COMPONENT_KEYS.indexOf("heat")] === null) return "İstilik datası bu ərazidə yoxdur, onun çəkisi qalan komponentlərə paylanıb.";
   return `İstilik datası olmayan hexagonların payı ${percent(u.heat_gap)}, orta bal qalan hexagonlardan hesablanıb.`;

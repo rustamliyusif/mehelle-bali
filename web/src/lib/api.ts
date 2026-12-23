@@ -12,6 +12,7 @@ export interface Component {
   score?: number | null;
   weight_pct: number;
   available: boolean;
+  estimated?: boolean;
 }
 
 export interface LatLon {
@@ -189,6 +190,7 @@ export interface ScoringConfig {
   mix: { time: number; count: number };
   noise_sources: Record<string, { tag: string; values: string[]; tau_m: number }>;
   park_min_area_ha: number;
+  methods?: string[];
   reliability: Record<string, unknown>;
   targets: Record<string, unknown>;
 }

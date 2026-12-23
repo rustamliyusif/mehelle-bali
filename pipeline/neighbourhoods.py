@@ -99,6 +99,7 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
             "slug": u["slug"], "label": u["label"], "kind": u["kind"], "raion": units["slug"].iloc[units.index[units["label"].eq(u["raion"])][0]],
             "border": "admin" if u["kind"] == "raion" else "osm" if u["drawn"] else "point", "cells": len(m), **stats(m),
             "min": one(final[m].min()), "max": one(final[m].max()), "heat_gap": round(float(np.isnan(s[m][:, list(COMPONENTS).index("heat")]).mean()), 3),
+            **({"heat_est": round(float(store.heat_est[rows][m].mean()), 3)} if store.heat_est[rows][m].any() else {}),
             "levels": {k: round(float((level[m] == j).mean()), 3) for j, k in enumerate(LEVELS)},
             "metro": metro(a.iloc[m], lat[mid], lon[mid], stations),
             "parts": parts(store, store.ids[rows][m].tolist(), final[m], lat[m], lon[m]),
@@ -108,6 +109,6 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
              "lat": u["center"][0], "lon": u["center"][1]} for u in out]
     at = {int(i): str(k) for k, i in enumerate(members)}
     own = [at.get(int(p)) or at.get(int(r)) or "." for p, r in zip(place, raion)]
-    data = {"computed_at": store.computed_at, "radius_m": PC["point_radius_m"], "notable": PC["notable_diff"], "skipped": int((~units["page"]).sum()),
+    data = {"computed_at": store.computed_at, "methods": store.methods, "radius_m": PC["point_radius_m"], "notable": PC["notable_diff"], "skipped": int((~units["page"]).sum()),
             "min_cells": PC["min_cells"], "max_low_share": PC["max_low_share"], "city": {"cells": int(city.sum()), **stats(np.flatnonzero(city))}, "items": out}
     return data, own, keys

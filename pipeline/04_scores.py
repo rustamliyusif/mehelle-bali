@@ -5,12 +5,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import geopandas as gpd
+import h3
 import numpy as np
 import pandas as pd
 import yaml
 from scipy.spatial import cKDTree
+from shapely import STRtree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changes
 from gridlib import RES, cell_km2, cells_at, clusters, disk_cells, disk_sum, load_grid, polygon_share, ring_k
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,6 +171,27 @@ def noise_scores(dist: pd.DataFrame, cfg: dict) -> tuple[pd.Series, pd.Series]:
     return per.min(axis=1), per.idxmin(axis=1)
 
 
+def noise_means(grid: gpd.GeoDataFrame, use: np.ndarray, cfg: dict) -> tuple[pd.Series, pd.Series]:
+    layers = {"highway": gpd.read_parquet(RAW / "road.parquet"), "railway": gpd.read_parquet(RAW / "railway.parquet")}
+    cells = grid.loc[use, "h3_id"]
+    ll = np.array([h3.cell_to_latlng(c) for x in cells for c in h3.cell_to_children(x, cfg["sample_res"])])
+    pts = gpd.GeoSeries(gpd.points_from_xy(ll[:, 1], ll[:, 0]), crs=4326).to_crs(UTM).to_numpy()
+    per = {}
+    for name, src in cfg["sources"].items():
+        g = layers[src["tag"]]
+        g = g[g[src["tag"]].isin(src["values"])]
+        if cfg.get("exclude_tunnel"):
+            g = g[g.get("tunnel", pd.Series(index=g.index)).ne("yes")]
+        d = np.full(len(pts), np.nan)
+        if len(g):
+            i, dist = STRtree(g.to_crs(UTM).geometry.to_numpy()).query_nearest(pts, return_distance=True, all_matches=False)
+            d[i[0]] = dist
+        per[name] = proximity_score(d, src["tau_m"]).to_numpy().reshape(len(cells), -1)
+    mean = pd.Series(np.min(list(per.values()), axis=0).mean(axis=1), index=cells.index).reindex(grid.index)
+    source = pd.DataFrame({k: v.mean(axis=1) for k, v in per.items()}, index=cells.index).idxmin(axis=1).reindex(grid.index)
+    return mean, source
+
+
 def check_slope(df: pd.DataFrame, cfg: dict) -> float | None:
     if not cfg["enabled"] or "metro_dem_diff" not in df:
         return None
@@ -194,6 +218,8 @@ def main():
         df[f"noise_{k}_m"] = nd[k].round(1).to_numpy()
     df["noise_dist_m"] = nd.min(axis=1).round(1).to_numpy()
     nscore, nsrc = noise_scores(nd, sc["noise"])
+    if changes.on("noise_mean"):
+        nscore, nsrc = noise_means(grid, df["is_residential"].to_numpy(), sc["noise"])
 
     out = pd.DataFrame({"h3_id": df["h3_id"], "is_residential": df["is_residential"],
                         "n_buildings": df["n_buildings"], "n_buildings_osm": df["n_buildings_osm"],
@@ -305,6 +331,8 @@ def write_doc(cfg, df, out, n_src, grid):
     for i, (k, v) in enumerate(nz["sources"].items()):
         L.append(f"| {'**Səs-küy**' if i == 0 else ''} | `noise_{k}_m` | {v['tau_m']} m | — | `{v['tag']}={' / '.join(v['values'])}` xəttinə düz məsafə, `100 × (1 − exp(−d / τ))` |")
     L.append("| | | | | səs-küy = mənbələr üzrə ən aşağı bal; `noise_source` — həmin mənbə |")
+    if changes.on("noise_mean"):
+        L.append(f"\nSəs-küy balı hexagonun içində bərabər paylanmış {7 ** (nz['sample_res'] - RES)} nöqtədə hesablanır və ortası götürülür. `noise_*_m` sütunları mərkəzdən məsafədir.")
     L.append("\nNümunə: metro 5 dəq → " + f"{100 * np.exp(-5 / tau['metro']):.0f}, 12 dəq → {100 * np.exp(-12 / tau['metro']):.0f}, 30 dəq → {100 * np.exp(-30 / tau['metro']):.0f}; "
              f"market sayı 8 → {100 * (1 - np.exp(-8 / cn['k']['market'])):.0f}, 24 → {100 * (1 - np.exp(-24 / cn['k']['market'])):.0f}.\n")
     L.append("Nümunə (səs-küy): " + "; ".join(f"{k} 50 m → {100 * (1 - np.exp(-50 / v['tau_m'])):.0f}, 150 m → {100 * (1 - np.exp(-150 / v['tau_m'])):.0f}, 300 m → {100 * (1 - np.exp(-300 / v['tau_m'])):.0f}"

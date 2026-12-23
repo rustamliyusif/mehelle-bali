@@ -38,12 +38,12 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
     case "noise":
       return {
         measures: "Magistral, əsas yollar və dəmiryoluna məsafə (səs-küy proksisi, ölçülmüş desibel deyil).",
-        how: `Hər mənbə üçün bal = 100·(1−e^(−d/τ)) (${noise}), ən aşağısı götürülür.`,
+        how: `Hər mənbə üçün bal = 100·(1−e^(−d/τ)) (${noise}), ən aşağısı götürülür.${c.methods?.includes("noise_mean") ? " Hesab hexagonun içində bərabər paylanmış 49 nöqtədə aparılır və ortası götürülür." : ""}`,
       };
     case "heat":
       return {
         measures: "Yay aylarında ətrafın (~200 m) səth temperaturu (Landsat 8/9, iyun–avqust).",
-        how: "Son iki yayın medianı hexagon və qonşuları üzrə ortalanır ki, bal bir isti damı yox, ətrafı göstərsin. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.",
+        how: `Son iki yayın medianı hexagon və qonşuları üzrə ortalanır ki, bal bir isti damı yox, ətrafı göstərsin. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.${c.methods?.includes("heat_fill") ? " Rəsmi temperatur məhsulu boş olan yerdə dəyər eyni şəkillərin istilik siqnalından təxmin edilir." : ""}`,
       };
   }
 }

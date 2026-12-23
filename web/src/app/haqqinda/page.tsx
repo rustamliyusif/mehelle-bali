@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import LiveMethod from "@/components/about/LiveMethod";
+import { MEHELLE } from "@/lib/mehelle/data";
+
+const has = (method: string) => MEHELLE.methods?.includes(method) ?? false;
 
 export const metadata: Metadata = {
   title: "Haqqında və metodologiya",
@@ -29,11 +32,11 @@ const COMPONENTS = [
   },
   {
     name: "Səs-küy",
-    text: "Magistral, əsas yollar və dəmiryoluna məsafə. Hər mənbə üçün ayrıca hesablanır, ən pisi götürülür. Bu ölçülmüş səs deyil, yol tipinə görə proksidir.",
+    text: `Magistral, əsas yollar və dəmiryoluna məsafə. Hər mənbə üçün ayrıca hesablanır, ən pisi götürülür. ${has("noise_mean") ? "Bal hexagonun içindəki 49 nöqtənin ortasıdır, ona görə tək mərkəz nöqtəsinin yola yaxın düşməsi nəticəni təyin etmir. " : ""}Bu ölçülmüş səs deyil, yol tipinə görə proksidir.`,
   },
   {
     name: "İstilik",
-    text: "Landsat 8/9 peyklərinin son iki yayın (iyun–avqust) səth temperaturu, ünvanın ətrafı (~200 m) üzrə ortalanmış. Havanın deyil, asfalt və damların temperaturudur.",
+    text: `Landsat 8/9 peyklərinin son iki yayın (iyun–avqust) səth temperaturu, ünvanın ətrafı (~200 m) üzrə ortalanmış. Havanın deyil, asfalt və damların temperaturudur.${has("heat_fill") ? " Hazır temperatur məhsulu boş olan yerdə dəyər təxmin edilir və kartda «təxmini» yazılır." : ""}`,
   },
 ];
 
@@ -57,7 +60,9 @@ const LIMITS = [
   "Yalnız Bakı və Abşeron əhatə olunur. Bakıdan kənarda OSM datası zəifdir.",
   "Bal açıq mənbələrdə (OpenStreetMap, Overture Maps, opendata.az) olanı ölçür: heç birində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
-  "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat temperatur məhsulu boşdur, orada istilik komponenti çıxarılır.",
+  has("heat_fill")
+    ? "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat-ın hazır temperatur məhsulu boşdur, çünki orada səthin şüalanma əmsalı (emissivlik) datası yoxdur. Həmin yerlərdə temperatur eyni şəkillərin istilik siqnalından hesablanır, əmsal isə bitki örtüyünə və səthin rənginə görə təxmin edilir. Rəsmi datası olan yerlərdə yoxlamada orta fərq 0,4 °C-dir. Belə nöqtələr «təxmini» kimi işarələnir."
+    : "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat temperatur məhsulu boşdur, orada istilik komponenti çıxarılır.",
   "Bal mənzilin özünü (təmir, mərtəbə, qiymət) deyil, ətrafını qiymətləndirir.",
   "Bal hər H3 hexagonu üçün bir dəfə hesablanır. Eyni hexagondakı ünvanlar eyni balı alır. Uzaq zoom-da xəritə daha iri hexagonların ortalamasını göstərir.",
 ];

@@ -45,6 +45,11 @@ metro:
     5161154452: Həzi Aslanov
   detour: {straight_m: 150, route_m: 500, max_cells: 30}
 
+changes:
+  heat_fill: false
+  poi_fixes: false
+  noise_mean: false
+
 scores:
   decay_tau_min:
     metro: 12
@@ -73,6 +78,7 @@ scores:
     categories: [market, pharmacy, clinic]
   noise:
     exclude_tunnel: true
+    sample_res: 12
     sources:
       motorway_trunk:
         tag: highway

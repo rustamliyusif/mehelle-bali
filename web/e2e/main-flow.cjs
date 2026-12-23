@@ -824,7 +824,9 @@ async function finder(browser, errors) {
   await page.click('[data-testid="finder-reset"]');
   await page.fill('[data-testid="finder-heat"]', "50");
   await settled();
-  assert(/\d hexagon qalan şərtlərə uyğundur, amma istilik datası olmadığı üçün/.test(await page.textContent('[data-testid="finder-missing"]')), "süzgəc: data olmayan hexagonlar uyğun sayılmır, sayı göstərilir");
+  const filled = (await (await page.request.get(`${BASE}/data/manifest.json`)).json()).info.config.methods?.includes("heat_fill");
+  if (filled) assert((await page.locator('[data-testid="finder-missing"]').count()) === 0, "süzgəc: istilik hər yerdə var, çıxarılan hexagon yoxdur");
+  else assert(/\d hexagon qalan şərtlərə uyğundur, amma istilik datası olmadığı üçün/.test(await page.textContent('[data-testid="finder-missing"]')), "süzgəc: data olmayan hexagonlar uyğun sayılmır, sayı göstərilir");
   await page.goto(`${BASE}/?uygun=metro:5,quiet:95,green:95,heat:90`);
   await ready();
   assert(/→|ləğv/.test(await page.textContent('[data-testid="finder-relax-text"]')), "süzgəc: boş nəticədə ən çox yer açan şərt deyilir");
@@ -1023,12 +1025,30 @@ async function screenshots(browser) {
   }
 }
 
+async function heatEstimate(browser, errors) {
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(ONBOARDED);
+  const { info } = await (await page.request.get(`${BASE}/data/manifest.json`)).json();
+  await page.goto(`${BASE}/?lat=40.453171&lon=49.745458`);
+  const row = page.locator('[data-testid="comp-heat"]:visible').first();
+  await row.waitFor({ timeout: 30000 });
+  const badge = row.locator('[data-testid="heat-estimate"]');
+  if (info.config.methods?.includes("heat_fill")) {
+    assert(/°C \(təxmini\)/.test(await row.innerText()), "istilik: Xırdalanda dəyər «təxmini» yazılır");
+    await badge.click();
+    await page.waitForFunction(() => [...document.querySelectorAll("[popover]")].some((e) => e.matches(":popover-open") && e.textContent.includes("istilik siqnalından")));
+    assert(true, "istilik: «təxmini» nişanı izahı açır");
+  } else assert((await badge.count()) === 0, "istilik: doldurulmayan datada «təxmini» nişanı yoxdur");
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, finder, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, finder, heatEstimate, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

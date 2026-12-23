@@ -1,0 +1,24 @@
+id,category,name,note
+node/10152383168,school,Ada Tədris Mərkəzi,"Eyni adlı «Ada Tədris Mərkəzi» Overture-də (Pirallahı) school kimi verilib, başqa sübut yoxdur"
+node/10093299880,school,Lesson Tədris Mərkəzi,"Yalnız ad var, ikinci mənbə yoxdur"
+overture/9d99516b-89e4-407b-927e-da6c2bcff512,school,Mini Lisey - Şagird Evi,"Ad «Mini Lisey», Overture: school; saytı (minilisey.az) yoxlamaq olmadı"
+node/10043347898,kindergarten,Uşaq Evi,"«Uşaq Evi» xalq dilində bağça da ola bilər, nömrəsi və ikinci mənbəsi yoxdur"
+way/355393157,kindergarten,1 saylı Uşaq Evi - Neftçilər,"Uşaq evi (internat) ola bilər, amma bu bina üçün ikinci mənbə tapılmadı"
+node/2035130632,school,Dəmiryol Liseyi Bakı,"Rəsmi siyahıda dəmir yolu üzrə peşə mərkəzi var, amma bunun həmin bina olduğu təsdiqlənmədi"
+node/3409557196,school,Gənc İstedadlar Liseyi,"Rəsmi siyahıda var: BDU nəzdində Gənc İstedadlar Liseyi, əsl liseydir"
+node/9993726417,school,English School \ Hәzi Aslanov,"Overture 14 m-də «ECIC English School», language_school, amma etibarı 0,42"
+overture/a83e5ceb-1a70-48d1-98f3-4a68bb31b670,school,Master School,Overture kateqoriyası məktəb və ya bağçadır
+overture/e7beb209-3e3f-4cc5-836c-8a767080e06b,school,Genius School Yeni Yasamal,Overture kateqoriyası məktəb və ya bağçadır
+overture/8141a981-5b2c-468d-8950-ccaae67d4a2b,school,Master School Yeni Günəşli Filialı,Overture kateqoriyası məktəb və ya bağçadır
+overture/2d00769c-a920-4bc4-a38f-14fd57bf1083,school,ABC First School,Overture kateqoriyası məktəb və ya bağçadır
+overture/8b5e800a-e427-4f5e-a45d-fb06993cb5e0,school,Genius Kids Montessori İnternational Preschool,Overture kateqoriyası məktəb və ya bağçadır
+overture/c89b56e9-3427-46b6-84a4-d7cd9eecc89a,school,Emi School Baku,Overture kateqoriyası məktəb və ya bağçadır
+overture/aa5e60a0-fda8-43a1-acae-d88fa475cafb,school,Azərbaycan Dövlət Dəmir Yolu Liseyi,"Overture: school; yaxınlıqda peşə təhsil mərkəzi var, eyni bina olduğu təsdiqlənmədi"
+enriched/f5c033de-7066-4de5-9ff9-5c92f15f2a77,school,Dovlet Demir Yolu Liseyi,Overture: school; dəmir yolu liseyinin ikinci qeydi ola bilər
+node/9744984655,kindergarten,Sunny Uşaq Akademiyası,"Yalnız OSM qeydi var, ad bağçaya uyğun gəlir"
+node/13392139840,kindergarten,QF İnkişaf Mərkəzi Xırdalan,"Yalnız OSM qeydi var, ad bağçaya uyğun gəlir"
+way/1138136754,kindergarten,2 saylı Uşaq İnkişaf Mərkəzi,"Yalnız OSM qeydi var, ad bağçaya uyğun gəlir"
+overture/acc0b5d5-4ea8-474a-b8c7-6d11cedefd63,kindergarten,Bumblebee Preschool & Montessori,Overture kateqoriyası məktəb və ya bağçadır
+overture/b6b8f801-1ea8-43b0-b9b5-074173f9f76a,kindergarten,Baby Step Uşaq Bağçası - İnkişaf Mərkəzi,Overture kateqoriyası məktəb və ya bağçadır
+enriched/f05ab7cf-3c96-4fc1-adc7-8c1eea348f09,kindergarten,Uğur Böcəyi Uşaq Bağçası və İnkişaf Mərkəzi,Overture kateqoriyası məktəb və ya bağçadır
+enriched/aa457171-abb9-43ed-baf2-bfd647d417cd,kindergarten,Montessori Yasli • Nido • Casa dei Bambini,Overture kateqoriyası məktəb və ya bağçadır

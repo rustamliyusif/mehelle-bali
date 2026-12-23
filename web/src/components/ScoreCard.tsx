@@ -73,6 +73,26 @@ function NoDataBadge({ label }: { label: string }) {
   );
 }
 
+function HeatEstimateBadge() {
+  return (
+    <InfoPopover
+      label="İstilik təxminidir: izah"
+      title="Təxmini istilik"
+      triggerClassName={`${badge} border-warning-border bg-warning-soft text-warning`}
+      trigger={
+        <>
+          təxmini
+          <span aria-hidden="true">ⓘ</span>
+        </>
+      }
+      testId="heat-estimate"
+    >
+      <p>Bu ərazidə Landsat-ın hazır temperatur məhsulu boşdur. Dəyər eyni şəkillərin istilik siqnalından hesablanıb.</p>
+      <p>Rəsmi datası olan yerlərdə bu üsul orta hesabla 0,4 °C fərqlənir.</p>
+    </InfoPopover>
+  );
+}
+
 export function WeakestLine({ data }: { data: ScoreResponse }) {
   const cfg = useConfig();
   if (data.weakest_penalty === undefined || data.weakest_penalty === null || data.weakest_penalty <= 0) return null;
@@ -307,7 +327,7 @@ export default function ScoreCard({
                 data-testid={`comp-${c.key}`}
                 data-zero-weight={zero ? "1" : undefined}
                 className={zero ? "opacity-50" : undefined}
-                aria-label={`${label}: ${c.available ? `${round(c.score)} bal, çəki ${Math.round(c.weight_pct)}%` : "data yoxdur"}${zero ? ", çəkisi 0" : ""}`}
+                aria-label={`${label}: ${c.available ? `${round(c.score)} bal${c.estimated ? " (təxmini)" : ""}, çəki ${Math.round(c.weight_pct)}%` : "data yoxdur"}${zero ? ", çəkisi 0" : ""}`}
               >
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1 text-sm font-medium text-fg">
@@ -326,6 +346,11 @@ export default function ScoreCard({
                   <span className="tnum text-sm text-fg">
                     {c.available ? (
                       <>
+                        {c.estimated && (
+                          <span className="mr-1.5">
+                            <HeatEstimateBadge />
+                          </span>
+                        )}
                         <span className="font-semibold">{round(c.score)}</span>
                         <span className="ml-1 text-xs text-fg-muted">· çəki {Math.round(c.weight_pct)}%</span>
                       </>

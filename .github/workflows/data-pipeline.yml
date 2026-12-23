@@ -23,6 +23,14 @@ on:
         description: "docs/20: metro girişləri və əvvəlki bala görə fərq"
         type: boolean
         default: false
+      changes:
+        description: "Sınaq: heat_fill,poi_fixes,noise_mean, all və ya none (boş: config.yaml)"
+        type: string
+        default: ""
+      effect_report:
+        description: "docs/22: istilik, məktəb və səs-küy dəyişikliklərinin təsiri"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 1 * *"
 
@@ -40,6 +48,7 @@ jobs:
     env:
       MB_OSM_SOURCE: pbf
       MB_PBF_REUSE: "1"
+      MB_CHANGES: ${{ inputs.changes }}
       PBF_URL: https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf
       PBF_PATH: data/raw/pbf/azerbaijan-latest.osm.pbf
       PYTHONUNBUFFERED: "1"
@@ -97,6 +106,7 @@ jobs:
             cp "data/processed/$f.parquet" "$RUNNER_TEMP/prev/$f.parquet" || true
           done
           cp data/processed/regions.geojson data/processed/h3_grid_meta.json "$RUNNER_TEMP/prev/" || true
+          cp data/processed/09_validation.csv web/server-data/mehelle.json "$RUNNER_TEMP/prev/"
           cp docs/11-overture.md "$RUNNER_TEMP/prev/11-overture.md" 2>/dev/null || true
 
       - name: 01 fetch OSM
@@ -188,7 +198,9 @@ jobs:
 
       - name: Satellite cache key
         id: satkey
-        run: echo "key=$(uv run python pipeline/05_satellite.py --cache-key)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "key=$(uv run python pipeline/05_satellite.py --cache-key)" >> "$GITHUB_OUTPUT"
+          echo "fill=$(uv run python pipeline/changes.py heat_fill -fill1)" >> "$GITHUB_OUTPUT"
 
       - name: Restore satellite cache
         id: satcache
@@ -196,7 +208,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: data/interim/satellite/hex.*
-          key: satellite-${{ steps.satkey.outputs.key }}
+          key: satellite-${{ steps.satkey.outputs.key }}${{ steps.satkey.outputs.fill }}
+          restore-keys: satellite-${{ steps.satkey.outputs.key }}
 
       - name: 05 satellite (Planetary Computer)
         timeout-minutes: 90
@@ -211,7 +224,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: data/interim/satellite/hex.*
-          key: satellite-${{ steps.satkey.outputs.key }}
+          key: satellite-${{ steps.satkey.outputs.key }}${{ steps.satkey.outputs.fill }}
 
       - name: 06 final
         run: pipeline/measure.sh 06_final
@@ -249,6 +262,10 @@ jobs:
       - name: 20 metro report
         if: inputs.metro_report
         run: uv run python pipeline/32_metro_report.py "$RUNNER_TEMP/prev"
+
+      - name: 22 change effect
+        if: inputs.effect_report
+        run: uv run python pipeline/36_change_effect.py "$RUNNER_TEMP/prev"
 
       - name: Tests
         run: pipeline/measure.sh pytest

@@ -88,16 +88,16 @@ def weights_pct(w: dict[str, float]) -> dict[str, float]:
     return {k: round(v / total * 100, 1) for k, v in w.items()}
 
 
-def component_list(S, eff) -> list[Component]:
+def component_list(S, eff, heat_est: bool = False) -> list[Component]:
     out = []
     for j, (k, (_, label)) in enumerate(COMPONENTS.items()):
         s = None if math.isnan(S[j]) else round(float(S[j]), 1)
-        out.append(Component(key=k, label=label, score=s, weight_pct=round(float(eff[j]), 1), available=s is not None))
+        out.append(Component(key=k, label=label, score=s, weight_pct=round(float(eff[j]), 1), available=s is not None, estimated=True if heat_est and k == "heat" else None))
     return out
 
 
-def scored(store: Store, i: int, S, eff, w: dict[str, float], mean: float, final: float, weak: list[str], level: int) -> dict:
-    comps = component_list(S, eff)
+def scored(store: Store, i: int, S, eff, w: dict[str, float], mean: float, final: float, weak: list[str], level: int, heat_est: bool = False) -> dict:
+    comps = component_list(S, eff, heat_est)
     return dict(is_residential=True, near_place=store.near_place_of(i), final_score=round(final, 1), weighted_mean=round(mean, 1),
                 weakest_penalty=round(max(mean - final, 0.0), 1), weakest_components=weak, reliability=LEVELS[level], components=comps,
                 missing_components=[c.label for c in comps if not c.available], explanations=store.explanations(i),
@@ -128,7 +128,7 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
     _, eff = store.final_scores(np.array([i]), w)
     mean, final, weak = store.breakdown(store.S[i], w)
     msg = None if snap_m is None else f"Nöqtənin hexagonunda yaşayış binası yoxdur, ən yaxın yaşayış hexagonunun (~{round(snap_m, -1):.0f} m) balı göstərilir"
-    return ScoreResponse(**base, **scored(store, i, store.S[i], eff[0], w, mean, final, weak, store.level[i]), is_estimate=bool(store.estimate[i]),
+    return ScoreResponse(**base, **scored(store, i, store.S[i], eff[0], w, mean, final, weak, store.level[i], bool(store.heat_est[i])), is_estimate=bool(store.estimate[i]),
                          snap_m=None if snap_m is None else round(snap_m), message=msg)
 
 
@@ -190,7 +190,7 @@ def scoring_config(store: Store) -> ScoringConfig:
         bus_factor=sc["transport"]["bus_factor"], decay_tau_min=sc["decay_tau_min"],
         count_window_min=sc["count"]["window_min"], count_k=sc["count"]["k"], mix=sc["mix"],
         noise_sources={k: {"tag": v["tag"], "values": v["values"], "tau_m": v["tau_m"]} for k, v in sc["noise"]["sources"].items()},
-        park_min_area_ha=c["park"]["min_area_ha"], reliability=c["final"]["reliability"], targets=c["final"].get("targets", {}),
+        methods=store.methods, park_min_area_ha=c["park"]["min_area_ha"], reliability=c["final"]["reliability"], targets=c["final"].get("targets", {}),
     )
 
 

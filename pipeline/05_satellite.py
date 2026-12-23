@@ -10,8 +10,10 @@ import warnings
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+import changes
 import dask
 import geopandas as gpd
+import lst_fill
 import numpy as np
 import odc.stac
 import pandas as pd
@@ -296,11 +298,35 @@ def main():
                                         "ndvi": ndvi_meta, "lst": lst_meta}, indent=2))
     print(f"peak rss {gb(peak_rss())}", flush=True)
     out = hexdf.merge(scores[["h3_id", "is_residential", "green_score"]].rename(columns={"green_score": "park_score"}), on="h3_id")
+    out["lst_filled"] = False
+    info = None
+    if changes.on("heat_fill"):
+        out, info = fill_lst(grid, out, key)
     out.to_parquet(OUT / "05_satellite.parquet", index=False, compression="zstd")
-    write_doc(grid, out, ndvi_meta, lst_meta)
+    write_doc(grid, out, ndvi_meta, lst_meta, info)
 
 
-def write_doc(grid, out, nm, lm):
+def fill_lst(grid: gpd.GeoDataFrame, out: pd.DataFrame, key: str) -> tuple[pd.DataFrame, dict]:
+    gap = out["lst_c_mean"].isna().to_numpy()
+    homes = out.set_index("h3_id")["is_residential"].reindex(grid["h3_id"]).to_numpy()
+    need = homes & pd.Series(gap, index=out["h3_id"]).reindex(grid["h3_id"]).to_numpy()
+
+    def build():
+        lc, b = SAT["lst"], grid.total_bounds
+        bbox = [float(b[0]) - 0.01, float(b[1]) - 0.01, float(b[2]) + 0.01, float(b[3]) + 0.01]
+        items = search(lc["collection"], bbox, {"eo:cloud_cover": {"lt": lc["max_cloud"]}, "platform": {"in": lc["platforms"]}})
+        return lst_fill.compute(grid, need, homes, items)
+
+    SATDIR.mkdir(parents=True, exist_ok=True)
+    f, info = lst_fill.cached(SATDIR / "hex.fill.parquet", key, build)
+    v = f.set_index("h3_id")["fill"].reindex(out["h3_id"]).to_numpy()
+    out["lst_filled"] = gap & ~np.isnan(v)
+    out["lst_c_mean"] = np.where(out["lst_filled"], v, out["lst_c_mean"])
+    print(f"LST doldurulub: {int(out['lst_filled'].sum())} hexagon, yaşayış {int((out['lst_filled'] & out['is_residential']).sum())}", flush=True)
+    return out, info
+
+
+def write_doc(grid, out, nm, lm, fill=None):
     sc = SAT["scores"]
     L = ["# 05 — Peyk qatları: NDVI və LST\n"]
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
@@ -339,8 +365,15 @@ def write_doc(grid, out, nm, lm):
         L.append(f"| {label} | {scope} | {v.mean():.{nd}f} | " + " | ".join(f"{x:.{nd}f}" for x in q) + " |")
     L.append(f"\nNDVI-si olmayan hexagon: {int(out['ndvi_mean'].isna().sum())}, LST-si olmayan: {int(out['lst_c_mean'].isna().sum())}. "
              f"Bir hexagona orta hesabla {out['ndvi_px'].mean():.0f} NDVI pikseli və {out['lst_px'].mean():.0f} LST pikseli düşür.\n")
+    if fill:
+        n = out["lst_filled"]
+        L.append(f"**LST boşluğunun doldurulması.** Şəhərin qərbində ASTER GED emissivliyi boşdur, USGS orada `ST_B10` hesablamır. {int(n.sum()):,} hexagonda (yaşayış: {int((n & out['is_residential']).sum()):,}) "
+                 f"temperatur eyni Landsat səhnələrinin termal radiansından (`ST_TRAD`, `ST_ATRAN`, `ST_URAD`, `ST_DRAD`) hesablanıb ({fill['dates']} tarixin medianı). Emissivlik NDVI və qırmızı bantdan təxmin edilir: "
+                 "reqressiya rəsmi emissivliyin olduğu piksellərdə qurulur. "
+                 f"Yoxlama: rəsmi LST-si olan {fill['check_cells']:,} yaşayış hexagonunda (qurulmada iştirak etməyən zolaqlarla) orta fərq {fill['mae_c']} °C, 95%-də {fill['p95_c']} °C-dən azdır; {fill['bias_c']} °C sistematik fərq çıxılıb. "
+                 "Belə hexagonlar `lst_filled=true` ilə işarələnir və saytda istilik \"təxmini\" yazılır.\n")
     miss = out[out["lst_c_mean"].isna()]
-    if len(miss):
+    if len(miss) and not fill:
         mg = grid.loc[grid["h3_id"].isin(miss["h3_id"])]
         L.append(f"**LST boşluğu.** {len(miss):,} hexagonda (onlardan {int(miss['is_residential'].sum()):,}-i yaşayış hexagonudur) LST yoxdur. "
                  f"Bunlar kəsiyin qərb hissəsindədir (uzunluq {mg['lon'].min():.2f}–{mg['lon'].max():.2f}): Masazır, Xırdalan və Binəqədinin qərbi. "

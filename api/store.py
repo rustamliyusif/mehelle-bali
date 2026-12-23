@@ -188,6 +188,8 @@ class Store:
         rank = np.array([LEVELS.index(n) if n in LEVELS else 0 for n in names], dtype=np.int8)
         self.level = rank[code]
         self.estimate = c.num("is_estimate", bool)
+        self.heat_est = c.num("heat_estimated", bool) if "heat_estimated" in c.names else np.zeros(c.rows, dtype=bool)
+        self.methods = [x for x in first_value(c, "methods").split(",") if x] if "methods" in c.names else []
         self.explain_text = c.arrow("explanation_text")
         self.sources, self.computed_at = first_value(c, "sources"), first_value(c, "computed_at")
         self.agg = self.build_parents() if self.res > AGG_RES else None

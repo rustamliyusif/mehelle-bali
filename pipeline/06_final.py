@@ -14,6 +14,7 @@ from api.places import PlaceFinder
 from api.store import blend_parts
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changes
 from gridlib import RES, cell_km2, cells_at, disk_cells, disk_sum, load_grid, reliability_rule
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,6 +139,7 @@ def facts(r) -> dict:
         "noise": noise if pd.notna(noise) else None,
         "noise_m": int(round(r[f"noise_{noise}_m"], -1)) if pd.notna(noise) else None,
         "lst": f"{r['lst_c_ring']:.1f}" if pd.notna(r["lst_c_ring"]) else None,
+        "lst_est": bool(r.get("lst_filled", False)) and pd.notna(r["lst_c_ring"]),
     }
 
 
@@ -157,7 +159,7 @@ def explain(r) -> list[str]:
         out.append(f"Ətrafın yaşıllıq indeksi (NDVI) {f['ndvi']}")
     if f["noise"] is not None:
         out.append(f"Ən yaxın səs-küy mənbəyi: {NOISE_AZ.get(f['noise'], f['noise'])}, {f['noise_m']} m")
-    out.append(f"Ətrafın yay səth temperaturu {f['lst']}°C" if f["lst"] is not None else "Səth temperaturu: data yoxdur")
+    out.append(f"Ətrafın yay səth temperaturu {f['lst']}°C{' (təxmini)' if f['lst_est'] else ''}" if f["lst"] is not None else "Səth temperaturu: data yoxdur")
     return out
 
 
@@ -172,10 +174,12 @@ def main():
     acc = pd.read_parquet(OUT / "03_access.parquet")
     s4 = pd.read_parquet(OUT / "04_scores.parquet")
     s5 = sat.add_scores(pd.read_parquet(OUT / "05_satellite.parquet"), sat.smooth_k(cell_km2(grid)))
+    if "lst_filled" not in s5:
+        s5["lst_filled"] = False
 
     df = grid[["h3_id", "lat", "lon", "region", "raion"]].merge(acc.drop(columns="metro_dem_diff", errors="ignore"), on="h3_id")
     df = df.merge(s4.drop(columns=["green_score"]), on="h3_id")
-    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
+    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "park_score", "ndvi_score", "green_score", "heat_score", "lst_filled"]], on="h3_id")
     df["place"], df["place_dist_m"], df["neighbourhood"] = place_names(grid, meta)
     df = df.merge(reliability(grid, s4["n_buildings"], s4.get("n_buildings_osm")), on="h3_id")
 
@@ -209,11 +213,13 @@ def main():
         ov_txt += "; relyef Copernicus DEM GLO-90"
     df["sources"] = (f"OSM ({meta['source']['name']}, {osm_date}){ov_txt}; Sentinel-2 L2A NDVI və Landsat C2 L2 LST "
                      f"({period}, Microsoft Planetary Computer); sərhəd {meta['boundary']['name']}")
+    df["heat_estimated"] = res & df["lst_filled"].to_numpy() & df["heat_score"].notna().to_numpy()
+    df["methods"] = ",".join(changes.active())
     df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     cols = (["h3_id", "lat", "lon", "region", "raion", "place", "place_dist_m", "neighbourhood", "metro_name", "is_residential", "final_score", "weakest_penalty", "is_estimate", "reliability",
              "buildings_ring", "poi_ring"] + [COMP_COLS[k] for k in w.index] + [f"w_{k}" for k in w.index]
-            + ["missing_components", "explanations", "explanation_text", "sources", "computed_at"])
+            + ["missing_components", "explanations", "explanation_text", "heat_estimated", "methods", "sources", "computed_at"])
     df[cols].to_parquet(OUT / "06_final.parquet", index=False, compression="zstd")
     write_doc(df, w, cell_km2(grid))
 
@@ -258,6 +264,9 @@ def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
     L.append(f"Ən azı bir komponenti olmayan yaşayış hexagonu: {int(miss.sum()):,} ("
              + ", ".join(f"{k}: {v:,}" for k, v in pd.Series([x for m in r['missing_components'] for x in m]).value_counts().items())
              + "). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.\n")
+
+    if df["heat_estimated"].any():
+        L.append(f"İstiliyi təxmini olan yaşayış hexagonu (`heat_estimated`): {int(df['heat_estimated'].sum()):,}. Üsul: docs/05-satellite.md.\n")
 
     rc, rule = FC["reliability"], reliability_rule(km2)
     L.append("## 2. Etibarlılıq\n")

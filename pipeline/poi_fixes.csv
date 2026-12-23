@@ -1,0 +1,35 @@
+action,id,category,name,to_category,kind,evidence,checked
+remove,node/5536666339,school,Mediline / Medilayn,,dil kursu,"OSM: Mediline-ın öz sayt və e-poçtu; Overture: «Mediline Alman Dili Tədris Mərkəzi», language_school",2026-12-23
+remove,node/5535919321,school,Asudə Vaxt Mərkəzi,,asudə vaxt mərkəzi,Ad növü göstərir: məktəbdənkənar mərkəz; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,node/10722275351,school,Çingiz Mustafayev DİN Düşərgəsi,,düşərgə,Ad növü göstərir: DİN düşərgəsi; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,way/1072079143,school,Köhnə pioner düşərgəsi,,köhnə düşərgə,OSM alt_name: «Pioner lageri Pirşağı»; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,way/1080353848,school,Kampus Tələbə Yatağxanası,,yataqxana,Ad növü göstərir: tələbə yataqxanası; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,node/3409522230,school,Şuşa Humanitar Kolleci,,kollec,Nazirliyin orta ixtisas təhsili müəssisələri siyahısında var (edu.gov.az),2026-12-23
+remove,node/4586692691,school,Regional peşə məktəbi \ Dərnəgül,,peşə məktəbi,Ad növü göstərir: peşə məktəbi; rəsmi ümumtəhsil siyahılarında yoxdur,2026-12-23
+remove,node/4714122891,school,7 saylı Bakı Peşə Liseyi,,peşə liseyi,Nazirliyin peşə təhsili islahatı sənədi (edu.gov.az): 7 nömrəli Bakı Peşə Liseyi,2026-12-23
+remove,node/5217985021,school,Profi Resurs Peşə Tədris Mərkəzi,,peşə tədris mərkəzi,Avropa Təhsil Fondunun siyahısı: özəl peşə təhsil mərkəzi Profi-Resurs; OSM saytı pr.edu.az,2026-12-23
+remove,node/8701157817,school,Sənaye və İnnovasiyalar üzrə Bakı peşə məktəbi,,peşə təhsil mərkəzi,Rəsmi siyahı: «Sənaye və İnnovasiyalar üzrə Bakı Dövlət Peşə Təhsil Mərkəzi»; Overture 23 m-də eyni ad; OSM saytı vet.edu.az,2026-12-23
+remove,way/1218376381,school,14 saylı Bakı Peşə Liseyi,,peşə liseyi,Nazirliyin peşə təhsili islahatı sənədi (edu.gov.az): 14 nömrəli Bakı Peşə Liseyi,2026-12-23
+remove,way/1219353850,school,16 saylı Peşə Liseyi,,peşə liseyi,Nazirliyin peşə təhsili islahatı sənədi (edu.gov.az): 16 nömrəli Bakı Peşə Liseyi,2026-12-23
+remove,overture/d83f587e-e2c3-4d72-a0ae-7c78fb9c2dcd,school,Bakı Turizm Peşə Məktəbi,,peşə məktəbi,"Ad və öz saytı btpm.edu.az; rəsmi siyahıda turizm üzrə peşə təhsil mərkəzi var, ümumtəhsil siyahılarında yoxdur",2026-12-23
+remove,overture/074d18f9-0308-4510-a535-084e1e8e9569,school,Professional Hospitality Services School,,peşə kursu,Öz saytı phs-school: 2021-də açılmış iaşə və xidmət təlimləri,2026-12-23
+remove,overture/73c2e36e-1182-4dad-a875-990e9d82e763,school,5 nömreli Bakı Peşə Məktəbi,,peşə məktəbi,"Overture eyni ünvanda (Heydər Eyvazov 28) «Bakı Dövlət Peşə Təhsil Mərkəzi», vocational_and_technical_school",2026-12-23
+remove,node/4652144690,school,Ulduz Hazırlıq Mərkəzi,,hazırlıq kursu,Ad növü göstərir: hazırlıq mərkəzi; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,node/5300881324,school,Azəri Kursları,,kurs,Ad növü göstərir; OSM saytı azeri.edu.az; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,node/5302348223,school,Hədəf Kursu,,kurs,Ad «Kursu»dur; Hədəf Liseyi Overture-də başqa ünvanlarda ayrıca obyektdir və siyahıda qalır,2026-12-23
+remove,node/7555742385,school,Təhsil Kuesları,,kurs,Ad «Təhsil Kursları»nın yazılış səhvidir; rəsmi məktəb siyahılarında yoxdur,2026-12-23
+remove,node/10215480899,school,Zəka Kursu,,kurs,Ad «Kursu»dur; 287 nömrəli «Zəkalar» liseyi Xətaidə ayrıca obyektdir və siyahıda qalır,2026-12-23
+remove,way/355405218,school,"""Edu Company"" Təhsil Mərkəzi",,kurs,"Overture 17 m-də «EDU Company Neftçilər Filialı», education; navigator.az: məktəbə və abituriyent hazırlığı kursları şəbəkəsi",2026-12-23
+remove,overture/6c51aa3a-cdcc-43b4-a81a-b6b241a8fdf3,school,Eazi Start Startup School,,startap təlimi,Neft və Sənaye Universitetinin startap mərkəzi (asoiu.edu.az/eazi),2026-12-23
+remove,overture/93219c59-0090-4a67-a1bb-99e6b47aa25e,school,Lumos School of Data,,kurs,Xəzər Universiteti ilə bağlı data kursu (khazar.org),2026-12-23
+remove,overture/c972b877-b4d7-4388-889d-0b139e44d926,school,Lumos School of Data,,kurs,Xəzər Universiteti ilə bağlı data kursu (khazar.org); eyni kursun ikinci qeydi,2026-12-23
+remove,node/10103692917,kindergarten,Ümid Yeri uşaq sığınacağı,,sığınacaq,Ad növü göstərir: uşaq sığınacağı; rəsmi bağça siyahılarında yoxdur,2026-12-23
+remove,way/1071755836,kindergarten,3 saylı Uşaq Evi Yay Düşərgəsi,,düşərgə,Ad növü göstərir: yay düşərgəsi; rəsmi bağça siyahılarında yoxdur,2026-12-23
+remove,way/1152255286,kindergarten,1 saylı Uşaq Evinin Yay Düşərgəsi,,düşərgə,Ad növü göstərir: yay düşərgəsi; rəsmi bağça siyahılarında yoxdur,2026-12-23
+remove,way/1185380190,kindergarten,2 saylı Uşaq Evi,,uşaq evi,AZƏRTAC: Suraxanı rayonundakı 2 nömrəli uşaq evi; bağça deyil,2026-12-23
+remove,enriched/f0225a7a-b09a-44c8-940c-83867d957731,kindergarten,Şərq-Qərb Çay Bağçası,,çay evi,Overture kateqoriyası: cafe,2026-12-23
+remove,node/4608733690,kindergarten,İqtisad və Humanitar Kolleci Texniikum\ Xırdalan,,kollec,Rəsmi siyahı: «Xırdalan şəhər Bakı Dövlət Universitetinin nəzdində İqtisadiyyat və Humanitar Kollec»,2026-12-23
+remove,node/10974521434,kindergarten,Günəş Uşaq Kursları,,kurs,"Overture 9 m-də «Günəş Tədris və Psixoloji İnkişaf Mərkəzi», education; rəsmi bağça siyahılarında yoxdur",2026-12-23
+remove,way/1185363997,kindergarten,32 saylı Uşaq Yaradıcılıq Mərkəzi,,yaradıcılıq mərkəzi,Rəsmi siyahıda «Uşaq Yaradıcılıq Mərkəzi» məktəbdənkənar müəssisə növüdür; bağça siyahılarında yoxdur,2026-12-23
+move,node/10753752201,school,Aptek,pharmacy,aptek,"Ad «Aptek», OSM-də səhv amenity=school",2026-12-23
+move,node/10951959992,school,Zeytun Aptek,pharmacy,aptek,"Ad «Zeytun Aptek», OSM-də səhv amenity=school",2026-12-23
