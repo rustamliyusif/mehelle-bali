@@ -1,0 +1,40 @@
+overture_release_dataset: place
+opendata:
+  api: https://admin.opendata.az/api/3/action
+  allowed_licenses: [cc-zero, cc-by]
+  datasets:
+    - reqemsal-mekteb-layihesine-qosulan-mekteb-siyahisi
+    - mektebeqeder-ozel-tm
+    - mektebeqeder-dovlet-tehsil-muessiseleri
+    - tibb-muessiseleri
+    - tebib-tabeli-tibb-muessiseleri
+    - tibb-muessiseleri-ve-alt-muessiseler
+    - itsda-ile-muqavile-olan-ozel-tibb-muessiseleri
+    - avtobuslarin-hereket-trayektoriyasi
+    - avtovagzal-ve-avtostansiyalarin-siyahisi-ve-cografi-koordinatlari
+    - velosiped-zolaqlarinin-cografi-koordinatlari
+    - velosiped-parkinq-menteqelerinin-cografi-koordinatlari
+    - metro-cixislari-uzre-koordinatlar
+alltheplaces:
+  latest: https://data.alltheplaces.xyz/runs/latest.json
+dem:
+  primary: https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_{t}_DEM/Copernicus_DSM_COG_30_{t}_DEM.tif
+  tiles: [N39_00_E048_00, N39_00_E049_00, N39_00_E050_00, N40_00_E048_00, N40_00_E049_00, N40_00_E050_00]
+  check: https://elevation-tiles-prod.s3.amazonaws.com/skadi/{d}/{t}.hgt.gz
+worldcover:
+  url: https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{t}_Map.tif
+  tiles: [N39E048]
+canopy:
+  url: https://dataforgood-fb-data.s3.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/{q}.tif
+  zoom: 10
+  decimate: 4
+  tree_m: 3
+ghsl:
+  base: https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL
+  tiles: [R5_C23, R5_C24]
+  layers:
+    pop: GHS_POP_GLOBE_R2023A/GHS_POP_E2025_GLOBE_R2023A_4326_3ss/V1-0/tiles/GHS_POP_E2025_GLOBE_R2023A_4326_3ss_V1_0_{t}.zip
+    height: GHS_BUILT_H_GLOBE_R2023A/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_4326_3ss/V1-0/tiles/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_4326_3ss_V1_0_{t}.zip
+wind:
+  url: https://globalwindatlas.info/api/gis/country/AZE/wind-speed/{h}
+  heights: [10, 50]
