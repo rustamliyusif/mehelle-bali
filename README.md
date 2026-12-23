@@ -6,7 +6,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 
 ## Necə işləyir
 
-1. **Grid.** Bakı və Abşeron Uber H3 hexagonlarına (resolution 10, ~0.016 km²) bölünür: ~253 min hexagon, onlardan ~48 mini yaşayış ərazisidir (dəqiq say: [docs/13-res10.md](docs/13-res10.md)). Xəritə uzaq zoom-da resolution 9 ortalamasını göstərir. Bal yalnız yaşayış hexagonlarına verilir və əvvəlcədən hesablanır.
+1. **Grid.** Bakı və Abşeron Uber H3 hexagonlarına (resolution 10, ~0.016 km²) bölünür: ~253 min hexagon, onlardan ~47 mini bal alan yaşayış ərazisidir (dəqiq say: [docs/13-res10.md](docs/13-res10.md)). Xəritə uzaq zoom-da resolution 9 ortalamasını göstərir. Bal yalnız yaşayış hexagonlarına verilir və əvvəlcədən hesablanır.
 2. **Piyada əlçatanlıq.** OSM piyada şəbəkəsi üzərində hər hexagon mərkəzindən metro, avtobus dayanacağı, məktəb, bağça, market, aptek, poliklinika və parka qədər piyada vaxtı hesablanır (multi-source Dijkstra, düz yolda 4.8 km/s, yoxuşda Tobler funksiyası ilə yavaşlayır).
 3. **Komponentlər** (hər biri 0–100):
 
@@ -25,7 +25,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 
 Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. `pipeline/12_static.py` onları `web/public/data/manifest.json`-a ixrac edir, frontend oradan oxuyur (API rejimində `GET /`).
 
-Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13), canlı sayt düzəlişləri (14), uyğun yer süzgəci (15), məhəllə səhifələri (16), əlavə data və simulyasiya (17), yeni obyektlər və yoxuşla balın yenilənməsi (18), köhnə linklər və Maştağa yoxlaması (19), metro girişləri (20), istilik, məktəb və səs-küy hesabatı (21).
+Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13), canlı sayt düzəlişləri (14), uyğun yer süzgəci (15), məhəllə səhifələri (16), əlavə data və simulyasiya (17), yeni obyektlər və yoxuşla balın yenilənməsi (18), köhnə linklər və Maştağa yoxlaması (19), metro girişləri (20), istilik, məktəb və səs-küy hesabatı (21), qeyri-yaşayış hexagonları (24), dondurulmuş düstur v1.0 (25).
 
 ## Struktur
 
