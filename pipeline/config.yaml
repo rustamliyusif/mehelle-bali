@@ -47,8 +47,13 @@ metro:
 
 changes:
   heat_fill: false
-  poi_fixes: false
-  noise_mean: false
+  poi_fixes: true
+  noise_mean: true
+
+guard:
+  points: 5
+  max_cells: 100
+  examples: 15
 
 scores:
   decay_tau_min:
