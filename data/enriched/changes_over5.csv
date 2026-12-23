@@ -1,0 +1,451 @@
+h3_id,lat,lon,where,raion,before,after,change,poi,slope,refresh,cause,reason
+8a2ce5848c97fff,40.529533,50.01048,Maştağa,Sabunçu rayonu,36.4,57.1,20.7,0.0,0.0,20.7,refresh,nəqliyyat 1 → 79
+8a2ce584eacffff,40.530137,50.00501,Maştağa,Sabunçu rayonu,50.2,70.7,20.5,0.0,0.0,20.5,refresh,nəqliyyat 0 → 71
+8a2ce584ea5ffff,40.532127,50.003898,Maştağa,Sabunçu rayonu,46.3,66.4,20.1,0.0,0.0,20.1,refresh,nəqliyyat 0 → 69
+8a2ce584eaeffff,40.530901,50.003728,Maştağa,Sabunçu rayonu,44.6,63.7,19.1,0.0,0.0,19.1,refresh,nəqliyyat 0 → 66
+8a2ce58485a7fff,40.527242,50.014327,Maştağa,Sabunçu rayonu,32.1,51.1,19.0,0.5,0.0,18.5,refresh,nəqliyyat 2 → 76
+8a2ce584eae7fff,40.530439,50.002275,Maştağa,Sabunçu rayonu,44.7,63.7,19.0,0.0,-0.1,19.1,refresh,nəqliyyat 0 → 67
+8a2ce584ea67fff,40.533654,50.001333,Maştağa,Sabunçu rayonu,44.0,62.9,18.9,0.0,0.0,18.9,refresh,nəqliyyat 0 → 74
+8a2ce584eb1ffff,40.531042,49.996806,Maştağa,Sabunçu rayonu,41.9,60.5,18.6,0.0,-0.1,18.7,refresh,nəqliyyat 0 → 63
+8a2ce5848db7fff,40.531363,50.00518,Maştağa,Sabunçu rayonu,51.5,70.1,18.6,0.0,0.0,18.6,refresh,nəqliyyat 0 → 62
+8a2ce584e12ffff,40.524452,49.994504,Maştağa,Sabunçu rayonu,28.1,46.6,18.5,0.0,0.0,18.5,refresh,nəqliyyat 0 → 75
+8a2ce584eb0ffff,40.532268,49.996976,Maştağa,Sabunçu rayonu,43.9,62.1,18.2,0.0,0.0,18.2,refresh,nəqliyyat 0 → 63
+8a2ce584ea17fff,40.529515,49.999371,Maştağa,Sabunçu rayonu,41.2,59.3,18.1,0.0,0.0,18.1,refresh,nəqliyyat 0 → 66
+8a2ce5848d97fff,40.530599,50.006463,Maştağa,Sabunçu rayonu,50.5,68.5,18.0,0.0,0.0,18.0,refresh,nəqliyyat 0 → 60
+8a2ce584ea1ffff,40.529977,50.000823,Maştağa,Sabunçu rayonu,42.9,60.6,17.7,0.0,0.0,17.7,refresh,nəqliyyat 0 → 63
+8a2ce584eb8ffff,40.529053,49.997918,Maştağa,Sabunçu rayonu,39.6,57.2,17.6,0.0,0.0,17.6,refresh,nəqliyyat 0 → 60
+8a2ce584ea57fff,40.531665,50.002446,Maştağa,Sabunçu rayonu,42.5,60.0,17.5,0.0,0.0,17.5,refresh,nəqliyyat 0 → 61
+8a2ce584ea4ffff,40.533352,50.004068,Maştağa,Sabunçu rayonu,42.3,59.6,17.3,0.0,-0.1,17.4,refresh,nəqliyyat 0 → 62
+8a2ce5848cb7fff,40.530297,50.009198,Maştağa,Sabunçu rayonu,42.4,59.7,17.3,0.0,0.0,17.3,refresh,nəqliyyat 0 → 58
+8a2ce584ea27fff,40.531504,49.998258,Maştağa,Sabunçu rayonu,44.1,61.3,17.2,0.0,0.0,17.2,refresh,nəqliyyat 0 → 60
+8a2ce584e167fff,40.52614,49.996126,Maştağa,Sabunçu rayonu,31.4,48.5,17.1,0.0,0.0,17.1,refresh,nəqliyyat 0 → 64
+8a2ce584e26ffff,40.52877,50.011762,Maştağa,Sabunçu rayonu,24.4,41.1,16.7,0.5,0.0,16.2,refresh,nəqliyyat 1 → 60
+8a2ce584eaa7fff,40.528289,49.999201,Maştağa,Sabunçu rayonu,35.3,52.0,16.7,0.0,0.0,16.7,refresh,nəqliyyat 0 → 58
+8a2ce584e16ffff,40.526602,49.997578,Maştağa,Sabunçu rayonu,28.8,45.2,16.4,0.0,-0.3,16.7,refresh,nəqliyyat 0 → 66
+8a2ce584eb9ffff,40.527827,49.997748,Maştağa,Sabunçu rayonu,35.9,52.3,16.4,0.0,0.0,16.4,refresh,nəqliyyat 0 → 57
+8a2ce5848d87fff,40.531825,50.006633,Maştağa,Sabunçu rayonu,49.8,66.1,16.3,0.0,0.0,16.3,refresh,nəqliyyat 0 → 54
+8a2ce5848da7fff,40.532589,50.005351,Maştağa,Sabunçu rayonu,43.5,59.8,16.3,0.0,0.0,16.3,refresh,nəqliyyat 0 → 54
+8a2ce584e24ffff,40.528006,50.013045,Maştağa,Sabunçu rayonu,32.0,48.1,16.1,0.5,0.0,15.6,refresh,nəqliyyat 1 → 58
+8a2ce584e137fff,40.522764,49.992882,Maştağa,Sabunçu rayonu,25.8,41.9,16.1,0.0,0.0,16.1,refresh,nəqliyyat 0 → 67
+8a2ce584849ffff,40.524648,50.020908,Maştağa,Sabunçu rayonu,23.8,39.8,16.0,0.7,0.0,15.3,refresh,nəqliyyat 6 → 76
+8a2ce584eac7fff,40.529675,50.003558,Maştağa,Sabunçu rayonu,43.3,59.1,15.8,0.0,0.0,15.8,refresh,nəqliyyat 0 → 53
+8a2ce5848d37fff,40.534578,50.004238,Maştağa,Sabunçu rayonu,40.9,56.5,15.6,0.0,0.0,15.6,refresh,nəqliyyat 0 → 54
+8a2ce584859ffff,40.525714,50.016891,Maştağa,Sabunçu rayonu,26.8,42.4,15.6,0.5,0.0,15.1,refresh,nəqliyyat 3 → 67
+8a2ce5843aeffff,40.515853,49.982209,Subtropik Maştağa,Sabunçu rayonu,22.1,37.5,15.4,0.0,0.0,15.4,refresh,nəqliyyat 5 → 69
+8a2ce584ed0ffff,40.520454,49.985622,Subtropik Maştağa,Sabunçu rayonu,21.3,36.6,15.3,0.0,-0.1,15.4,refresh,nəqliyyat 2 → 69
+8a2ce584ea0ffff,40.531203,50.000993,Maştağa,Sabunçu rayonu,41.2,56.5,15.3,0.0,0.0,15.3,refresh,nəqliyyat 0 → 52
+8a2ce5848587fff,40.526478,50.015609,Maştağa,Sabunçu rayonu,26.5,41.8,15.3,0.5,0.0,14.8,refresh,nəqliyyat 2 → 60
+8a2ce5848d17fff,40.533814,50.005521,Maştağa,Sabunçu rayonu,40.4,55.6,15.2,0.0,-0.1,15.3,refresh,nəqliyyat 0 → 53
+8a2ce584ec27fff,40.519691,49.986904,Subtropik Maştağa,Sabunçu rayonu,20.6,35.7,15.1,0.0,0.0,15.1,refresh,nəqliyyat 2 → 68
+8a2ce584e127fff,40.52399,49.993052,Maştağa,Sabunçu rayonu,24.8,39.9,15.1,0.0,0.0,15.1,refresh,nəqliyyat 0 → 63
+8a2ce584e25ffff,40.52678,50.012874,Maştağa,Sabunçu rayonu,29.8,44.9,15.1,0.5,0.0,14.6,refresh,nəqliyyat 1 → 55
+8a2ce584ea47fff,40.53289,50.002616,Maştağa,Sabunçu rayonu,41.2,56.3,15.1,0.0,-0.1,15.2,refresh,nəqliyyat 0 → 53
+8a2ce584e34ffff,40.529071,50.009027,Maştağa,Sabunçu rayonu,35.5,50.5,15.0,0.0,0.0,15.0,refresh,nəqliyyat 0 → 51
+8a2ce584e367fff,40.529373,50.006293,Maştağa,Sabunçu rayonu,45.2,60.2,15.0,0.0,0.0,15.0,refresh,nəqliyyat 0 → 50
+8a2ce584ec6ffff,40.522302,49.99143,Maştağa,Sabunçu rayonu,20.3,35.2,14.9,0.0,0.0,14.9,refresh,nəqliyyat 0 → 63
+8a2ce584ea07fff,40.530741,49.999541,Maştağa,Sabunçu rayonu,41.8,56.6,14.8,0.0,0.0,14.8,refresh,nəqliyyat 0 → 51
+8a2ce58484a7fff,40.526176,50.018344,Maştağa,Sabunçu rayonu,26.8,41.6,14.8,0.6,0.0,14.2,refresh,nəqliyyat 3 → 59
+8a2ce5848517fff,40.528468,50.014497,Maştağa,Sabunçu rayonu,26.6,41.4,14.8,0.5,0.0,14.3,refresh,nəqliyyat 1 → 54
+8a2ce58484b7fff,40.52495,50.018173,Maştağa,Sabunçu rayonu,24.7,39.4,14.7,0.0,0.0,14.7,refresh,nəqliyyat 2 → 61
+8a2ce584ea6ffff,40.534116,50.002786,Maştağa,Sabunçu rayonu,40.0,54.6,14.6,0.0,0.0,14.6,refresh,nəqliyyat 0 → 54
+8a2ce584eb5ffff,40.533192,49.999881,Maştağa,Sabunçu rayonu,40.2,54.8,14.6,0.0,0.0,14.6,refresh,nəqliyyat 0 → 54
+8a2ce584eb17fff,40.53058,49.995354,Maştağa,Sabunçu rayonu,41.4,55.9,14.5,0.0,0.0,14.5,refresh,nəqliyyat 0 → 48
+8a2ce584eb57fff,40.53273,49.998428,Maştağa,Sabunçu rayonu,43.0,57.4,14.4,0.0,0.0,14.4,refresh,nəqliyyat 0 → 51
+8a2ce584ea77fff,40.532428,50.001163,Maştağa,Sabunçu rayonu,41.6,56.0,14.4,0.0,-0.3,14.7,refresh,nəqliyyat 0 → 51
+8a2ce584ea87fff,40.527526,50.000483,Maştağa,Sabunçu rayonu,30.7,45.0,14.3,0.0,0.0,14.3,refresh,nəqliyyat 0 → 50
+8a2ce584e36ffff,40.529835,50.007745,Maştağa,Sabunçu rayonu,40.8,55.0,14.2,0.0,0.0,14.2,refresh,nəqliyyat 0 → 48
+8a2ce584858ffff,40.52694,50.017062,Maştağa,Sabunçu rayonu,27.3,41.5,14.2,0.5,0.0,13.7,refresh,nəqliyyat 2 → 55
+8a2ce584c697fff,40.53488,50.001503,Maştağa,Sabunçu rayonu,40.3,54.4,14.1,0.0,-0.1,14.2,refresh,nəqliyyat 0 → 51
+8a2ce584ebaffff,40.529817,49.996636,Maştağa,Sabunçu rayonu,40.2,54.2,14.0,0.0,0.0,14.0,refresh,nəqliyyat 0 → 47
+8a2ce584eadffff,40.528911,50.00484,Maştağa,Sabunçu rayonu,41.7,55.7,14.0,0.0,0.0,14.0,refresh,nəqliyyat 0 → 47
+8a2ce584e89ffff,40.523528,49.9916,Maştağa,Sabunçu rayonu,25.1,38.9,13.8,0.0,0.0,13.8,refresh,nəqliyyat 0 → 58
+8a2ce58485affff,40.527704,50.015779,Maştağa,Sabunçu rayonu,27.1,40.8,13.7,0.5,0.0,13.2,refresh,nəqliyyat 1 → 51
+8a2ce584ed1ffff,40.519228,49.985452,Subtropik Maştağa,Sabunçu rayonu,18.7,32.3,13.6,0.0,0.0,13.6,refresh,nəqliyyat 2 → 63
+8a2ce584ea2ffff,40.531966,49.999711,Maştağa,Sabunçu rayonu,41.3,54.7,13.4,0.0,0.0,13.4,refresh,nəqliyyat 0 → 46
+8a2ce584e88ffff,40.524754,49.991769,Maştağa,Sabunçu rayonu,30.2,43.5,13.3,0.0,0.0,13.3,refresh,nəqliyyat 0 → 53
+8a2ce5848497fff,40.524186,50.019456,Maştağa,Sabunçu rayonu,26.3,39.6,13.3,0.6,0.0,12.7,refresh,nəqliyyat 4 → 54
+8a2ce5848c87fff,40.530759,50.01065,Maştağa,Sabunçu rayonu,39.2,52.3,13.1,0.0,0.0,13.1,refresh,nəqliyyat 0 → 44
+8a2ce584eb97fff,40.527365,49.996296,Maştağa,Sabunçu rayonu,32.7,45.8,13.1,0.0,0.0,13.1,refresh,nəqliyyat 0 → 44
+8a2ce584ab1ffff,40.523582,50.024925,Maştağa,Sabunçu rayonu,23.4,36.4,13.0,0.0,0.0,13.0,refresh,nəqliyyat 12 → 71
+8a2ce584e8d7fff,40.525216,49.993222,Maştağa,Sabunçu rayonu,31.6,44.6,13.0,0.0,-0.1,13.1,refresh,nəqliyyat 0 → 50
+8a2ce5848537fff,40.529231,50.013215,Maştağa,Sabunçu rayonu,26.3,39.3,13.0,0.5,0.0,12.5,refresh,nəqliyyat 1 → 45
+8a2ce5843c9ffff,40.499902,49.968903,Savalan qəsəbəsi,Sabunçu rayonu,20.8,33.6,12.8,0.0,0.0,12.8,refresh,nəqliyyat 12 → 74
+8a2ce584ed97fff,40.515552,49.984943,Subtropik Maştağa,Sabunçu rayonu,24.5,37.3,12.8,0.0,0.0,12.8,refresh,nəqliyyat 4 → 54
+8a2ce584851ffff,40.528929,50.01595,Maştağa,Sabunçu rayonu,21.0,33.8,12.8,0.5,0.0,12.3,refresh,nəqliyyat 1 → 48
+8a2ce584e8dffff,40.525678,49.994674,Maştağa,Sabunçu rayonu,28.5,41.3,12.8,0.0,0.0,12.8,refresh,nəqliyyat 0 → 46
+8a2ce584eb47fff,40.533956,49.998598,Maştağa,Sabunçu rayonu,40.7,53.5,12.8,0.0,0.0,12.8,refresh,nəqliyyat 0 → 44
+8a2ce584eb4ffff,40.534418,50.000051,Maştağa,Sabunçu rayonu,39.6,52.2,12.6,0.0,0.0,12.6,refresh,nəqliyyat 0 → 45
+8a2ce5843a87fff,40.512478,49.978967,Savalan qəsəbəsi,Sabunçu rayonu,28.6,41.2,12.6,0.0,0.0,12.6,refresh,nəqliyyat 16 → 71
+8a2ce584eb87fff,40.528591,49.996466,Maştağa,Sabunçu rayonu,34.6,47.1,12.5,0.0,0.0,12.5,refresh,nəqliyyat 0 → 42
+8a2ce584a86ffff,40.523422,50.020738,Maştağa,Sabunçu rayonu,26.3,38.8,12.5,0.7,0.0,11.8,refresh,nəqliyyat 5 → 53
+8a2ce584ec67fff,40.52184,49.989978,Maştağa,Sabunçu rayonu,20.3,32.8,12.5,0.0,0.0,12.5,refresh,nəqliyyat 0 → 52
+8a2ce5848597fff,40.525252,50.015439,Maştağa,Sabunçu rayonu,28.8,41.3,12.5,0.0,0.0,12.5,refresh,nəqliyyat 2 → 50
+8a2ce584ed57fff,40.520916,49.987074,Subtropik Maştağa,Sabunçu rayonu,19.6,32.0,12.4,0.0,0.0,12.4,refresh,nəqliyyat 1 → 58
+8a2ce584eaf7fff,40.529213,50.002105,Maştağa,Sabunçu rayonu,38.7,51.0,12.3,0.0,0.0,12.3,refresh,nəqliyyat 0 → 41
+8a2ce584eb2ffff,40.533032,49.995693,Maştağa,Sabunçu rayonu,44.2,56.5,12.3,0.0,0.0,12.3,refresh,nəqliyyat 0 → 41
+8a2ce584eda7fff,40.517541,49.983831,Subtropik Maştağa,Sabunçu rayonu,21.5,33.7,12.2,0.0,0.0,12.2,refresh,nəqliyyat 4 → 51
+8a2ce5848d9ffff,40.531061,50.007915,Maştağa,Sabunçu rayonu,43.0,55.2,12.2,0.0,0.0,12.2,refresh,nəqliyyat 0 → 41
+8a2ce58485b7fff,40.526016,50.014156,Maştağa,Sabunçu rayonu,22.6,34.7,12.1,0.0,0.0,12.1,refresh,nəqliyyat 2 → 48
+8a2ce584c69ffff,40.535342,50.002956,Maştağa,Sabunçu rayonu,40.6,52.7,12.1,0.0,0.0,12.1,refresh,nəqliyyat 0 → 40
+8a2ce584ab37fff,40.523884,50.02219,Maştağa,Sabunçu rayonu,24.4,36.5,12.1,0.7,0.0,11.4,refresh,nəqliyyat 8 → 55
+8a2ce584ab27fff,40.52511,50.022361,Maştağa,Sabunçu rayonu,26.7,38.8,12.1,0.6,0.0,11.5,refresh,nəqliyyat 6 → 52
+8a2ce584eaaffff,40.528751,50.000653,Maştağa,Sabunçu rayonu,33.7,45.8,12.1,0.0,0.0,12.1,refresh,nəqliyyat 0 → 40
+8a2ce5848417fff,40.527401,50.018514,Maştağa,Sabunçu rayonu,26.2,38.2,12.0,0.7,0.0,11.3,refresh,nəqliyyat 2 → 43
+8a2ce584e377fff,40.528148,50.006122,Maştağa,Sabunçu rayonu,32.1,44.1,12.0,0.0,0.0,12.0,refresh,nəqliyyat 0 → 40
+8a2ce584edb7fff,40.516315,49.983661,Subtropik Maştağa,Sabunçu rayonu,21.1,33.1,12.0,0.0,0.0,12.0,refresh,nəqliyyat 4 → 60
+8a2ce584e267fff,40.528308,50.01031,Maştağa,Sabunçu rayonu,27.4,39.2,11.8,0.0,0.0,11.8,refresh,nəqliyyat 1 → 41
+8a2ce584eb77fff,40.533494,49.997146,Maştağa,Sabunçu rayonu,42.0,53.7,11.7,0.0,0.0,11.7,refresh,nəqliyyat 0 → 39
+8a2ce584e177fff,40.524914,49.995956,Maştağa,Sabunçu rayonu,21.1,32.8,11.7,0.0,0.0,11.7,refresh,nəqliyyat 0 → 45
+8a2ce584e10ffff,40.523688,49.995786,Maştağa,Sabunçu rayonu,19.2,30.8,11.6,0.0,0.0,11.6,refresh,nəqliyyat 0 → 49
+8a2ce5843ae7fff,40.515391,49.980757,Savalan qəsəbəsi,Sabunçu rayonu,24.3,35.9,11.6,0.0,0.0,11.6,refresh,nəqliyyat 6 → 51
+8a2ce58484affff,40.526638,50.019797,Maştağa,Sabunçu rayonu,26.2,37.8,11.6,0.7,0.0,10.9,refresh,nəqliyyat 2 → 43
+8a2ce584e247fff,40.527544,50.011592,Maştağa,Sabunçu rayonu,23.8,35.4,11.6,0.0,0.0,11.6,refresh,nəqliyyat 1 → 42
+8a2ce5848487fff,40.525412,50.019626,Maştağa,Sabunçu rayonu,24.8,36.4,11.6,0.6,0.0,11.0,refresh,nəqliyyat 4 → 45
+8a2ce5848d1ffff,40.534276,50.006973,Maştağa,Sabunçu rayonu,37.9,49.4,11.5,0.0,-0.2,11.7,refresh,nəqliyyat 0 → 39
+8a2ce5848ca7fff,40.531523,50.009368,Maştağa,Sabunçu rayonu,43.6,55.1,11.5,0.0,-0.2,11.7,refresh,nəqliyyat 0 → 39
+8a2ce584edaffff,40.518003,49.985282,Subtropik Maştağa,Sabunçu rayonu,21.4,32.8,11.4,0.0,0.0,11.4,refresh,nəqliyyat 3 → 47
+8a2ce584eb37fff,40.531344,49.994071,Maştağa,Sabunçu rayonu,40.0,51.4,11.4,0.0,0.0,11.4,refresh,nəqliyyat 0 → 38
+8a2ce584a867fff,40.52296,50.019285,Maştağa,Sabunçu rayonu,25.3,36.6,11.3,0.0,0.0,11.3,refresh,nəqliyyat 4 → 47
+8a2ce584ab07fff,40.524346,50.023643,Maştağa,Sabunçu rayonu,25.2,36.5,11.3,0.7,0.0,10.6,refresh,nəqliyyat 10 → 54
+8a2ce584eb07fff,40.531806,49.995523,Maştağa,Sabunçu rayonu,40.2,51.5,11.3,0.0,0.0,11.3,refresh,nəqliyyat 0 → 38
+8a2ce584e107fff,40.523226,49.994334,Maştağa,Sabunçu rayonu,20.0,31.1,11.1,0.0,0.0,11.1,refresh,nəqliyyat 0 → 47
+8a2ce584a94ffff,40.523724,50.018003,Maştağa,Sabunçu rayonu,25.3,36.4,11.1,0.0,0.0,11.1,refresh,nəqliyyat 2 → 42
+8a2ce584ed9ffff,40.516014,49.986395,Subtropik Maştağa,Sabunçu rayonu,26.1,37.1,11.0,0.0,0.0,11.0,refresh,nəqliyyat 3 → 41
+8a2ce5818b1ffff,40.380738,49.859759,Montin Qəsəbəsi,Xətai rayonu,50.9,61.9,11.0,1.1,-0.3,10.2,refresh,səs-küy 15 → 92
+8a2ce584850ffff,40.530155,50.01612,Maştağa,Sabunçu rayonu,25.4,36.4,11.0,0.5,0.0,10.5,refresh,nəqliyyat 1 → 36
+8a2ce584ed2ffff,40.521218,49.98434,Savalan qəsəbəsi,Sabunçu rayonu,23.8,34.7,10.9,0.0,-0.1,11.0,refresh,nəqliyyat 1 → 47
+8a2ce584e8cffff,40.526903,49.994844,Maştağa,Sabunçu rayonu,27.4,38.3,10.9,0.0,0.0,10.9,refresh,nəqliyyat 0 → 40
+8a2ce5848d8ffff,40.532287,50.008086,Maştağa,Sabunçu rayonu,45.4,56.3,10.9,0.0,-0.2,11.1,refresh,nəqliyyat 0 → 37
+8a2ce584eb6ffff,40.535181,49.998768,Maştağa,Sabunçu rayonu,40.1,50.9,10.8,0.0,0.0,10.8,refresh,nəqliyyat 0 → 36
+8a2ce584ea37fff,40.530279,49.998088,Maştağa,Sabunçu rayonu,37.7,48.5,10.8,0.0,0.0,10.8,refresh,nəqliyyat 0 → 36
+8a2ce584e2cffff,40.52479,50.013986,Maştağa,Sabunçu rayonu,28.9,39.6,10.7,0.0,0.0,10.7,refresh,nəqliyyat 2 → 38
+8a2ce5848437fff,40.528165,50.017232,Maştağa,Sabunçu rayonu,23.6,34.2,10.6,0.7,0.0,9.9,refresh,nəqliyyat 2 → 37
+8a2ce584ab0ffff,40.524807,50.025096,Maştağa,Sabunçu rayonu,25.0,35.6,10.6,0.6,0.0,10.0,refresh,nəqliyyat 10 → 54
+8a2ce5818b17fff,40.380276,49.858313,Bakı,Nəsimi rayonu,53.9,64.5,10.6,1.3,0.0,9.3,refresh,səs-küy 24 → 94
+8a2ce584aac7fff,40.522213,50.031677,Maştağa,Xəzər rayonu,20.8,31.4,10.6,0.0,0.0,10.6,refresh,nəqliyyat 24 → 77
+8a2ce584ec77fff,40.520615,49.989808,Maştağa,Sabunçu rayonu,24.2,34.7,10.5,0.0,-0.1,10.6,refresh,nəqliyyat 1 → 42
+8a2ce584abaffff,40.522356,50.024755,Maştağa,Sabunçu rayonu,26.7,37.2,10.5,0.0,0.0,10.5,refresh,nəqliyyat 9 → 54
+8a2ce584e11ffff,40.522463,49.995616,Maştağa,Sabunçu rayonu,23.7,34.1,10.4,0.0,0.0,10.4,refresh,nəqliyyat 0 → 40
+8a2ce584a84ffff,40.522658,50.02202,Maştağa,Sabunçu rayonu,25.1,35.5,10.4,0.7,0.0,9.7,refresh,nəqliyyat 4 → 41
+8a2ce5843acffff,40.51509,49.983491,Subtropik Maştağa,Sabunçu rayonu,23.4,33.7,10.3,0.0,0.0,10.3,refresh,nəqliyyat 5 → 45
+8a2ce5848d07fff,40.53504,50.005691,Maştağa,Sabunçu rayonu,35.8,46.1,10.3,0.0,-0.3,10.6,refresh,nəqliyyat 0 → 35
+8a2ce5843a9ffff,40.511714,49.980249,Subtropik Maştağa,Sabunçu rayonu,30.5,40.8,10.3,0.0,0.0,10.3,refresh,nəqliyyat 13 → 55
+8a2ce584c6b7fff,40.535643,50.000221,Maştağa,Sabunçu rayonu,39.3,49.5,10.2,0.0,-0.1,10.3,refresh,nəqliyyat 0 → 34
+8a2ce584c687fff,40.536106,50.001673,Maştağa,Sabunçu rayonu,42.0,52.2,10.2,0.0,0.0,10.2,refresh,nəqliyyat 0 → 34
+8a2ce584aa27fff,40.524043,50.026378,Maştağa,Xəzər rayonu,22.9,33.1,10.2,0.0,0.0,10.2,refresh,nəqliyyat 13 → 58
+8a2ce584ebb7fff,40.528129,49.995014,Maştağa,Sabunçu rayonu,27.3,37.5,10.2,0.0,0.0,10.2,refresh,nəqliyyat 0 → 38
+8a2ce5848d27fff,40.535804,50.004409,Maştağa,Sabunçu rayonu,38.7,48.9,10.2,0.0,-0.2,10.4,refresh,nəqliyyat 0 → 35
+8a2ce5848d2ffff,40.536266,50.005861,Maştağa,Sabunçu rayonu,41.7,51.9,10.2,0.0,-0.2,10.4,refresh,nəqliyyat 0 → 35
+8a2ce5848c8ffff,40.531221,50.012103,Maştağa,Sabunçu rayonu,36.4,46.5,10.1,0.5,0.0,9.6,refresh,nəqliyyat 0 → 32
+8a2ce584e8f7fff,40.525979,49.991939,Maştağa,Sabunçu rayonu,26.9,37.0,10.1,0.0,0.0,10.1,refresh,nəqliyyat 0 → 39
+8a2ce584ed77fff,40.52168,49.985791,Maştağa,Sabunçu rayonu,22.1,32.2,10.1,0.0,-0.1,10.2,refresh,nəqliyyat 1 → 44
+8a2ce584e887fff,40.524291,49.990317,Maştağa,Sabunçu rayonu,26.8,36.9,10.1,0.0,0.0,10.1,refresh,nəqliyyat 0 → 42
+8a2ce5843c97fff,40.499439,49.967452,Savalan qəsəbəsi,Sabunçu rayonu,18.3,28.4,10.1,0.0,0.0,10.1,refresh,nəqliyyat 8 → 54
+8a2ce584e347fff,40.52861,50.007575,Maştağa,Sabunçu rayonu,32.8,42.8,10.0,0.0,0.0,10.0,refresh,nəqliyyat 0 → 34
+8a2ce5843a47fff,40.517842,49.981097,Savalan qəsəbəsi,Sabunçu rayonu,23.5,33.5,10.0,0.0,0.0,10.0,refresh,nəqliyyat 3 → 41
+8a2ce5843a97fff,40.511252,49.978797,Subtropik Maştağa,Sabunçu rayonu,27.8,37.8,10.0,0.0,0.0,10.0,refresh,nəqliyyat 14 → 63
+8a2ce584ec2ffff,40.520153,49.988356,Subtropik Maştağa,Sabunçu rayonu,22.3,32.2,9.9,0.0,0.0,9.9,refresh,nəqliyyat 1 → 42
+8a2ce584841ffff,40.527863,50.019967,Maştağa,Sabunçu rayonu,25.2,35.1,9.9,0.7,0.0,9.2,refresh,nəqliyyat 2 → 32
+8a2ce5848427fff,40.529391,50.017403,Maştağa,Sabunçu rayonu,20.7,30.6,9.9,0.7,0.0,9.2,refresh,nəqliyyat 1 → 35
+8a2ce5843ac7fff,40.514628,49.982039,Subtropik Maştağa,Sabunçu rayonu,20.0,29.9,9.9,0.0,0.0,9.9,refresh,nəqliyyat 6 → 54
+8a2ce58484d7fff,40.526335,50.022531,Maştağa,Sabunçu rayonu,27.0,36.9,9.9,0.7,0.0,9.2,refresh,nəqliyyat 4 → 37
+8a2ce584235ffff,40.497752,49.965832,Ramana Südçülük,Sabunçu rayonu,11.8,21.6,9.8,0.0,-0.2,10.0,refresh,nəqliyyat 6 → 54
+8a2ce584ec47fff,40.521077,49.99126,Maştağa,Sabunçu rayonu,18.5,28.3,9.8,0.0,0.0,9.8,refresh,nəqliyyat 0 → 40
+8a2ce584e32ffff,40.527686,50.00467,Maştağa,Sabunçu rayonu,31.0,40.8,9.8,0.0,0.0,9.8,refresh,nəqliyyat 0 → 33
+8a2ce584e8c7fff,40.526441,49.993391,Maştağa,Sabunçu rayonu,31.0,40.8,9.8,0.0,0.0,9.8,refresh,nəqliyyat 0 → 34
+8a2ce5818b07fff,40.3815,49.858479,Bakı,Nəsimi rayonu,32.0,41.8,9.8,1.6,0.0,8.2,refresh,səs-küy 12 → 84
+8a2ce584e897fff,40.523066,49.990147,Maştağa,Sabunçu rayonu,22.9,32.6,9.7,0.0,0.0,9.7,refresh,nəqliyyat 0 → 40
+8a2ce584eba7fff,40.529355,49.995184,Maştağa,Sabunçu rayonu,36.0,45.7,9.7,0.0,0.0,9.7,refresh,nəqliyyat 0 → 32
+8a2ce5843c87fff,40.500665,49.967621,Savalan qəsəbəsi,Sabunçu rayonu,19.9,29.6,9.7,0.0,0.0,9.7,refresh,nəqliyyat 8 → 51
+8a2ce584ed47fff,40.522142,49.987243,Maştağa,Sabunçu rayonu,22.1,31.8,9.7,0.0,0.0,9.7,refresh,nəqliyyat 1 → 42
+8a2ce584ea8ffff,40.527988,50.001935,Maştağa,Sabunçu rayonu,32.2,41.9,9.7,0.0,0.0,9.7,refresh,nəqliyyat 0 → 32
+8a2ce584ec07fff,40.518927,49.988186,Subtropik Maştağa,Sabunçu rayonu,22.0,31.6,9.6,0.0,0.0,9.6,refresh,nəqliyyat 1 → 42
+8a2ce5842077fff,40.493754,49.956958,Zabrat qəsəbəsi,Sabunçu rayonu,29.1,38.7,9.6,0.0,0.0,9.6,refresh,nəqliyyat 20 → 68
+8a2ce5843a57fff,40.516617,49.980927,Savalan qəsəbəsi,Sabunçu rayonu,22.7,32.3,9.6,0.0,0.0,9.6,refresh,nəqliyyat 3 → 39
+8a2ce584848ffff,40.525874,50.021079,Maştağa,Sabunçu rayonu,25.2,34.8,9.6,0.6,0.0,9.0,refresh,nəqliyyat 4 → 37
+8a2ce5843a0ffff,40.516155,49.979475,Savalan qəsəbəsi,Sabunçu rayonu,25.8,35.3,9.5,0.0,-0.1,9.6,refresh,nəqliyyat 5 → 40
+8a2ce584ab77fff,40.526033,50.025266,Maştağa,Xəzər rayonu,26.3,35.7,9.4,0.6,0.0,8.8,refresh,nəqliyyat 8 → 40
+8a2ce58416dffff,40.522443,49.984509,Savalan qəsəbəsi,Sabunçu rayonu,24.1,33.5,9.4,0.0,0.0,9.4,refresh,nəqliyyat 1 → 40
+8a2ce584a847fff,40.522196,50.020567,Maştağa,Sabunçu rayonu,26.0,35.4,9.4,0.0,0.0,9.4,refresh,nəqliyyat 4 → 40
+8a2ce584e147fff,40.525376,49.997408,Maştağa,Sabunçu rayonu,23.9,33.3,9.4,0.0,-0.1,9.5,refresh,nəqliyyat 0 → 32
+8a2ce5818b2ffff,40.382725,49.858645,Montin Qəsəbəsi,Nəsimi rayonu,36.0,45.4,9.4,1.2,-0.2,8.4,refresh,səs-küy 1 → 53
+8a2ce584ec4ffff,40.521539,49.992712,Maştağa,Sabunçu rayonu,15.5,24.8,9.3,0.0,0.0,9.3,refresh,nəqliyyat 0 → 38
+8a2ce58484f7fff,40.527099,50.021249,Maştağa,Sabunçu rayonu,27.6,36.9,9.3,0.6,0.0,8.7,refresh,nəqliyyat 4 → 33
+8a2ce584ed87fff,40.516777,49.985113,Subtropik Maştağa,Sabunçu rayonu,23.0,32.2,9.2,0.0,0.0,9.2,refresh,nəqliyyat 2 → 34
+8a2ce5848d0ffff,40.535502,50.007144,Maştağa,Sabunçu rayonu,35.8,45.0,9.2,0.0,0.0,9.2,refresh,nəqliyyat 0 → 31
+8a2ce584a967fff,40.524026,50.015268,Maştağa,Sabunçu rayonu,28.9,38.1,9.2,0.0,0.0,9.2,refresh,nəqliyyat 1 → 32
+8a2ce5843367fff,40.514326,49.984773,Subtropik Maştağa,Sabunçu rayonu,25.2,34.4,9.2,0.0,0.0,9.2,refresh,nəqliyyat 4 → 40
+8a2ce584e85ffff,40.528893,49.993731,Maştağa,Sabunçu rayonu,37.1,46.3,9.2,0.0,0.0,9.2,refresh,nəqliyyat 0 → 31
+8a2ce5848507fff,40.529693,50.014668,Maştağa,Sabunçu rayonu,27.0,36.1,9.1,0.4,0.0,8.7,refresh,nəqliyyat 1 → 29
+8a2ce584e35ffff,40.527846,50.008857,Maştağa,Sabunçu rayonu,31.5,40.6,9.1,0.0,0.0,9.1,refresh,nəqliyyat 0 → 31
+8a2ce5848caffff,40.531985,50.010821,Maştağa,Sabunçu rayonu,40.1,49.2,9.1,0.4,0.0,8.7,refresh,nəqliyyat 0 → 29
+8a2ce584ea9ffff,40.526762,50.001765,Maştağa,Sabunçu rayonu,33.3,42.4,9.1,0.0,0.0,9.1,refresh,nəqliyyat 0 → 30
+8a2ce584e86ffff,40.530882,49.992619,Maştağa,Sabunçu rayonu,41.9,51.0,9.1,0.0,0.0,9.1,refresh,nəqliyyat 0 → 30
+8a2ce5848c9ffff,40.529995,50.011933,Maştağa,Sabunçu rayonu,32.0,41.1,9.1,0.6,0.0,8.5,refresh,nəqliyyat 0 → 29
+8a2ce5843a5ffff,40.517079,49.982379,Savalan qəsəbəsi,Sabunçu rayonu,20.7,29.8,9.1,0.0,0.0,9.1,refresh,nəqliyyat 3 → 37
+8a2ce5843ccffff,40.503277,49.972144,Savalan qəsəbəsi,Sabunçu rayonu,28.7,37.8,9.1,0.0,0.0,9.1,refresh,nəqliyyat 32 → 77
+8a2ce584c68ffff,40.536568,50.003126,Maştağa,Sabunçu rayonu,42.7,51.8,9.1,0.0,0.0,9.1,refresh,nəqliyyat 0 → 30
+8a2ce584eb67fff,40.534719,49.997316,Maştağa,Sabunçu rayonu,39.6,48.6,9.0,0.0,0.0,9.0,refresh,nəqliyyat 0 → 30
+8a2ce584ed5ffff,40.521378,49.988526,Maştağa,Sabunçu rayonu,18.4,27.3,8.9,0.0,0.0,8.9,refresh,nəqliyyat 1 → 38
+8a2ce5813257fff,40.345945,49.831531,Bayıl,Səbail rayonu,29.7,20.8,-8.9,0.0,-7.8,-1.1,slope,"gündəlik ehtiyac 37 → 18 (market 11 → 15 dəq, aptek 11 → 15 dəq, poliklinika/xəstəxana 11 → 14 dəq)"
+8a2ce584336ffff,40.514788,49.986225,Subtropik Maştağa,Sabunçu rayonu,22.5,31.4,8.9,0.0,0.0,8.9,refresh,nəqliyyat 3 → 34
+8a2ce584e357fff,40.527384,50.007405,Maştağa,Sabunçu rayonu,35.1,44.0,8.9,0.0,0.0,8.9,refresh,nəqliyyat 0 → 30
+8a2ce584ab87fff,40.52113,50.024584,Maştağa,Sabunçu rayonu,28.1,37.0,8.9,0.0,0.0,8.9,refresh,nəqliyyat 7 → 42
+8a2ce5813267fff,40.34793,49.830418,Bayıl,Səbail rayonu,34.3,25.4,-8.9,0.6,-8.4,-1.1,slope,"gündəlik ehtiyac 41 → 20 (market 7 → 11 dəq, aptek 12 → 15 dəq, poliklinika/xəstəxana 9 → 13 dəq)"
+8a2ce584206ffff,40.495441,49.958578,Zabrat qəsəbəsi,Sabunçu rayonu,30.9,39.7,8.8,0.0,0.0,8.8,refresh,nəqliyyat 15 → 52
+8a2ce5842377fff,40.498053,49.963099,Zabrat qəsəbəsi,Sabunçu rayonu,16.5,25.3,8.8,0.0,0.0,8.8,refresh,nəqliyyat 5 → 47
+8a2ce5843a1ffff,40.514929,49.979306,Savalan qəsəbəsi,Sabunçu rayonu,22.4,31.2,8.8,0.0,0.0,8.8,refresh,nəqliyyat 4 → 37
+8a2ce584e30ffff,40.526922,50.005952,Maştağa,Sabunçu rayonu,36.7,45.5,8.8,0.0,0.0,8.8,refresh,nəqliyyat 0 → 29
+8a2ce5843a8ffff,40.51294,49.980418,Subtropik Maştağa,Sabunçu rayonu,25.0,33.8,8.8,0.0,0.0,8.8,refresh,nəqliyyat 12 → 55
+8a2ce5843327fff,40.512177,49.9817,Subtropik Maştağa,Sabunçu rayonu,27.6,36.4,8.8,0.0,0.0,8.8,refresh,nəqliyyat 9 → 42
+8a2ce584c4dffff,40.534257,49.995863,Maştağa,Sabunçu rayonu,41.5,50.2,8.7,0.0,0.0,8.7,refresh,nəqliyyat 0 → 29
+8a2ce5848c37fff,40.533512,50.008256,Maştağa,Sabunçu rayonu,37.3,46.0,8.7,0.0,-0.1,8.8,refresh,nəqliyyat 0 → 29
+8a2ce584e117fff,40.522001,49.994164,Maştağa,Sabunçu rayonu,19.2,27.9,8.7,0.0,0.0,8.7,refresh,nəqliyyat 0 → 37
+8a2ce584eab7fff,40.527064,49.999031,Maştağa,Sabunçu rayonu,25.6,34.3,8.7,0.0,-0.1,8.8,refresh,nəqliyyat 0 → 29
+8a2ce584c79ffff,40.536407,49.998938,Maştağa,Sabunçu rayonu,40.9,49.5,8.6,0.0,0.0,8.6,refresh,nəqliyyat 0 → 29
+8a2ce584ea97fff,40.5263,50.000313,Maştağa,Sabunçu rayonu,31.9,40.5,8.6,0.0,0.0,8.6,refresh,nəqliyyat 0 → 29
+8a2ce5843a77fff,40.51738,49.979645,Savalan qəsəbəsi,Sabunçu rayonu,23.0,31.6,8.6,0.0,0.0,8.6,refresh,nəqliyyat 3 → 35
+8a2ce584e02ffff,40.523387,49.99852,Maştağa,Sabunçu rayonu,23.4,32.0,8.6,0.0,0.0,8.6,refresh,nəqliyyat 0 → 29
+8a2ce584c4d7fff,40.533795,49.994411,Maştağa,Sabunçu rayonu,42.6,51.2,8.6,0.0,0.0,8.6,refresh,nəqliyyat 0 → 29
+8a2ce584ed4ffff,40.522604,49.988695,Maştağa,Sabunçu rayonu,21.2,29.8,8.6,0.0,0.0,8.6,refresh,nəqliyyat 1 → 37
+8a2ce584ab2ffff,40.525571,50.023814,Maştağa,Sabunçu rayonu,26.4,35.0,8.6,0.6,0.0,8.0,refresh,nəqliyyat 7 → 35
+8a2ce584ed17fff,40.518766,49.984,Subtropik Maştağa,Sabunçu rayonu,21.6,30.2,8.6,0.0,-0.1,8.7,refresh,nəqliyyat 2 → 35
+8a2ce584e027fff,40.522925,49.997068,Maştağa,Sabunçu rayonu,24.2,32.8,8.6,0.0,-0.2,8.8,refresh,nəqliyyat 0 → 33
+8a2ce5843c8ffff,40.501127,49.969073,Savalan qəsəbəsi,Sabunçu rayonu,23.2,31.7,8.5,0.0,0.0,8.5,refresh,nəqliyyat 13 → 48
+8a2ce5848c17fff,40.532749,50.009538,Maştağa,Sabunçu rayonu,39.2,47.7,8.5,0.0,0.0,8.5,refresh,nəqliyyat 0 → 28
+8a2ce5843af7fff,40.514166,49.980588,Subtropik Maştağa,Sabunçu rayonu,24.3,32.8,8.5,0.0,0.0,8.5,refresh,nəqliyyat 9 → 41
+8a2ce5818b67fff,40.384411,49.860258,Montin Qəsəbəsi,Xətai rayonu,29.2,37.6,8.4,3.5,0.0,4.9,refresh,səs-küy 18 → 71
+8a2ce584e157fff,40.52415,49.997238,Maştağa,Sabunçu rayonu,21.9,30.3,8.4,0.0,0.0,8.4,refresh,nəqliyyat 0 → 28
+8a2ce5843a67fff,40.518606,49.979814,Savalan qəsəbəsi,Sabunçu rayonu,25.6,34.0,8.4,0.0,0.0,8.4,refresh,nəqliyyat 2 → 30
+8a2ce5843a4ffff,40.518304,49.982548,Savalan qəsəbəsi,Sabunçu rayonu,22.3,30.7,8.4,0.0,0.0,8.4,refresh,nəqliyyat 2 → 34
+8a2ce5818b77fff,40.383187,49.860092,Montin Qəsəbəsi,Xətai rayonu,30.9,39.2,8.3,3.2,-0.3,5.4,refresh,səs-küy 18 → 75
+8a2ce581ed97fff,40.350215,49.826581,Bayıl,Səbail rayonu,26.5,18.2,-8.3,0.0,-7.5,-0.8,slope,"təhsil 28 → 6 (məktəb 11 → 17 dəq, bağça 14 → 20 dəq)"
+8a2ce584ec57fff,40.519851,49.99109,Subtropik Maştağa,Sabunçu rayonu,18.9,27.2,8.3,0.0,0.0,8.3,refresh,nəqliyyat 0 → 32
+8a2ce584e2effff,40.525554,50.012704,Maştağa,Sabunçu rayonu,22.1,30.4,8.3,0.0,0.0,8.3,refresh,nəqliyyat 1 → 34
+8a2ce584ead7fff,40.52845,50.003388,Maştağa,Sabunçu rayonu,33.6,41.9,8.3,0.0,0.0,8.3,refresh,nəqliyyat 0 → 28
+8a2ce584e84ffff,40.530118,49.993901,Maştağa,Sabunçu rayonu,38.0,46.3,8.3,0.0,0.0,8.3,refresh,nəqliyyat 0 → 28
+8a2ce584aa07fff,40.523279,50.02766,Maştağa,Xəzər rayonu,20.4,28.6,8.2,0.0,0.0,8.2,refresh,nəqliyyat 18 → 57
+8a2ce5813247fff,40.347169,49.831697,Bayıl,Səbail rayonu,32.3,24.1,-8.2,0.0,-7.1,-1.1,slope,"təhsil 43 → 21 (məktəb 9 → 11 dəq, bağça 13 → 16 dəq)"
+8a2ce584e8e7fff,40.527205,49.992109,Maştağa,Sabunçu rayonu,33.1,41.3,8.2,0.0,0.0,8.2,refresh,nəqliyyat 0 → 28
+8a2ce584eb27fff,40.53257,49.994241,Maştağa,Sabunçu rayonu,43.2,51.4,8.2,0.0,0.0,8.2,refresh,nəqliyyat 0 → 28
+8a2ce5843337fff,40.510951,49.981531,Subtropik Maştağa,Sabunçu rayonu,31.5,39.6,8.1,0.0,0.0,8.1,refresh,nəqliyyat 11 → 42
+8a2ce584ed07fff,40.519992,49.98417,Savalan qəsəbəsi,Sabunçu rayonu,21.7,29.8,8.1,0.0,0.0,8.1,refresh,nəqliyyat 1 → 33
+8a2ce584e1a7fff,40.520775,49.993994,Maştağa,Sabunçu rayonu,18.7,26.8,8.1,0.0,-0.1,8.2,refresh,nəqliyyat 0 → 28
+8a2ce584c49ffff,40.532107,49.992789,Maştağa,Sabunçu rayonu,43.2,51.3,8.1,0.0,0.0,8.1,refresh,nəqliyyat 0 → 27
+8a2ce584aa37fff,40.522817,50.026207,Maştağa,Xəzər rayonu,20.3,28.3,8.0,0.0,0.0,8.0,refresh,nəqliyyat 7 → 40
+8a2ce584e327fff,40.527224,50.003218,Maştağa,Sabunçu rayonu,31.5,39.5,8.0,0.0,0.0,8.0,refresh,nəqliyyat 0 → 27
+8a2ce5848557fff,40.530617,50.017573,Maştağa,Sabunçu rayonu,22.2,30.2,8.0,0.4,0.0,7.6,refresh,nəqliyyat 1 → 26
+8a2ce58484dffff,40.526797,50.023984,Maştağa,Sabunçu rayonu,25.9,33.9,8.0,0.6,0.0,7.4,refresh,nəqliyyat 6 → 30
+8a2ce584aba7fff,40.521894,50.023302,Maştağa,Sabunçu rayonu,26.3,34.3,8.0,0.0,0.0,8.0,refresh,nəqliyyat 6 → 35
+8a2ce5848527fff,40.530457,50.013385,Maştağa,Sabunçu rayonu,29.6,37.5,7.9,0.7,-0.1,7.3,refresh,nəqliyyat 0 → 25
+8a2ce5843ad7fff,40.513402,49.98187,Subtropik Maştağa,Sabunçu rayonu,25.4,33.3,7.9,0.0,0.0,7.9,refresh,nəqliyyat 8 → 37
+8a2ce581d797fff,40.385636,49.860425,Montin Qəsəbəsi,Xətai rayonu,24.9,32.7,7.8,2.7,-0.1,5.2,refresh,səs-küy 12 → 66
+8a2ce5848daffff,40.533051,50.006803,Maştağa,Sabunçu rayonu,39.4,47.2,7.8,0.0,0.0,7.8,refresh,nəqliyyat 0 → 26
+8a2ce584ab67fff,40.527259,50.025437,Maştağa,Xəzər rayonu,25.8,33.6,7.8,0.7,0.0,7.1,refresh,nəqliyyat 6 → 29
+8a2ce584e15ffff,40.524612,49.99869,Maştağa,Sabunçu rayonu,24.3,32.1,7.8,0.0,0.0,7.8,refresh,nəqliyyat 0 → 26
+8a2ce584ed27fff,40.520755,49.982888,Savalan qəsəbəsi,Sabunçu rayonu,23.5,31.3,7.8,0.0,0.0,7.8,refresh,nəqliyyat 1 → 30
+8a2ce58416d7fff,40.521981,49.983057,Savalan qəsəbəsi,Sabunçu rayonu,23.5,31.3,7.8,0.0,0.0,7.8,refresh,nəqliyyat 1 → 32
+8a2ce584e067fff,40.525074,50.000143,Maştağa,Sabunçu rayonu,32.1,39.9,7.8,0.0,0.0,7.8,refresh,nəqliyyat 0 → 26
+8a2ce584202ffff,40.493291,49.955507,Zabrat qəsəbəsi,Sabunçu rayonu,37.2,45.0,7.8,0.0,0.0,7.8,refresh,nəqliyyat 32 → 71
+8a2ce584c6d7fff,40.53703,50.004579,Maştağa,Sabunçu rayonu,41.2,49.0,7.8,0.0,0.0,7.8,refresh,nəqliyyat 0 → 26
+8a2ce584ab47fff,40.526495,50.026719,Maştağa,Xəzər rayonu,25.9,33.6,7.7,0.8,0.0,6.9,refresh,nəqliyyat 7 → 30
+8a2ce584c6a7fff,40.536869,50.000391,Maştağa,Sabunçu rayonu,38.0,45.7,7.7,0.0,0.0,7.7,refresh,nəqliyyat 0 → 26
+8a2ce5843adffff,40.513864,49.983322,Subtropik Maştağa,Sabunçu rayonu,23.3,31.0,7.7,0.0,0.0,7.7,refresh,nəqliyyat 3 → 31
+8a2ce584aa1ffff,40.522515,50.028942,Maştağa,Xəzər rayonu,24.1,31.8,7.7,0.0,0.0,7.7,refresh,nəqliyyat 22 → 60
+8a2ce584c6affff,40.537331,50.001844,Maştağa,Sabunçu rayonu,45.6,53.3,7.7,0.0,-0.1,7.8,refresh,nəqliyyat 0 → 26
+8a2ce5843377fff,40.513101,49.984604,Subtropik Maştağa,Sabunçu rayonu,23.7,31.3,7.6,0.0,0.0,7.6,refresh,nəqliyyat 3 → 30
+8a2ce5848cf7fff,40.532447,50.012273,Maştağa,Sabunçu rayonu,35.8,43.4,7.6,0.4,0.0,7.2,refresh,nəqliyyat 0 → 24
+8a2ce584e8b7fff,40.523829,49.988865,Maştağa,Sabunçu rayonu,23.1,30.7,7.6,0.0,0.0,7.6,refresh,nəqliyyat 1 → 29
+8a2ce584eca7fff,40.516476,49.987847,Subtropik Maştağa,Sabunçu rayonu,24.4,31.9,7.5,0.0,-0.1,7.6,refresh,nəqliyyat 2 → 27
+8a2ce584a947fff,40.523263,50.01655,Maştağa,Sabunçu rayonu,27.9,35.4,7.5,0.0,0.0,7.5,refresh,nəqliyyat 1 → 26
+8a2ce584ab17fff,40.52312,50.023472,Maştağa,Sabunçu rayonu,23.3,30.8,7.5,0.0,0.0,7.5,refresh,nəqliyyat 6 → 32
+8a2ce584e037fff,40.521699,49.996898,Maştağa,Sabunçu rayonu,24.2,31.7,7.5,0.0,0.0,7.5,refresh,nəqliyyat 0 → 27
+8a2ce5848407fff,40.528627,50.018685,Maştağa,Sabunçu rayonu,20.5,27.9,7.4,0.7,0.0,6.7,refresh,nəqliyyat 1 → 23
+8a2ce584aa2ffff,40.524505,50.027831,Maştağa,Xəzər rayonu,26.0,33.4,7.4,0.0,0.0,7.4,refresh,nəqliyyat 14 → 46
+8a2ce584e847fff,40.529656,49.992449,Maştağa,Sabunçu rayonu,38.1,45.5,7.4,0.0,0.0,7.4,refresh,nəqliyyat 0 → 25
+8a2ce584ab97fff,40.519904,50.024413,Maştağa,Xəzər rayonu,27.4,34.7,7.3,0.0,0.0,7.3,refresh,nəqliyyat 6 → 32
+8a2ce5813acffff,40.349752,49.825136,Bayıl,Səbail rayonu,29.2,21.9,-7.3,0.0,-7.1,-0.2,slope,"təhsil 33 → 14 (məktəb 12 → 15 dəq, bağça 15 → 16 dəq)"
+8a2ce58135affff,40.332289,49.814484,20-ci Sahə,Səbail rayonu,25.2,17.9,-7.3,0.0,-7.0,-0.3,slope,"gündəlik ehtiyac 26 → 7 (market 14 → 18 dəq, aptek 15 → 19 dəq, poliklinika/xəstəxana 14 → 18 dəq)"
+8a2ce5843cb7fff,40.500203,49.96617,Savalan qəsəbəsi,Sabunçu rayonu,18.0,25.3,7.3,0.0,0.0,7.3,refresh,nəqliyyat 6 → 41
+8a2ce58484c7fff,40.527561,50.022702,Maştağa,Sabunçu rayonu,26.6,33.9,7.3,0.7,0.0,6.6,refresh,nəqliyyat 4 → 26
+8a2ce584c4cffff,40.535483,49.996033,Maştağa,Sabunçu rayonu,43.8,51.0,7.2,0.0,0.0,7.2,refresh,nəqliyyat 0 → 24
+8a2ce584e077fff,40.523849,49.999973,Maştağa,Sabunçu rayonu,18.9,26.1,7.2,0.0,0.0,7.2,refresh,nəqliyyat 0 → 27
+8a2ce584e277fff,40.527082,50.010139,Maştağa,Sabunçu rayonu,31.4,38.6,7.2,0.0,0.0,7.2,refresh,nəqliyyat 0 → 24
+8a2ce5842a9ffff,40.496666,49.958747,Zabrat qəsəbəsi,Sabunçu rayonu,25.3,32.5,7.2,0.0,0.0,7.2,refresh,nəqliyyat 12 → 40
+8a2ce584332ffff,40.512639,49.983152,Subtropik Maştağa,Sabunçu rayonu,25.8,33.0,7.2,0.0,0.0,7.2,refresh,nəqliyyat 3 → 27
+8a2ce584842ffff,40.529853,50.018855,Maştağa,Sabunçu rayonu,18.7,25.8,7.1,1.2,0.0,5.9,refresh,nəqliyyat 2 → 24
+8a2ce584e857fff,40.52843,49.992279,Maştağa,Sabunçu rayonu,36.1,43.2,7.1,0.0,0.0,7.1,refresh,nəqliyyat 0 → 24
+8a2ce5818baffff,40.379514,49.859592,Bakı,Nəsimi rayonu,52.9,60.0,7.1,1.6,0.0,5.5,refresh,səs-küy 36 → 86
+8a2ce5842347fff,40.498515,49.96455,Savalan qəsəbəsi,Sabunçu rayonu,14.7,21.8,7.1,0.0,0.0,7.1,refresh,nəqliyyat 4 → 38
+8a2ce584aae7fff,40.522977,50.030395,Maştağa,Xəzər rayonu,24.1,31.2,7.1,0.0,0.0,7.1,refresh,nəqliyyat 33 → 69
+8a2ce58c5b2ffff,40.390461,49.985659,Yeni Günəşli \ Q massivi,Suraxanı rayonu,41.9,34.9,-7.0,0.0,-6.9,-0.1,slope,"təhsil 56 → 41 (məktəb 7 → 9 dəq, bağça 7 → 10 dəq)"
+8a2ce5848d77fff,40.536728,50.007314,Maştağa,Sabunçu rayonu,40.7,47.7,7.0,0.0,0.0,7.0,refresh,nəqliyyat 0 → 24
+8a2ce584ec1ffff,40.518163,49.989468,Subtropik Maştağa,Sabunçu rayonu,24.3,31.3,7.0,0.0,0.0,7.0,refresh,nəqliyyat 1 → 24
+8a2ce584ec0ffff,40.519389,49.989638,Subtropik Maştağa,Sabunçu rayonu,23.6,30.6,7.0,0.0,0.0,7.0,refresh,nəqliyyat 1 → 24
+8a2ce584ed6ffff,40.523367,49.987413,Maştağa,Sabunçu rayonu,22.9,29.9,7.0,0.0,0.0,7.0,refresh,nəqliyyat 1 → 26
+8a2ce5842337fff,40.495903,49.960028,Zabrat qəsəbəsi,Sabunçu rayonu,25.7,32.6,6.9,0.0,0.0,6.9,refresh,nəqliyyat 13 → 44
+8a2ce584e2e7fff,40.525092,50.011251,Maştağa,Sabunçu rayonu,24.2,31.1,6.9,0.0,0.0,6.9,refresh,nəqliyyat 1 → 25
+8a2ce584ed37fff,40.51953,49.982718,Savalan qəsəbəsi,Sabunçu rayonu,22.5,29.3,6.8,0.0,0.0,6.8,refresh,nəqliyyat 1 → 26
+8a2ce584ab8ffff,40.521592,50.026037,Maştağa,Xəzər rayonu,25.3,32.1,6.8,0.0,0.0,6.8,refresh,nəqliyyat 7 → 34
+8a2ce58416c7fff,40.523207,49.983227,Savalan qəsəbəsi,Sabunçu rayonu,23.5,30.3,6.8,0.0,0.0,6.8,refresh,nəqliyyat 1 → 28
+8a2ce584ab9ffff,40.520366,50.025866,Maştağa,Xəzər rayonu,27.0,33.8,6.8,0.0,-0.1,6.9,refresh,nəqliyyat 7 → 34
+8a2ce584c497fff,40.531645,49.991336,Maştağa,Sabunçu rayonu,44.0,50.8,6.8,0.0,0.0,6.8,refresh,nəqliyyat 0 → 23
+8a2ce5848c07fff,40.533974,50.009709,Maştağa,Sabunçu rayonu,35.0,41.7,6.7,0.0,0.0,6.7,refresh,nəqliyyat 0 → 22
+8a2ce58c5b0ffff,40.389697,49.986938,Yeni Günəşli \ Q massivi,Suraxanı rayonu,44.2,37.5,-6.7,0.0,-6.5,-0.2,slope,"təhsil 52 → 36 (məktəb 8 → 10 dəq, bağça 8 → 10 dəq)"
+8a2ce584855ffff,40.531079,50.019026,Maştağa,Sabunçu rayonu,23.4,30.1,6.7,1.6,0.0,5.1,refresh,nəqliyyat 1 → 18
+8a2ce58198e7fff,40.391946,49.876503,Montin Qəsəbəsi,Nərimanov rayonu,72.1,78.8,6.7,6.8,-0.1,0.0,poi,təhsil 59 → 88 (bağça 11 → 0 dəq)
+8a2ce581ed57fff,40.355574,49.828688,Bayıl,Səbail rayonu,45.0,38.3,-6.7,0.1,-6.8,0.0,slope,"təhsil 26 → 7 (məktəb 14 → 16 dəq, bağça 18 → 19 dəq)"
+8a2ce584e2c7fff,40.524329,50.012534,Maştağa,Sabunçu rayonu,27.0,33.7,6.7,0.0,0.0,6.7,refresh,nəqliyyat 1 → 23
+8a2ce584aa0ffff,40.523741,50.029113,Maştağa,Xəzər rayonu,24.2,30.9,6.7,0.0,0.0,6.7,refresh,nəqliyyat 19 → 52
+8a2ce5848577fff,40.531381,50.016291,Maştağa,Sabunçu rayonu,28.3,35.0,6.7,0.5,0.0,6.2,refresh,nəqliyyat 0 → 21
+8a2ce58484e7fff,40.528325,50.02142,Maştağa,Sabunçu rayonu,24.6,31.3,6.7,0.7,-0.1,6.1,refresh,nəqliyyat 2 → 22
+8a2ce584234ffff,40.498977,49.966001,Savalan qəsəbəsi,Sabunçu rayonu,15.0,21.7,6.7,0.0,0.0,6.7,refresh,nəqliyyat 6 → 37
+8a2ce584aaf7fff,40.521751,50.030224,Maştağa,Xəzər rayonu,23.7,30.4,6.7,0.0,0.0,6.7,refresh,nəqliyyat 18 → 52
+8a2ce5819817fff,40.391022,49.873609,Montin Qəsəbəsi,Nərimanov rayonu,54.1,60.8,6.7,6.7,0.0,0.0,poi,təhsil 40 → 66 (bağça 16 → 6 dəq)
+8a2ce584e20ffff,40.525856,50.009969,Maştağa,Sabunçu rayonu,28.6,35.2,6.6,0.0,0.0,6.6,refresh,nəqliyyat 1 → 23
+8a2ce584c797fff,40.535945,49.997486,Maştağa,Sabunçu rayonu,40.1,46.7,6.6,0.0,0.0,6.6,refresh,nəqliyyat 0 → 22
+8a2ce580a877fff,40.416411,49.868765,Dərnəgül,Nərimanov rayonu,38.5,45.1,6.6,6.6,0.0,0.0,poi,"təhsil 38 → 80 (məktəb 6 → 2 dəq, bağça 10 → 1 dəq)"
+8a2ce5819807fff,40.392246,49.873776,Montin Qəsəbəsi,Nərimanov rayonu,54.3,60.9,6.6,6.7,0.0,-0.1,poi,təhsil 40 → 66 (bağça 16 → 6 dəq)
+8a2ce584e22ffff,40.52662,50.008687,Maştağa,Sabunçu rayonu,28.7,35.3,6.6,0.0,0.0,6.6,refresh,nəqliyyat 0 → 22
+8a2ce581d7affff,40.388085,49.860758,Montin Qəsəbəsi,Nəsimi rayonu,24.6,31.2,6.6,1.4,0.0,5.2,refresh,səs-küy 2 → 35
+8a2ce584840ffff,40.529089,50.020138,Maştağa,Sabunçu rayonu,20.8,27.3,6.5,1.4,0.0,5.1,refresh,nəqliyyat 1 → 18
+8a2ce584e307fff,40.52646,50.0045,Maştağa,Sabunçu rayonu,35.0,41.5,6.5,0.0,0.0,6.5,refresh,nəqliyyat 0 → 22
+8a2ce584ab57fff,40.525269,50.026549,Maştağa,Xəzər rayonu,22.5,29.0,6.5,0.7,0.0,5.8,refresh,nəqliyyat 6 → 26
+8a2ce584c6dffff,40.537492,50.006031,Maştağa,Sabunçu rayonu,41.1,47.6,6.5,0.0,0.0,6.5,refresh,nəqliyyat 0 → 22
+8a2ce5843a2ffff,40.516918,49.978193,Savalan qəsəbəsi,Sabunçu rayonu,26.1,32.6,6.5,0.0,0.0,6.5,refresh,nəqliyyat 4 → 25
+8a2ce5843307fff,40.511413,49.982982,Subtropik Maştağa,Sabunçu rayonu,30.0,36.5,6.5,0.0,0.0,6.5,refresh,nəqliyyat 8 → 31
+8a2ce58484effff,40.528787,50.022873,Maştağa,Sabunçu rayonu,24.9,31.3,6.4,1.1,0.0,5.3,refresh,nəqliyyat 3 → 20
+8a2ce581e887fff,40.358947,49.83191,İçəri Şəhər,Səbail rayonu,33.2,26.8,-6.4,0.0,-6.0,-0.4,slope,"gündəlik ehtiyac 23 → 11 (market 12 → 13 dəq, aptek 14 → 16 dəq, poliklinika/xəstəxana 13 → 16 dəq)"
+8a2ce584ed67fff,40.522905,49.985961,Maştağa,Sabunçu rayonu,22.1,28.5,6.4,0.0,0.0,6.4,refresh,nəqliyyat 1 → 26
+8a2ce58c5507fff,40.37209,49.983119,Yeni Günəşli \ D massivi,Suraxanı rayonu,34.8,28.4,-6.4,0.0,-6.0,-0.4,slope,"təhsil 41 → 27 (məktəb 6 → 9 dəq, bağça 14 → 16 dəq)"
+8a2ce5848c2ffff,40.5352,50.009879,Maştağa,Sabunçu rayonu,32.9,39.2,6.3,0.0,0.0,6.3,refresh,nəqliyyat 0 → 21
+8a2ce5843a6ffff,40.519068,49.981266,Savalan qəsəbəsi,Sabunçu rayonu,23.4,29.7,6.3,0.0,-0.1,6.4,refresh,nəqliyyat 2 → 23
+8a2ce584aaaffff,40.521289,50.028771,Maştağa,Xəzər rayonu,25.3,31.6,6.3,0.0,0.0,6.3,refresh,nəqliyyat 18 → 48
+8a2ce5848477fff,40.530315,50.020308,Maştağa,Sabunçu rayonu,18.7,25.0,6.3,1.5,0.0,4.8,refresh,nəqliyyat 1 → 17
+8a2ce584e1affff,40.521237,49.995446,Maştağa,Sabunçu rayonu,21.3,27.6,6.3,0.0,0.0,6.3,refresh,nəqliyyat 0 → 21
+8a2ce584c787fff,40.537171,49.997656,Maştağa,Sabunçu rayonu,39.7,46.0,6.3,0.0,0.0,6.3,refresh,nəqliyyat 0 → 21
+8a2ce584334ffff,40.514025,49.987507,Subtropik Maştağa,Sabunçu rayonu,20.6,26.9,6.3,0.0,0.0,6.3,refresh,nəqliyyat 2 → 24
+8a2ce5848c27fff,40.534738,50.008426,Maştağa,Sabunçu rayonu,33.2,39.5,6.3,0.0,0.0,6.3,refresh,nəqliyyat 0 → 21
+8a2ce584a957fff,40.522037,50.01638,Maştağa,Sabunçu rayonu,26.5,32.7,6.2,0.0,0.0,6.2,refresh,nəqliyyat 1 → 22
+8a2ce581eca7fff,40.35114,49.82947,Bayıl,Səbail rayonu,41.2,35.0,-6.2,0.5,-5.7,-1.0,slope,"gündəlik ehtiyac 43 → 32 (market 5 → 7 dəq, aptek 12 → 14 dəq, poliklinika/xəstəxana 7 → 10 dəq)"
+8a2ce584e8a7fff,40.525055,49.989035,Maştağa,Sabunçu rayonu,27.7,33.9,6.2,0.0,0.0,6.2,refresh,nəqliyyat 0 → 21
+8a2ce584e14ffff,40.525838,49.998861,Maştağa,Sabunçu rayonu,21.7,27.9,6.2,0.0,0.0,6.2,refresh,nəqliyyat 0 → 21
+8a2ce5848cd7fff,40.531683,50.013556,Maştağa,Sabunçu rayonu,32.7,38.9,6.2,0.5,0.0,5.7,refresh,nəqliyyat 0 → 19
+8a2ce580a95ffff,40.417173,49.867484,Rəsulzadə qəsəbəsi,Nərimanov rayonu,39.8,45.9,6.1,6.1,0.0,0.0,poi,"təhsil 41 → 79 (məktəb 4 → 1 dəq, bağça 11 → 2 dəq)"
+8a2ce584a96ffff,40.524488,50.016721,Maştağa,Sabunçu rayonu,23.2,29.3,6.1,0.0,0.0,6.1,refresh,nəqliyyat 1 → 21
+8a2ce584a977fff,40.522801,50.015098,Maştağa,Sabunçu rayonu,27.6,33.7,6.1,0.0,0.0,6.1,refresh,nəqliyyat 1 → 21
+8a2ce584e80ffff,40.527968,49.990827,Maştağa,Sabunçu rayonu,33.8,39.9,6.1,0.0,0.0,6.1,refresh,nəqliyyat 0 → 21
+8a2ce584306ffff,40.510489,49.980079,Subtropik Maştağa,Sabunçu rayonu,34.8,40.9,6.1,0.0,0.0,6.1,refresh,nəqliyyat 16 → 41
+8a2ce584c4f7fff,40.534559,49.993129,Maştağa,Sabunçu rayonu,42.3,48.4,6.1,0.0,0.0,6.1,refresh,nəqliyyat 0 → 20
+8a2ce5842adffff,40.498816,49.961817,Zabrat qəsəbəsi,Sabunçu rayonu,15.4,21.5,6.1,0.0,0.0,6.1,refresh,nəqliyyat 4 → 33
+8a2ce58e4b77fff,40.413275,49.902945,205-ci Qəsəbə,Nizami rayonu,30.8,36.9,6.1,6.1,0.0,0.0,poi,"təhsil 13 → 40 (məktəb 12 → 0 dəq, bağça 37 → 22 dəq)"
+8a2ce5843cc7fff,40.502815,49.970693,Savalan qəsəbəsi,Sabunçu rayonu,28.7,34.7,6.0,0.0,0.0,6.0,refresh,nəqliyyat 19 → 43
+8a2ce584e867fff,40.53042,49.991167,Maştağa,Sabunçu rayonu,40.3,46.3,6.0,0.0,0.0,6.0,refresh,nəqliyyat 0 → 20
+8a2ce584abb7fff,40.520668,50.023131,Maştağa,Sabunçu rayonu,25.6,31.6,6.0,0.0,0.0,6.0,refresh,nəqliyyat 4 → 24
+8a2ce58c4947fff,40.373125,49.95696,Uğur 1 YK,Xətai rayonu,62.3,68.3,6.0,6.2,-0.1,-0.1,poi,nəqliyyat 48 → 72 (dayanacaq 6 → 1 dəq)
+8a2ce5848457fff,40.529551,50.02159,Maştağa,Sabunçu rayonu,20.2,26.2,6.0,1.6,0.0,4.4,refresh,nəqliyyat 2 → 16
+8a2ce5848467fff,40.53154,50.020479,Maştağa,Sabunçu rayonu,21.6,27.6,6.0,2.5,0.0,3.5,refresh,nəqliyyat 1 → 13
+8a2ce5843cdffff,40.502051,49.971975,Subtropik Maştağa,Sabunçu rayonu,26.5,32.5,6.0,0.0,0.0,6.0,refresh,nəqliyyat 21 → 46
+8a2ce5848d47fff,40.53719,50.008767,Maştağa,Sabunçu rayonu,36.3,42.3,6.0,0.0,0.0,6.0,refresh,nəqliyyat 0 → 20
+8a2ce581ec97fff,40.349154,49.830584,Bayıl,Səbail rayonu,42.4,36.4,-6.0,0.4,-5.4,-1.0,slope,"gündəlik ehtiyac 52 → 39 (market 4 → 6 dəq, aptek 10 → 13 dəq, poliklinika/xəstəxana 6 → 8 dəq)"
+8a2ce584e227fff,40.526158,50.007234,Maştağa,Sabunçu rayonu,35.2,41.2,6.0,0.0,0.0,6.0,refresh,nəqliyyat 0 → 20
+8a2ce584e21ffff,40.524631,50.009799,Maştağa,Sabunçu rayonu,26.7,32.6,5.9,0.0,0.0,5.9,refresh,nəqliyyat 1 → 20
+8a2ce584846ffff,40.532002,50.021931,Maştağa,Sabunçu rayonu,21.9,27.8,5.9,3.4,0.0,2.5,poi,təhsil 27 → 49 (bağça 9 → 0 dəq)
+8a2ce581ed8ffff,40.351901,49.828191,Bayıl,Səbail rayonu,26.6,20.7,-5.9,0.0,-5.4,-0.5,slope,"təhsil 27 → 14 (məktəb 12 → 14 dəq, bağça 15 → 18 dəq)"
+8a2ce5848447fff,40.530776,50.021761,Maştağa,Sabunçu rayonu,18.8,24.7,5.9,2.2,0.0,3.7,refresh,nəqliyyat 2 → 14
+8a2ce584e19ffff,40.519248,49.996558,Maştağa,Sabunçu rayonu,21.3,27.2,5.9,0.0,0.0,5.9,refresh,nəqliyyat 0 → 20
+8a2ce5843b5ffff,40.518143,49.978363,Savalan qəsəbəsi,Sabunçu rayonu,26.0,31.9,5.9,0.0,0.0,5.9,refresh,nəqliyyat 3 → 22
+8a2ce584aa77fff,40.524966,50.029283,Maştağa,Xəzər rayonu,26.4,32.3,5.9,0.0,0.0,5.9,refresh,nəqliyyat 16 → 45
+8a2ce584ec97fff,40.514487,49.988959,Subtropik Maştağa,Sabunçu rayonu,18.5,24.4,5.9,0.0,0.0,5.9,refresh,nəqliyyat 2 → 22
+8a2ce584ece7fff,40.518625,49.99092,Subtropik Maştağa,Sabunçu rayonu,21.3,27.2,5.9,0.0,0.0,5.9,refresh,nəqliyyat 1 → 20
+8a2ce58ee49ffff,40.389538,49.982761,Yeni Günəşli \ Q massivi,Suraxanı rayonu,46.9,41.0,-5.9,0.0,-5.7,-0.2,slope,"təhsil 59 → 47 (məktəb 6 → 8 dəq, bağça 6 → 8 dəq)"
+8a2ce581c2b7fff,40.378861,49.842906,Bakı,Nəsimi rayonu,53.8,59.6,5.8,6.0,-0.2,0.0,poi,"təhsil 58 → 73 (15 dəqiqədə məktəb 20 → 21, bağça 12 → 6 dəq)"
+8a2ce581d787fff,40.38686,49.860591,Montin Qəsəbəsi,Xətai rayonu,23.5,29.3,5.8,1.4,-0.1,4.5,refresh,səs-küy 15 → 60
+8a2ce5843cd7fff,40.501589,49.970524,Savalan qəsəbəsi,Sabunçu rayonu,24.4,30.2,5.8,0.0,0.0,5.8,refresh,nəqliyyat 19 → 48
+8a2ce581d4dffff,40.383949,49.858812,Montin Qəsəbəsi,Nəsimi rayonu,28.3,34.1,5.8,1.3,-0.1,4.6,refresh,səs-küy 3 → 28
+8a2ce58416f7fff,40.522744,49.981775,Savalan qəsəbəsi,Sabunçu rayonu,22.5,28.3,5.8,0.0,0.0,5.8,refresh,nəqliyyat 1 → 22
+8a2ce584e1b7fff,40.519549,49.993824,Subtropik Maştağa,Sabunçu rayonu,17.0,22.8,5.8,0.0,0.0,5.8,refresh,nəqliyyat 0 → 20
+8a2ce5818d07fff,40.369693,49.847194,İçəri Şəhər,Səbail rayonu,57.1,62.9,5.8,5.8,0.0,0.0,poi,təhsil 33 → 56 (bağça 16 → 8 dəq)
+8a2ce5843317fff,40.510188,49.982813,Subtropik Maştağa,Sabunçu rayonu,29.0,34.8,5.8,0.0,0.0,5.8,refresh,nəqliyyat 8 → 28
+8a2ce584c6f7fff,40.537793,50.003296,Maştağa,Sabunçu rayonu,40.7,46.5,5.8,0.0,0.0,5.8,refresh,nəqliyyat 0 → 19
+8a2ce584e06ffff,40.525536,50.001595,Maştağa,Sabunçu rayonu,30.1,35.9,5.8,0.0,0.0,5.8,refresh,nəqliyyat 0 → 19
+8a2ce584e8effff,40.527667,49.993561,Maştağa,Sabunçu rayonu,33.7,39.5,5.8,0.0,0.0,5.8,refresh,nəqliyyat 0 → 19
+8a2ce5848cc7fff,40.532909,50.013726,Maştağa,Sabunçu rayonu,33.0,38.7,5.7,0.4,0.0,5.3,refresh,nəqliyyat 0 → 18
+8a2ce584e007fff,40.522161,49.99835,Maştağa,Sabunçu rayonu,20.9,26.6,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 20
+8a2ce584c4e7fff,40.535785,49.993298,Maştağa,Sabunçu rayonu,43.0,48.7,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 19
+8a2ce584c4c7fff,40.535021,49.994581,Maştağa,Sabunçu rayonu,41.3,47.0,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 19
+8a2ce584e18ffff,40.520473,49.996728,Maştağa,Sabunçu rayonu,21.6,27.3,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 19
+8a2ce58416effff,40.524432,49.983397,Savalan qəsəbəsi,Sabunçu rayonu,24.6,30.3,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 23
+8a2ce584e337fff,40.525998,50.003047,Maştağa,Sabunçu rayonu,31.7,37.4,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 19
+8a2ce5843357fff,40.512337,49.985886,Subtropik Maştağa,Sabunçu rayonu,18.0,23.7,5.7,0.0,0.0,5.7,refresh,nəqliyyat 2 → 21
+8a2ce584e81ffff,40.526743,49.990657,Maştağa,Sabunçu rayonu,32.7,38.4,5.7,0.0,0.0,5.7,refresh,nəqliyyat 0 → 19
+8a2ce584c7b7fff,40.536709,49.996203,Maştağa,Sabunçu rayonu,43.2,48.9,5.7,0.0,-0.1,5.8,refresh,nəqliyyat 0 → 19
+8a2ce58e4b0ffff,40.412051,49.902777,205-ci Qəsəbə,Nizami rayonu,29.5,35.1,5.6,5.6,0.0,0.0,poi,"təhsil 12 → 35 (məktəb 13 → 2 dəq, bağça 36 → 23 dəq)"
+8a2ce584aa8ffff,40.520525,50.030053,Albalılıq,Xəzər rayonu,25.4,31.0,5.6,0.0,0.0,5.6,refresh,nəqliyyat 16 → 43
+8a2ce5848c1ffff,40.533211,50.010991,Maştağa,Sabunçu rayonu,34.8,40.4,5.6,0.4,0.0,5.2,refresh,nəqliyyat 0 → 18
+8a2ce584ab4ffff,40.526956,50.028172,Maştağa,Xəzər rayonu,26.6,32.2,5.6,1.0,0.0,4.6,refresh,nəqliyyat 10 → 29
+8a2ce5848ce7fff,40.533672,50.012444,Maştağa,Sabunçu rayonu,34.8,40.4,5.6,0.4,0.0,5.2,refresh,nəqliyyat 0 → 18
+8a2ce516b91ffff,40.362814,50.215998,Türkan,Xəzər rayonu,31.4,37.0,5.6,5.6,0.0,0.0,poi,təhsil 39 → 74 (bağça 60+ → 0 dəq)
+8a2ce5843a07fff,40.515692,49.978024,Savalan qəsəbəsi,Sabunçu rayonu,25.5,31.1,5.6,0.0,0.0,5.6,refresh,nəqliyyat 4 → 23
+8a2ce58132effff,40.345183,49.83281,Bayıl,Səbail rayonu,19.8,14.2,-5.6,0.0,-5.0,-0.6,slope,"təhsil 14 → 4 (məktəb 14 → 20 dəq, bağça 17 → 23 dəq)"
+8a2ce5843567fff,40.502513,49.973426,Subtropik Maştağa,Sabunçu rayonu,29.7,35.2,5.5,0.0,0.0,5.5,refresh,nəqliyyat 22 → 48
+8a2ce5829217fff,40.486268,49.838106,Mehdiabad,,34.5,40.0,5.5,5.6,-0.1,0.0,poi,təhsil 21 → 49 (bağça 16 → 1 dəq)
+8a2ce584e237fff,40.524933,50.007064,Maştağa,Sabunçu rayonu,31.0,36.5,5.5,0.0,0.0,5.5,refresh,nəqliyyat 0 → 19
+8a2ce584c6c7fff,40.538255,50.004749,Maştağa,Sabunçu rayonu,40.0,45.5,5.5,0.0,0.0,5.5,refresh,nəqliyyat 0 → 18
+8a2ce584aa17fff,40.522053,50.027489,Maştağa,Xəzər rayonu,23.3,28.8,5.5,0.0,0.0,5.5,refresh,nəqliyyat 15 → 42
+8a2ce58c50a7fff,40.377147,49.987972,Yeni Günəşli \ V massivi,Suraxanı rayonu,30.8,25.3,-5.5,0.0,-5.3,-0.2,slope,"təhsil 37 → 22 (məktəb 12 → 14 dəq, bağça 10 → 13 dəq)"
+8a2ce58198c7fff,40.391184,49.877783,Montin Qəsəbəsi,Nərimanov rayonu,67.7,73.2,5.5,5.5,0.0,0.0,poi,təhsil 59 → 85 (bağça 12 → 2 dəq)
+8a2ce584c61ffff,40.538557,50.002014,Maştağa,Sabunçu rayonu,43.8,49.3,5.5,0.0,-0.1,5.6,refresh,nəqliyyat 0 → 19
+8a2ce58199affff,40.391322,49.870883,Montin Qəsəbəsi,Nərimanov rayonu,43.8,49.3,5.5,5.7,-0.2,0.0,poi,təhsil 34 → 57 (bağça 16 → 8 dəq)
+8a2ce580a82ffff,40.415948,49.867318,Rəsulzadə qəsəbəsi,Nərimanov rayonu,35.9,41.4,5.5,5.5,0.0,0.0,poi,"təhsil 34 → 68 (məktəb 8 → 3 dəq, bağça 12 → 3 dəq)"
+8a2ce5818d37fff,40.369231,49.845748,İçəri Şəhər,Səbail rayonu,57.3,62.8,5.5,5.8,-0.3,0.0,poi,təhsil 35 → 57 (bağça 16 → 7 dəq)
+8a2ce5843347fff,40.513563,49.986055,Subtropik Maştağa,Sabunçu rayonu,18.8,24.3,5.5,0.0,0.0,5.5,refresh,nəqliyyat 2 → 21
+8a2ce5baacb7fff,40.492896,50.14978,Şağan,Xəzər rayonu,47.4,52.9,5.5,5.6,-0.1,0.0,poi,təhsil 48 → 73 (bağça 13 → 0 dəq)
+8a2ce58132c7fff,40.343959,49.832644,Bayıl,Səbail rayonu,18.5,13.0,-5.5,0.0,-5.0,-0.5,slope,"gündəlik ehtiyac 20 → 6 (market 15 → 20 dəq, aptek 15 → 20 dəq, poliklinika/xəstəxana 15 → 19 dəq)"
+8a2ce584ecaffff,40.516938,49.989298,Subtropik Maştağa,Sabunçu rayonu,22.6,28.1,5.5,0.0,-0.1,5.6,refresh,nəqliyyat 1 → 20
+8a2ce5843aaffff,40.513703,49.979136,Savalan qəsəbəsi,Sabunçu rayonu,25.7,31.2,5.5,0.0,0.0,5.5,refresh,nəqliyyat 10 → 29
+8a2ce5841697fff,40.519831,49.979984,Savalan qəsəbəsi,Sabunçu rayonu,25.7,31.1,5.4,0.0,0.0,5.4,refresh,nəqliyyat 2 → 20
+8a2ce584e257fff,40.526318,50.011422,Maştağa,Sabunçu rayonu,26.7,32.1,5.4,0.0,0.0,5.4,refresh,nəqliyyat 1 → 18
+8a2ce58c4757fff,40.361213,49.974696,Zığ,Xətai rayonu,36.8,31.4,-5.4,0.0,-4.7,-0.7,slope,"təhsil 37 → 26 (məktəb 12 → 14 dəq, bağça 11 → 13 dəq)"
+8a2ce581ed9ffff,40.350677,49.828026,Bayıl,Səbail rayonu,23.4,18.0,-5.4,0.0,-4.9,-0.5,slope,"gündəlik ehtiyac 17 → 7 (market 13 → 16 dəq, aptek 19 → 23 dəq, poliklinika/xəstəxana 14 → 18 dəq)"
+8a2ce584a85ffff,40.521432,50.021849,Maştağa,Sabunçu rayonu,24.5,29.9,5.4,0.0,0.0,5.4,refresh,nəqliyyat 4 → 22
+8a2ce581ed5ffff,40.356036,49.830133,Bayıl,Səbail rayonu,45.6,40.2,-5.4,0.3,-5.7,0.0,slope,"təhsil 27 → 14 (məktəb 12 → 15 dəq, bağça 16 → 18 dəq)"
+8a2ce58c5b27fff,40.389999,49.98421,Yeni Günəşli \ Q massivi,Suraxanı rayonu,49.4,44.0,-5.4,0.1,-5.2,-0.3,slope,"təhsil 68 → 55 (məktəb 5 → 7 dəq, bağça 5 → 7 dəq)"
+8a2ce584c78ffff,40.537633,49.999108,Maştağa,Sabunçu rayonu,37.1,42.5,5.4,0.0,0.0,5.4,refresh,nəqliyyat 0 → 18
+8a2ce584e9b7fff,40.524894,49.984849,Maştağa,Sabunçu rayonu,24.3,29.7,5.4,0.0,0.0,5.4,refresh,nəqliyyat 0 → 19
+8a2ce5848d67fff,40.537953,50.007484,Maştağa,Sabunçu rayonu,40.4,45.8,5.4,0.0,0.0,5.4,refresh,nəqliyyat 0 → 18
+8a2ce584845ffff,40.530012,50.023043,Maştağa,Sabunçu rayonu,18.6,24.0,5.4,2.0,0.0,3.4,refresh,nəqliyyat 2 → 14
+8a2ce5818d27fff,40.370455,49.845914,İçəri Şəhər,Səbail rayonu,57.3,62.6,5.3,5.4,-0.1,0.0,poi,təhsil 47 → 68 (bağça 14 → 5 dəq)
+8a2ce584e00ffff,40.522623,49.999803,Maştağa,Sabunçu rayonu,23.4,28.7,5.3,0.0,0.0,5.3,refresh,nəqliyyat 0 → 18
+8a2ce5842057fff,40.49299,49.958239,Zabrat qəsəbəsi,Sabunçu rayonu,30.2,35.5,5.3,0.0,0.0,5.3,refresh,nəqliyyat 17 → 37
+8a2ce584e207fff,40.525394,50.008517,Maştağa,Sabunçu rayonu,26.8,32.1,5.3,0.0,0.0,5.3,refresh,nəqliyyat 1 → 18
+8a2ce58c50affff,40.377608,49.989421,Yeni Günəşli \ V massivi,Suraxanı rayonu,32.1,26.8,-5.3,0.0,-5.2,-0.1,slope,"təhsil 46 → 32 (məktəb 12 → 13 dəq, bağça 9 → 10 dəq)"
+8a2ce58416cffff,40.523669,49.984679,Maştağa,Sabunçu rayonu,22.1,27.4,5.3,0.0,0.0,5.3,refresh,nəqliyyat 0 → 22
+8a2ce584c48ffff,40.533333,49.992959,Maştağa,Sabunçu rayonu,42.0,47.3,5.3,0.0,0.0,5.3,refresh,nəqliyyat 0 → 18
+8a2ce5819877fff,40.393933,49.87539,Montin Qəsəbəsi,Nərimanov rayonu,72.5,77.8,5.3,5.3,0.0,0.0,poi,təhsil 68 → 88 (bağça 10 → 2 dəq)
+8a2ce581e89ffff,40.358185,49.833189,İçəri Şəhər,Səbail rayonu,29.9,24.6,-5.3,0.0,-4.9,-0.4,slope,"təhsil 25 → 13 (məktəb 14 → 16 dəq, bağça 18 → 19 dəq)"
+8a2ce5818b0ffff,40.381963,49.859925,Montin Qəsəbəsi,Xətai rayonu,46.8,52.0,5.2,1.0,0.0,4.2,refresh,səs-küy 40 → 85
+8a2ce584e31ffff,40.525696,50.005782,Maştağa,Sabunçu rayonu,33.4,38.6,5.2,0.0,-0.1,5.3,refresh,nəqliyyat 0 → 18
+8a2ce581db57fff,40.4049,49.854743,Rəsulzadə qəsəbəsi,Nərimanov rayonu,50.8,56.0,5.2,5.2,0.0,0.0,poi,təhsil 45 → 74 (bağça 14 → 0 dəq)
+8a2ce584169ffff,40.520293,49.981436,Savalan qəsəbəsi,Sabunçu rayonu,24.0,29.2,5.2,0.0,0.0,5.2,refresh,nəqliyyat 1 → 19
+8a2ce584ec17fff,40.517701,49.988016,Subtropik Maştağa,Sabunçu rayonu,24.5,29.7,5.2,0.0,0.0,5.2,refresh,nəqliyyat 1 → 18
+8a2ce586eaeffff,40.568302,49.940866,Ləhiş bağları,Sabunçu rayonu,18.3,23.5,5.2,5.2,0.0,0.0,poi,gündəlik ehtiyac 9 → 36 (poliklinika/xəstəxana 53 → 2 dəq)
+8a2ce584e01ffff,40.521397,49.999633,Maştağa,Sabunçu rayonu,23.5,28.7,5.2,0.0,-0.1,5.3,refresh,nəqliyyat 0 → 18
+8a2ce5842047fff,40.494216,49.958408,Zabrat qəsəbəsi,Sabunçu rayonu,27.2,32.4,5.2,0.0,0.0,5.2,refresh,nəqliyyat 22 → 48
+8a2ce584236ffff,40.499741,49.964719,Savalan qəsəbəsi,Sabunçu rayonu,16.2,21.4,5.2,0.0,0.0,5.2,refresh,nəqliyyat 5 → 29
+8a2ce584330ffff,40.511875,49.984434,Subtropik Maştağa,Sabunçu rayonu,24.3,29.5,5.2,0.0,0.0,5.2,refresh,nəqliyyat 4 → 21
+8a2ce584aadffff,40.521448,50.032959,Albalılıq,Xəzər rayonu,23.2,28.4,5.2,0.0,0.0,5.2,refresh,nəqliyyat 29 → 54
+8a2ce584200ffff,40.492528,49.956789,Zabrat qəsəbəsi,Sabunçu rayonu,35.2,40.4,5.2,0.0,0.0,5.2,refresh,nəqliyyat 31 → 54
+8a2ce581980ffff,40.392709,49.875223,Montin Qəsəbəsi,Nərimanov rayonu,72.4,77.6,5.2,5.2,0.0,0.0,poi,təhsil 63 → 85 (bağça 12 → 2 dəq)
+8a2ce58c5547fff,40.374237,49.986185,Yeni Günəşli \ D massivi,Suraxanı rayonu,32.7,27.6,-5.1,0.0,-4.8,-0.3,slope,"təhsil 35 → 23 (məktəb 8 → 9 dəq, bağça 14 → 16 dəq)"
+8a2ce5843067fff,40.510027,49.978628,Subtropik Maştağa,Sabunçu rayonu,34.1,39.2,5.1,0.0,0.0,5.1,refresh,nəqliyyat 19 → 40
+8a2ce58c50b7fff,40.375922,49.987803,Yeni Günəşli Yaylası,Suraxanı rayonu,33.5,28.4,-5.1,0.0,-4.9,-0.2,slope,"təhsil 36 → 24 (məktəb 10 → 12 dəq, bağça 11 → 13 dəq)"
+8a2ce58c426ffff,40.371168,49.980223,Yeni Günəşli \ D massivi,Suraxanı rayonu,36.1,31.0,-5.1,0.0,-4.4,-0.7,slope,"təhsil 55 → 44 (məktəb 5 → 6 dəq, bağça 11 → 13 dəq)"
+8a2ce58e4b47fff,40.413737,49.904393,205-ci Qəsəbə,Nizami rayonu,26.2,31.3,5.1,5.1,0.0,0.0,poi,"təhsil 12 → 34 (məktəb 14 → 2 dəq, bağça 39 → 24 dəq)"
+8a2ce584ec5ffff,40.520313,49.992542,Maştağa,Sabunçu rayonu,15.4,20.5,5.1,0.0,0.0,5.1,refresh,nəqliyyat 0 → 18
+8a2ce582938ffff,40.485804,49.836657,Mehdiabad,,31.2,36.3,5.1,5.2,-0.1,0.0,poi,təhsil 20 → 48 (bağça 16 → 1 dəq)
+8a2ce5843a27fff,40.516456,49.976741,Savalan qəsəbəsi,Sabunçu rayonu,26.8,31.9,5.1,0.0,0.0,5.1,refresh,nəqliyyat 4 → 21
+8a2ce584aa57fff,40.524202,50.030566,Maştağa,Xəzər rayonu,25.3,30.4,5.1,0.0,0.0,5.1,refresh,nəqliyyat 21 → 46
+8a2ce58c554ffff,40.374698,49.987633,Yeni Günəşli \ D massivi,Suraxanı rayonu,29.2,24.1,-5.1,0.0,-4.9,-0.2,slope,"təhsil 30 → 17 (məktəb 10 → 12 dəq, bağça 13 → 16 dəq)"
+8a2ce584e2f7fff,40.523867,50.011081,Maştağa,Sabunçu rayonu,25.8,30.9,5.1,0.0,0.0,5.1,refresh,nəqliyyat 1 → 18
+8a2ce581982ffff,40.393471,49.873943,Montin Qəsəbəsi,Nərimanov rayonu,71.7,76.8,5.1,5.1,0.0,0.0,poi,təhsil 66 → 91 (bağça 11 → 1 dəq)

@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-22T22:40:01+00:00",
+  "built_at": "2026-12-23T15:45:51+00:00",
   "resolution": 10,
   "extent": "tam sərhəd (Geofabrik azerbaijan-latest)",
   "extent_bounds": null,
@@ -7,7 +7,7 @@
     "kind": "pbf",
     "name": "Geofabrik azerbaijan-latest",
     "url": "https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf",
-    "data_timestamp": "Tue, 22 Dec 2026 00:11:50 GMT"
+    "data_timestamp": "Wed, 23 Dec 2026 00:22:15 GMT"
   },
   "boundary_source": "geoBoundaries gbOpen AZE ADM2",
   "cells": 253197,

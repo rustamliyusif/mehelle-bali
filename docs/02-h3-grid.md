@@ -1,9 +1,9 @@
 # 02 — H3 grid (resolution 10)
 
-- Qurulma tarixi (UTC): 2026-12-22T22:40:01+00:00
+- Qurulma tarixi (UTC): 2026-12-23T15:45:51+00:00
 - Sərhəd: `data/raw/boundary.gpkg` (geoBoundaries gbOpen AZE ADM2: Absheron District, Baku City)
 - Data əhatəsi: tam sərhəd (Geofabrik azerbaijan-latest)
-- OSM mənbəyi: Geofabrik azerbaijan-latest (Tue, 22 Dec 2026 00:11:50 GMT)
+- OSM mənbəyi: Geofabrik azerbaijan-latest (Wed, 23 Dec 2026 00:22:15 GMT)
 - Hexagon sayı: **253,197**; orta hexagon sahəsi 0.0159 km² (kənar ~76 m)
 - Seçim qaydası: hexagon mərkəzi sərhədin içində olmalı, poliqonu isə data kəsiyinin içində tam yerləşməlidir. Kəsikdən kənara çıxan hexagon qoyulmur.
 - Çıxış: `data/processed/h3_grid.parquet` (`h3_id`, `lat`, `lon`, `region`, `raion`; poliqon `h3_id`-dən bərpa olunur, `pipeline/gridlib.py`), `data/processed/h3_grid_meta.json`
