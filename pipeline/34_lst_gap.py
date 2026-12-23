@@ -6,7 +6,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 warnings.filterwarnings("ignore")
 from importlib import import_module
 from concurrent.futures import ThreadPoolExecutor
-import numpy as np, pandas as pd, geopandas as gpd, odc.stac, planetary_computer as pc
+import numpy as np, pandas as pd, odc.stac, planetary_computer as pc
 from odc.geo.geobox import GeoBox
 from rasterio.features import rasterize
 

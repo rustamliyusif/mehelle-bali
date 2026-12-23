@@ -1,6 +1,6 @@
 # 21 — İstilik boşluğu, məktəb siyahısı və səs-küy: hesabat
 
-23 dekabr 2026. Yalnız hesabatdır: bal, çəki və data dəyişməyib. OSM: Geofabrik, 23 dekabr 2026 00:22 GMT. Məktəb və səs-küy rəqəmləri `pipeline/33_what_if.py`, istilik `pipeline/34_lst_gap.py` ilə hesablanıb.
+23 dekabr 2026. Yalnız hesabatdır: bal, çəki və data dəyişməyib. OSM: Geofabrik, 23 dekabr 2026 00:22 GMT. Məktəb və səs-küy rəqəmləri `pipeline/33_what_if.py`, istilik `pipeline/34_lst_gap.py` və `pipeline/35_lst_gap_report.py` ilə hesablanıb.
 
 ## 1. İstilik datası
 
