@@ -1,5 +1,6 @@
 data/*
 !data/processed/
+!data/enriched/
 data/processed/*
 !data/processed/06_final.parquet
 !data/processed/search_index.parquet

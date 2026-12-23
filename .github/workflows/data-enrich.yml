@@ -34,19 +34,143 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv run --locked python pipeline/20_sources.py
-      - name: Fayl quruluşu
+
+  full:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      MB_OSM_SOURCE: pbf
+      MB_PBF_REUSE: "1"
+      PBF_URL: https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf
+      PBF_PATH: data/raw/pbf/azerbaijan-latest.osm.pbf
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
         run: |
-          uv run --locked python -c "import sys; sys.path.insert(0,'pipeline'); import importlib; importlib.import_module('01_fetch_osm').load_boundary()"
-          uv run --locked python pipeline/21_enrich_fetch.py opendata alltheplaces wind
-          uv run --locked python pipeline/22_enrich_official.py
-          uv run --locked python -c "
-          import rasterio
-          from rasterio.windows import from_bounds
-          for h in (10, 50):
-              with rasterio.open(f'data/raw/enrich/wind/ws{h}.tif') as s:
-                  w = from_bounds(48.8, 39.6, 50.7, 40.7, s.transform).round_offsets().round_lengths()
-                  p = s.profile | {'height': w.height, 'width': w.width, 'transform': s.window_transform(w), 'compress': 'deflate'}
-                  with rasterio.open(f'data/raw/enrich/official/ws{h}.tif', 'w', **p) as o: o.write(s.read(window=w))
-          "
-          cp data/raw/enrich/opendata/*.geojson data/raw/enrich/atp.geojsonl data/raw/enrich/fetch.json data/raw/enrich/official/ || true
-          tar -C data/raw/enrich/official -cJf /tmp/o.txz . && ls -l /tmp/o.txz && echo B64BEGIN && base64 -w 4000 /tmp/o.txz | sed 's/^/B64:/' && echo B64END
+          uv sync --locked
+          command -v /usr/bin/time >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q time)
+          printf '| Addım | Maks. RSS | Müddət |\n|---|---:|---:|\n' > "$RUNNER_TEMP/rss.md"
+
+      - name: Cache key
+        id: day
+        run: |
+          echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore OSM extract cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.PBF_PATH }}
+          key: osm-pbf-${{ steps.day.outputs.day }}
+          restore-keys: osm-pbf-
+
+      - name: Download Geofabrik extract
+        continue-on-error: true
+        run: |
+          mkdir -p "$(dirname "$PBF_PATH")"
+          if [ -f "$PBF_PATH" ]; then
+            curl -fsSL --retry 4 --retry-delay 20 -R -z "$PBF_PATH" -o "$PBF_PATH.new" "$PBF_URL"
+            if [ -s "$PBF_PATH.new" ]; then mv "$PBF_PATH.new" "$PBF_PATH"; else rm -f "$PBF_PATH.new"; fi
+          else
+            curl -fsSL --retry 4 --retry-delay 20 -R -o "$PBF_PATH" "$PBF_URL"
+          fi
+          ls -l "$PBF_PATH"
+
+      - name: 01 fetch OSM
+        run: pipeline/measure.sh 01_fetch_osm
+
+      - name: Overture release
+        id: ovrel
+        run: echo "release=$(uv run python pipeline/01b_overture.py --release)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Overture cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            data/raw/overture/places.parquet
+            data/raw/overture/buildings.parquet
+            data/raw/overture/meta.json
+          key: overture-v1-${{ steps.ovrel.outputs.release }}
+
+      - name: 01b Overture Maps
+        timeout-minutes: 20
+        env:
+          MB_OVERTURE_RELEASE: ${{ steps.ovrel.outputs.release }}
+        run: pipeline/measure.sh 01b_overture
+
+      - name: Restore enrich cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            data/raw/enrich/dem
+            data/raw/enrich/worldcover
+            data/raw/enrich/canopy
+            data/raw/enrich/ghsl
+            data/raw/enrich/worldpop
+            data/raw/enrich/wind
+            data/raw/enrich/atp.geojsonl
+            data/raw/enrich/atp.json
+          key: enrich-v1-${{ steps.day.outputs.month }}
+
+      - name: 21 enrich fetch
+        timeout-minutes: 25
+        run: pipeline/measure.sh 21_enrich_fetch
+
+      - name: 22 official lists
+        run: pipeline/measure.sh 22_enrich_official
+
+      - name: 22 merge places
+        run: pipeline/measure.sh 22_enrich_poi
+
+      - name: 23 layers
+        run: pipeline/measure.sh 23_enrich_layers
+
+      - name: 24 walking access
+        run: pipeline/measure.sh 24_enrich_access
+
+      - name: 26 simulation
+        run: pipeline/measure.sh 26_enrich_simulate
+
+      - name: 27 report
+        run: pipeline/measure.sh 27_enrich_report
+
+      - name: Live data is unchanged
+        run: git diff --exit-code --stat -- data/processed web api pipeline
+
+      - name: Tests
+        run: pipeline/measure.sh pytest
+
+      - name: Summary
+        if: always()
+        run: |
+          { cat docs/17-data.md 2>/dev/null || true; echo; echo "### Yaddaş"; echo; cat "$RUNNER_TEMP/rss.md"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit results
+        if: inputs.commit
+        run: |
+          git config user.name "Yusif Rustamli"
+          git config user.email "242692119+rustamliyusif@users.noreply.github.com"
+          git add data/enriched docs/17-data.md
+          if git diff --cached --quiet; then
+            echo "Dəyişiklik yoxdur" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "Əlavə data: qatlar, simulyasiya və hesabat ($(date -u +%Y-%m-%d))"
+          git log -1 --format='%an <%ae>'
+          for i in 1 2 3 4; do
+            git push origin HEAD:main && exit 0
+            sleep $((i * 15))
+            git pull --rebase origin main
+          done
+          exit 1

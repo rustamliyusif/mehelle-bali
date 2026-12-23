@@ -5,6 +5,7 @@ from pathlib import Path
 
 import duckdb
 import geopandas as gpd
+import h3
 import numpy as np
 import pandas as pd
 import rasterio
@@ -62,6 +63,9 @@ def osm_layers() -> dict[str, gpd.GeoDataFrame]:
             g = g[kv.isna() | (kv >= LC["min_kv"])]
         if k == "parking" and len(g) and "access" in g:
             g = g[~g["access"].isin(["private", "no"])]
+        if k == "university" and len(g):
+            ov.OC["name_filters"] = LC["overture"]["name_filters"]
+            g = g[[ov.name_ok(k, n) for n in g["name"]]]
         out[k] = g.reset_index(drop=True)
     return out
 
@@ -202,6 +206,18 @@ def distances(grid: gpd.GeoDataFrame, layers: dict) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+def wind(grid: gpd.GeoDataFrame) -> np.ndarray:
+    p = SRC / "wind" / "ws10.tif"
+    if not p.exists():
+        return np.full(len(grid), np.nan)
+    parent = grid["h3_id"].map(lambda c: h3.cell_to_parent(c, 9))
+    ids = parent.unique()
+    pts = [h3.cell_to_latlng(c)[::-1] for c in ids]
+    with rasterio.open(p) as src:
+        v = np.array([x[0] for x in src.sample(pts)], dtype="float64")
+    return parent.map(dict(zip(ids, np.round(v, 2)))).to_numpy()
+
+
 def bus_routes(grid: gpd.GeoDataFrame, lines: gpd.GeoDataFrame, radius: float = 300) -> np.ndarray:
     pts = gpd.GeoSeries(gpd.points_from_xy(grid["lon"], grid["lat"]), crs=4326).to_crs(UTM).to_numpy()
     geoms = lines.to_crs(UTM).geometry.to_numpy()
@@ -227,6 +243,14 @@ def main():
         g.to_parquet(SRC / "layers" / "poi" / f"{k}.parquet")
     print(json.dumps(stats), flush=True)
 
+    lanes = SRC / "official" / "velosiped-zolaqlarinin-cografi-koordinatlari__0.parquet"
+    if lanes.exists():
+        ayna = gpd.read_parquet(lanes)
+        ayna = ayna[ayna.geom_type == "LineString"].to_crs(UTM)
+        near = layers["cycleway"].to_crs(UTM).union_all().buffer(30)
+        stats["cycleway"] |= {"ayna_km": round(ayna.length.sum() / 1000, 1), "osm_km": round(layers["cycleway"].to_crs(UTM).length.sum() / 1000, 1),
+                              "ayna_in_osm": round(float(ayna.intersection(near).length.sum() / ayna.length.sum()), 3)}
+        layers["cycleway"] = pd.concat([layers["cycleway"][["geometry"]], ayna.to_crs(4326)[["geometry"]]], ignore_index=True)
     out = grid[["h3_id"]].join(distances(grid, layers))
     z = Zones(grid)
     k = ring_k(CFG["satellite"]["scores"]["smooth_km2"], cell_km2(grid))
@@ -240,13 +264,15 @@ def main():
     out["tree_wc"] = z.mean(wc, is_class(10))[0].round(4)
     for c in ["tree_chm", "tree_wc"]:
         out[f"{c}_ring"] = ring_mean(out[c], grid["h3_id"].tolist(), k).round(4)
-    pop, height = sorted((SRC / "ghsl").glob("pop_*.tif")), sorted((SRC / "ghsl").glob("height_*.tif"))
+    out["wind_10m"] = wind(grid)
+    pop, height = (sorted((SRC / "ghsl").glob("pop_*.tif")) or sorted((SRC / "worldpop").glob("*.tif"))), sorted((SRC / "ghsl").glob("height_*.tif"))
+    source = {"population": "GHSL" if pop and "ghsl" in str(pop[0]) else "WorldPop" if pop else None, "height": "GHSL" if height else None}
     out["pop_km2"] = pop_density(pop, z).round() if pop else np.nan
     out["building_h_m"] = z.mean(height, positive, 8)[0].round(1) if height else np.nan
     routes = SRC / "bus_routes.parquet"
     out["bus_routes_300m"] = bus_routes(grid, gpd.read_parquet(routes)) if routes.exists() else np.nan
     out.to_parquet(SRC / "layers_all.parquet", index=False)
-    (SRC / "layer_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1))
+    (SRC / "layer_stats.json").write_text(json.dumps(stats | {"raster_source": source}, ensure_ascii=False, indent=1))
     print(out.describe().T.to_string())
 
 

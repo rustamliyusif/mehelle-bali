@@ -80,8 +80,44 @@ layers:
       parking: [parking]
       playground: [playground]
     name_filters:
-      university: {require: [universitet, university, akademiya, academy, institut, institute, kollec, college], exclude: [kurs, course, tedris merkez, education center, language, dil, tehsil merkez]}
+      university: {require: [universitet, university, institut, institute, kollec, college, dovlet, state, polis akademiya, elmler akademiya, diplomatiya, ada], exclude: [kurs, course, tedris, education center, language, dil, tehsil merkez, holiday, yataqxana, hostel, kafe, cafe, park, mekteb, school]}
       hospital: {require: [xestexana, hospital, bolnitsa, klinik merkez, hospital merkez]}
       cafe: {exclude: [otel, hotel, sadliq, event]}
       gym: {exclude: [federasiya, federation, school, mekteb]}
       bank: {exclude: [qizil, lombard]}
+simulate:
+  daily_share: 0.2
+  daily_tau_min: {cafe: 6, bank: 8, gym: 10}
+  green_share: 0.2
+  tree_full: 0.2
+  nuisance_tau_m: {industrial: 150, oil: 300, landfill: 500, powerline: 50}
+poi:
+  low_confidence: 0.4
+  numbered: [school, kindergarten]
+  settlement_km: 4
+  street_score: 88
+  street_max_m: 600
+  use_precision: [house]
+  eco_types: {SCHOOL: school, KINDERGARTEN: kindergarten, HOSPITAL: clinic, PHARMACY: pharmacy, GROCERY_STORE: market, PARK: park}
+  eco_use: [school, kindergarten, clinic]
+  official_source:
+    mektebeqeder-dovlet-tehsil-muessiseleri: edu_ministry
+    mektebeqeder-ozel-tm: edu_ministry
+    reqemsal-mekteb-layihesine-qosulan-mekteb-siyahisi: edu_ministry
+    baki-seheri-uzre-fealiyyet-gosteren-internat-mektebleri: edu_ministry
+    tebib-tabeli-tibb-muessiseleri: tebib
+    itsda-ile-muqavile-olan-ozel-tibb-muessiseleri: itsda
+  name_rules:
+    school: '(nomreli|sayli|№|no)\b.*mekteb|\bmekteb.*(no|№)\s?\d|\bskola\b.*\d'
+    kindergarten: 'bagcasi|bagca\b|detskiy sad|\bkindergarten\b'
+    clinic: 'poliklinika|polyclinic|\bhestehana'
+    pharmacy: '\baptek\b|\bapteka\b'
+    market: '\bsupermarket\b|\bbravo\b|\baraz market\b|\bbazarstore\b'
+  medical_exclude: 'stomat|dental|dis |vet|rentgen|roentgen|railway|demir|psih|psych|psiks|department|sobe|verem|tubercul'
+  strict:
+    clinic: {require: 'hestehana|hospital|poliklinik|klinik|medical|tibb m|hastan|hastah|bolnits|clinic|dogum evi', exclude: 'dent|dis |stomat|avadanl|levazimat|estet|esthet|kosmet|beauty|doktor|doctor| dr |nevroloq|psiholo|laser|lazer|hair|sac |spa|vet'}
+    school: {require: '\d|lise|litse|gimnaz|srednyaya|internat', exclude: 'danger|kurs|math'}
+    kindergarten: {require: 'bagca|bahca|kindergarten|detskiy|detsad|montessori|korpeler'}
+    market: {exclude: 'bank|travel|logistic|distribution|avto|auto|tikinti|mebel|cosmetic|kosmet|zoo|pet |geyim|flover|gul '}
+    pharmacy: {require: 'aptek|pharm', exclude: 'zoo|vet|pivna|depo|ofis|office'}
+    park: {require: 'park|bag|meydan|square|bulvar|garden|skver|sad ', exclude: 'residen|otel|hotel|restoran|cafe|kafe|abide|plaza|mall|sadl|villa'}

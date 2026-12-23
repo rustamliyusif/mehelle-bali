@@ -1,0 +1,188 @@
+set,id,cat,name,category,confidence,label,checked_at
+overture_low_100,562b4f52-097b-46bf-862a-6284e33a4ce6,bus_stop,Füzuli küçəsi 63,bus_station,0.513,unclear,2026-12-23
+overture_low_100,67052a9c-f1d4-47b3-a9e3-09b032745410,bus_stop,28 May Avtobus Dayanacağı/28 May Bus Station,bus_station,0.408,correct,2026-12-23
+overture_low_100,36db7335-4131-4088-8aea-be965672a1a5,bus_stop,Qara Qarayev bus Station #173,bus_station,0.496,correct,2026-12-23
+overture_low_100,7f227d7c-a495-4aee-8917-2569d5d8d905,clinic,Hastahane,hospital,0.559,correct,2026-12-23
+overture_low_100,860f1ae7-5540-4a82-bcc3-9508ab34c2f6,clinic,Avis Aptek Nerimanov,hospital,0.443,wrong,2026-12-23
+overture_low_100,30fcc075-8500-4338-80b8-bae113d62f3a,clinic,M. Hüseynov adına 3 Nömrəli Şəhər Poliklinikası,outpatient_care_facility,0.569,correct,2026-12-23
+overture_low_100,c0cadf6c-6725-41d9-bfb6-5c5679964a69,clinic,Hospital Xutor,hospital,0.585,correct,2026-12-23
+overture_low_100,4d585fc5-08f8-44f6-a3e0-d1c4de424ca5,clinic,4 Saylı Şəhər Xəstəxanası,hospital,0.566,correct,2026-12-23
+overture_low_100,7b5fb567-7b1a-4835-8b81-acc7e9623152,clinic,Merkezi Gümrük Hastannesi,hospital,0.554,correct,2026-12-23
+overture_low_100,bbf374c8-10d1-4b57-91bf-87ebbc0578de,clinic,Only Dent,hospital,0.496,wrong,2026-12-23
+overture_low_100,4932d729-d10c-41d1-841f-3d96705deee6,clinic,3 saylı klinika,hospital,0.581,correct,2026-12-23
+overture_low_100,4d2e8f64-342f-47d6-bf48-dbd0a423849a,clinic,Iran medical center,hospital,0.586,correct,2026-12-23
+overture_low_100,fb60bd5b-02d9-4994-a7cf-915255e7ca03,clinic,Caspident,hospital,0.531,wrong,2026-12-23
+overture_low_100,bcc8c4b0-cc60-40ea-a1c5-ea671ef70c93,clinic,Symmetria Baku,hospital,0.404,wrong,2026-12-23
+overture_low_100,239257a9-6378-4f11-8dbf-89588a70a92a,clinic,MRF&R Stomatoloji Klinika,hospital,0.489,wrong,2026-12-23
+overture_low_100,d6ed94bc-7404-477d-bee1-c7614ad4c06e,clinic,WhiteDent_clinic,hospital,0.475,wrong,2026-12-23
+overture_low_100,5795d4e9-f1a2-4e2c-996e-e725bc9a0ea1,clinic,Perfect_Dental,hospital,0.567,wrong,2026-12-23
+overture_low_100,1853569f-655e-4981-b3ce-485b127c37b4,clinic,Qurd xestexanasi,hospital,0.581,unclear,2026-12-23
+overture_low_100,fb0734f5-05ab-4154-be06-5b211f39a8b2,clinic,Tibbi avadanlıq və ləvazimatlar,hospital,0.562,wrong,2026-12-23
+overture_low_100,5c88d350-4a22-4c4d-a35b-0ff0813106b3,clinic,2 Nomreli Psixiatrik Dispanser,hospital,0.515,correct,2026-12-23
+overture_low_100,a8956b03-63f8-4699-bcfc-c579cc708d08,clinic,Nevroloq Leyla Şahbazova,hospital,0.526,wrong,2026-12-23
+overture_low_100,03efb4a6-4d07-4f79-ac18-fefde4f1b3fd,clinic,железно-дорожная больница,hospital,0.452,correct,2026-12-23
+overture_low_100,4c3b0013-dc7c-4be1-ac77-38a5c648bc93,clinic,15 Nömrəli Uşaq Poliklinikası,pediatric_clinic,0.462,correct,2026-12-23
+overture_low_100,6d2acebb-88cf-41e0-b84c-6d0329c2a655,clinic,Zarifa Aliyeva Adina Oftalmologiya Merkezi,hospital,0.595,correct,2026-12-23
+overture_low_100,58394619-5861-4eed-babd-40a4ef4ab1b0,kindergarten,Infantababyland,preschool,0.405,unclear,2026-12-23
+overture_low_100,437f904d-ae78-4a5c-8bba-07cb7ab98e81,kindergarten,Smart School,preschool,0.462,wrong,2026-12-23
+overture_low_100,5f0a292c-410b-4874-ab92-d156587de1c5,kindergarten,ABC Kids Club,day_care_preschool,0.566,wrong,2026-12-23
+overture_low_100,c8ad28d6-2e43-42d5-80f6-92e6f3c5600a,kindergarten,Onun Oyun Dünyası Əcəmi,preschool,0.535,wrong,2026-12-23
+overture_low_100,661cbd7c-ca13-41a2-8293-a6b2e181846b,kindergarten,Ealc Edu,preschool,0.598,wrong,2026-12-23
+overture_low_100,f0e99cf3-29cd-4285-ab44-99391d429e8d,market,Megastore,grocery_store,0.544,wrong,2026-12-23
+overture_low_100,60eda8d2-b94e-4a75-89ef-1f03c21aea77,market,Bravo,grocery_store,0.509,correct,2026-12-23
+overture_low_100,5e08b67c-b3ed-4fb4-a18c-b6509cabee50,market,Davud market,convenience_store,0.553,correct,2026-12-23
+overture_low_100,dfaf94d4-d95c-473c-9fe2-0c6e39dc98fe,market,Top Supermarket Azerbaijan,grocery_store,0.537,correct,2026-12-23
+overture_low_100,f584071e-fe89-41b6-a603-634675286ca6,market,Bravo,grocery_store,0.49,correct,2026-12-23
+overture_low_100,55f50b15-2bc9-47be-8025-80f2f3817f5c,market,Rahat Gourmet nasimi,grocery_store,0.526,correct,2026-12-23
+overture_low_100,41537f23-7bad-474d-95b0-464f0505356f,market,Bravo,grocery_store,0.534,correct,2026-12-23
+overture_low_100,0520ce49-da52-47e2-8ba5-297079fb6a58,market,Bolmart,grocery_store,0.535,correct,2026-12-23
+overture_low_100,360b9be8-e393-4997-9744-b540192c1481,market,Bravo,grocery_store,0.575,correct,2026-12-23
+overture_low_100,3dd26091-85f7-4194-878a-360c9538a8dc,market,Rublevskij,grocery_store,0.592,unclear,2026-12-23
+overture_low_100,15c27a6d-bcc7-479c-af10-48da3f89cca7,market,Araz market xətai,convenience_store,0.453,correct,2026-12-23
+overture_low_100,198704f6-37d1-4ba4-a520-e89581ff06ac,market,Bravo,grocery_store,0.522,correct,2026-12-23
+overture_low_100,8838c22e-6c2a-4c7c-8b51-4f568c22d1b9,market,Oskar Market,grocery_store,0.564,correct,2026-12-23
+overture_low_100,5095836a-8fda-4087-b126-146499926cc2,market,Kamran Market Badamdar,convenience_store,0.436,correct,2026-12-23
+overture_low_100,e52185f7-ba0f-4a5a-905d-48d843494c13,market,Rahat Market,convenience_store,0.577,correct,2026-12-23
+overture_low_100,baeda334-7cae-4259-96f3-22f413f7a1d8,market,İnci Market,grocery_store,0.495,correct,2026-12-23
+overture_low_100,536abd7d-d29b-4147-af4d-95d222353674,market,Alfa Market,grocery_store,0.497,correct,2026-12-23
+overture_low_100,88dd5bce-51e2-428d-b222-cfbb2832dabf,market,Bravo,grocery_store,0.467,correct,2026-12-23
+overture_low_100,9dfa35d6-3226-47e6-a3d9-2176b05892c2,market,Araz Market,convenience_store,0.585,correct,2026-12-23
+overture_low_100,2c020689-b6dc-4646-b15a-a61753aac5a5,park,Nargilə Park,park,0.445,correct,2026-12-23
+overture_low_100,fef11c8f-aed6-4f69-bf5b-a7accc7b039f,park,Azerbaycan,park,0.598,wrong,2026-12-23
+overture_low_100,b5da58bf-84ad-4e83-ad2c-880e6b6cedb7,park,Park Sahil,park,0.556,correct,2026-12-23
+overture_low_100,ec09de6f-e8de-4d94-90be-6a966bae0f78,park,Xocalı abidəsi,park,0.545,wrong,2026-12-23
+overture_low_100,65c84518-ffd6-425b-909b-bb8d302dc8ba,park,Yeni Bulvar,park,0.514,correct,2026-12-23
+overture_low_100,967c49a6-985a-4027-bb3e-4bb4b5d63203,park,Almaz Park,park,0.519,unclear,2026-12-23
+overture_low_100,9a15dafe-7e0b-484f-b269-584b77f9a955,park,Vannikov Parkı,park,0.555,correct,2026-12-23
+overture_low_100,6c9a4311-584f-4a8a-a1f1-53dbaa93128b,park,Lale Park,park,0.544,unclear,2026-12-23
+overture_low_100,5ef07864-73d2-44ee-95cc-f06269cd6516,park,6 Park,park,0.53,unclear,2026-12-23
+overture_low_100,833d94f9-3f79-4e96-9901-3291cd5785c3,park,Azizbekov square,park,0.53,correct,2026-12-23
+overture_low_100,ea3126b9-3ce4-4ce0-b04e-79ec81e3e70d,pharmacy,Ampula Aptek,pharmacy,0.514,correct,2026-12-23
+overture_low_100,af051414-348b-4285-b12d-bc91c92fcf04,pharmacy,Galen Aptek,pharmacy,0.586,correct,2026-12-23
+overture_low_100,6193c310-c4c8-49cb-af31-789ed10f1766,school,Şirinlər uşaq inkişaf mərkəzi,school,0.551,wrong,2026-12-23
+overture_low_100,807145bf-f3cb-49c7-9684-705d3e433ab5,school,167 shkola,middle_school,0.53,correct,2026-12-23
+overture_low_100,3969b741-fdb9-4041-817e-03debbb09635,school,2N-li ümumi təyinatlı internat tipli ümumtəhsil məktəbi,school,0.548,correct,2026-12-23
+overture_low_100,77b12bd0-6680-46aa-b0bf-09035b6f33b1,school,School of the Heydar Aliyev Foundation,school,0.584,unclear,2026-12-23
+overture_low_100,db92d9c2-3780-42d9-8901-c0a45b18db08,school,Eduverse Academy,school,0.546,wrong,2026-12-23
+overture_low_100,5833c82f-6d1e-4187-96ac-093a9121f158,school,MBA Kids Azerbaijan,school,0.528,wrong,2026-12-23
+overture_low_100,5d89afc0-e6c7-4507-984d-998fbe0be067,school,Mühasibat uçotu kursu,school,0.508,wrong,2026-12-23
+overture_low_100,8ae04a64-56b7-4d0d-9622-19f44fac8c86,school,WorldEducation Usaq ve Tedris Merkezi,school,0.585,wrong,2026-12-23
+overture_low_100,722ec05b-0b13-4818-b4c8-399e4fe6ae3f,school,149 nömrəli tam orta məktəb,middle_school,0.545,correct,2026-12-23
+overture_low_100,dcedec73-d8f4-461e-9e6d-b40ca0cf0c08,school,Həyat tədris mərkəzi.,private_school,0.522,wrong,2026-12-23
+overture_low_100,63243ad1-50cd-4fe2-b379-0e2015d0bda0,school,Agilli Balam,school,0.458,wrong,2026-12-23
+overture_low_100,246a8d2a-4790-4239-84af-56cd689d45c2,school,Full School  MMC,school,0.506,wrong,2026-12-23
+overture_low_100,4ab12847-9900-4925-9bc9-997527f00d7a,school,Aff School,school,0.53,wrong,2026-12-23
+overture_low_100,71786da7-dabf-4775-9ff0-532278055954,school,74 Sayli Orta Mekteb,school,0.573,correct,2026-12-23
+overture_low_100,c4adddd5-ddd7-40cf-bd75-40d1355f27dc,school,Vizyon Fərdi İnkişaf Mərkəzi,school,0.575,wrong,2026-12-23
+overture_low_100,3d28b1b2-8c2a-4b52-92d5-b08aa70e5e1b,school,First Steps,school,0.554,wrong,2026-12-23
+overture_low_100,e5faffc2-de9c-423d-9e7f-cbf44a688b5e,school,Financial Reporting Center,private_school,0.567,wrong,2026-12-23
+overture_low_100,c6605c04-be14-4367-80ec-aa53e51d929f,school,ISOPS School,school,0.493,wrong,2026-12-23
+overture_low_100,8dfd987f-daec-4045-ba80-b419690340a7,school,329 nömrəli tam orta məktəb,middle_school,0.576,correct,2026-12-23
+overture_low_100,a6aa8b59-0fcc-4984-9659-36a1554e7528,school,Uşaq Bağçası 205,elementary_school,0.522,wrong,2026-12-23
+overture_low_100,e0cf4a9c-c67a-459e-a138-f77c4747a4b9,school,Bizim Bala,school,0.579,wrong,2026-12-23
+overture_low_100,d5c59bc9-1ca2-428e-b284-1a33920a47bb,school,Loqoritmika Mərkəzi,school,0.52,wrong,2026-12-23
+overture_low_100,9578d2d5-e71e-4147-921c-a3b0950beb01,school,201 nömrəli tam orta məktəb,elementary_school,0.591,correct,2026-12-23
+overture_low_100,18d6707a-67dc-415d-9132-bb8a221a484f,school,Lacin Rayon 13 No-Li Tam Orta Mekteb,middle_school,0.534,correct,2026-12-23
+overture_low_100,9797caf2-68ec-4729-8515-1e7aa80063e9,school,Leokids.az,high_school,0.552,wrong,2026-12-23
+overture_low_100,22d7f223-ed2a-46ab-bfbd-dfc871fb8733,school,Innovative Modern School,school,0.551,unclear,2026-12-23
+overture_low_100,1e1f10b6-8274-4783-8c43-cc0ee1212889,school,Средняя школа,school,0.527,correct,2026-12-23
+overture_low_100,6083609d-154c-461d-90e4-b636c22d1375,school,AESMA life,school,0.456,wrong,2026-12-23
+overture_low_100,ba940ac5-8c8e-4455-a5a1-cb75ca5187a3,school,125 saylı orta məktəb / Buzovna,school,0.588,correct,2026-12-23
+overture_low_100,5974936b-acd4-46f7-a7cb-0135c1240118,school,Fast Brain,school,0.522,wrong,2026-12-23
+overture_low_100,aad552bd-3fd6-4850-bf33-51aacadfb589,school,225 Nomreli Tam Orta Mekteb,middle_school,0.469,correct,2026-12-23
+overture_low_100,fdba5e0a-238f-4dda-a18b-bfa7395fa52a,school,323 nömrəli tam orta məktəb,education,0.554,correct,2026-12-23
+overture_low_100,5030a704-ecc7-42e8-8389-ce3fe7b7d01e,school,Baki Ozel Turk Liseyi,high_school,0.585,correct,2026-12-23
+overture_low_100,d36c11a6-241b-4aac-8fad-23fb5e819bd2,school,Math School,school,0.52,wrong,2026-12-23
+overture_low_100,47eac91e-c8d3-414b-81b5-90dc4ec61ee6,school,Istituto Classico Italiano,school,0.543,unclear,2026-12-23
+overture_low_100,d0233e39-d3c4-4d33-9c41-15ff1394cd1e,school,Human Development Center,school,0.54,wrong,2026-12-23
+overture_low_100,67be8dba-6392-4bed-8778-1d5ef1023f49,school,Школа 60,school,0.539,correct,2026-12-23
+overture_low_100,d1dc6afa-ba71-4d63-9667-2664a0d6d9b4,school,School-238 Danger Zona,school,0.537,correct,2026-12-23
+overture_low_100,d751a181-b3cc-42c3-aa13-e05dadd6bbfd,school,Alman dili 0 dan,school,0.536,wrong,2026-12-23
+overture_low_100,241ef78d-517d-4c69-918e-7a4a95ab8bf7,school,Kəlbəcər rayon 14 nömrəli tam orta məktəb,government_office,0.598,correct,2026-12-23
+overture_low_added_30,b138fe47-52b3-4f32-a771-305dec15ed10,market,Axşam Bazarı,grocery_store,0.499,correct,2026-12-23
+overture_low_added_30,f198e78b-37ad-4319-9ca0-fbfec5fa1e3e,market,Neptun,grocery_store,0.585,correct,2026-12-23
+overture_low_added_30,308bf476-ae05-4b7d-a972-77d8bdd2aa07,pharmacy,Elit Aptek 8mikrorayon,pharmacy,0.572,correct,2026-12-23
+overture_low_added_30,ea5eb465-3d16-4e09-a86a-c93d8fa74b85,clinic,Merkezi Neftchiler Xestexanasi,hospital,0.571,correct,2026-12-23
+overture_low_added_30,724ad2cf-5439-4b49-863d-e008cea4b018,market,Bravo,grocery_store,0.473,correct,2026-12-23
+overture_low_added_30,34c95736-20fe-41a5-b276-ba4beb681f15,market,Göyçə,grocery_store,0.531,correct,2026-12-23
+overture_low_added_30,8998f1a5-3604-441a-8334-a2d8881fd353,pharmacy,Kanon aptek,pharmacy,0.535,correct,2026-12-23
+overture_low_added_30,29c30b3c-f0f9-43f7-aaa9-f4dabd5f485b,market,I'm Honey,grocery_store,0.407,unclear,2026-12-23
+overture_low_added_30,8e675195-0425-4306-a4bf-44de015763d5,clinic,Briut Tibb Mərkəzi,hospital,0.521,correct,2026-12-23
+overture_low_added_30,78684c5c-aa06-4c8c-b508-d691c3200094,pharmacy,Zirve Aptek,pharmacy,0.464,correct,2026-12-23
+overture_low_added_30,1aefaff8-39fe-4b02-a3eb-1129393f4b7e,park,Kahveci Parke,park,0.517,wrong,2026-12-23
+overture_low_added_30,6a8aa820-4b24-4dfd-9c71-26da2a783ddb,market,Malbora,convenience_store,0.543,correct,2026-12-23
+overture_low_added_30,37b8c05e-7e9f-4330-b014-0bf4dae124af,park,Military Trophies Park,park,0.501,correct,2026-12-23
+overture_low_added_30,dcc0d3f9-71c5-4f55-b2d3-d384981ecc8a,clinic,26no poliklinika,health_care,0.591,correct,2026-12-23
+overture_low_added_30,8a91b1e8-77c7-4a46-9cf0-28e1cb16fcf1,market,Qrand Supermarket,grocery_store,0.518,correct,2026-12-23
+overture_low_added_30,f05ab7cf-3c96-4fc1-adc7-8c1eea348f09,kindergarten,Uğur Böcəyi Uşaq Bağçası və İnkişaf Mərkəzi,preschool,0.574,correct,2026-12-23
+overture_low_added_30,c097f6cd-f1f0-4503-900d-8e653e7237fe,pharmacy,Avis Apteklər Şəbəkəsi,pharmacy,0.537,unclear,2026-12-23
+overture_low_added_30,18d53d72-f09a-443e-afdf-03a152f646dc,clinic,Bona Dea Hospital Qaraciyər və Böyrək Transplantasiyası  Mərkəzi,hospital,0.562,correct,2026-12-23
+overture_low_added_30,f5c033de-7066-4de5-9ff9-5c92f15f2a77,school,Dovlet Demir Yolu Liseyi,school,0.534,correct,2026-12-23
+overture_low_added_30,4368eb6a-3814-4619-9448-e1fe2a476f68,pharmacy,Deva Aptek,pharmacy,0.427,correct,2026-12-23
+overture_low_added_30,8d6a676d-61d4-4638-a20a-debf5bd6c80c,park,Xətai park uşaq meydançası,park,0.546,unclear,2026-12-23
+overture_low_added_30,7978c298-f183-472c-b82a-d85378b42dd4,clinic,44 nömrəli Şəhər Poliklinikası,,0.545,correct,2026-12-23
+overture_low_added_30,9db0aa1a-3724-40af-b210-1c9762cc49af,kindergarten,Yegane_Usaq_Bagcasi,preschool,0.569,correct,2026-12-23
+overture_low_added_30,f764e12b-736d-4a3f-9bc3-842766e61f90,park,Boyuk Shor Park,park,0.524,correct,2026-12-23
+overture_low_added_30,00e70639-d826-442d-9208-a71703838019,market,Balli Suraxani,convenience_store,0.555,correct,2026-12-23
+overture_low_added_30,c07902ea-6445-463f-9dc5-24217ff278e8,market,Nicat Market,grocery_store,0.519,correct,2026-12-23
+overture_low_added_30,134f3b50-58ff-46e6-9916-f1acc2eafb5f,clinic,BakuMedicalPlaza dogum shobesi,hospital,0.439,correct,2026-12-23
+overture_low_added_30,010dab15-8b9a-4dd5-b7da-8a1b12c8fd91,school,Элитарная гимназия,high_school,0.477,correct,2026-12-23
+overture_low_added_30,9ccf514a-2310-41f8-9feb-f75f47222db3,market,Makromart,grocery_store,0.524,correct,2026-12-23
+overture_low_added_30,9afd2ea2-7d88-4a85-8ed6-51ba8979be62,market,Colpa,grocery_store,0.539,correct,2026-12-23
+overture_name_added,df17c33e-8293-47b0-bd99-dc9b76c1f810,kindergarten,PREDU uşaq bağçası,education,0.982,correct,2026-12-23
+overture_name_added,e52a3cdf-05aa-476c-b5f8-2c784d878493,kindergarten,PREDU uşaq bağçası,education,0.982,correct,2026-12-23
+overture_name_added,ed439743-80ed-44bc-9c54-3ff1c7fcac68,market,Bravo Supermarket Azerbaijan,shopping,0.978,correct,2026-12-23
+overture_name_added,d6ab260f-6633-4d78-ad6a-8806b77f8322,kindergarten,Magic Land Uşaq Bağçası,education,0.964,correct,2026-12-23
+overture_name_added,e1e08254-ae45-4c2c-a3df-281bf067b71a,kindergarten,Deniz Usaq bagcasi,social_or_community_service,0.952,correct,2026-12-23
+overture_name_added,c13d165a-429e-42a0-8027-a2cba5c0ef89,market,Bravo Supermarket Azerbaijan,shopping,0.934,correct,2026-12-23
+overture_name_added,51306b59-8bc3-4e2c-a25c-d5bacd6087d7,kindergarten,Cahan Uşaq Bağçası,education,0.924,correct,2026-12-23
+overture_name_added,6e270069-37d7-4196-938a-d6976ed35366,market,Bravo Supermarket Azerbaijan,shopping,0.83,correct,2026-12-23
+overture_name_added,fc35e227-4e7c-477c-a08d-086ba48c9576,clinic,Demiryol poliklinikası,doctors_office,0.826,correct,2026-12-23
+overture_name_added,d26393d5-3680-4d9d-abf3-ec788df12b91,kindergarten,Göyərçin - uşaq bağçası,college_university,0.815,correct,2026-12-23
+overture_name_added,2870feda-568e-456b-83e4-1723e048dfde,market,Supermarket,shopping,0.795,correct,2026-12-23
+overture_name_added,efa52806-be99-49af-8af1-615d79895300,clinic,K. Mehmandarov adına Şuşa rayon mərkəzi xəstəxanası,outpatient_care_facility,0.784,correct,2026-12-23
+overture_name_added,31ef0429-373c-43ad-b4af-a70d5a600cd2,kindergarten,Kaspi Kids Uşaq Bağçası - Neftçilər,education,0.774,correct,2026-12-23
+overture_name_added,f322981b-939c-4301-897a-50acb04fddfb,market,Bravo Hipermarket,superstore,0.77,correct,2026-12-23
+overture_name_added,f7f916e7-0aad-4869-9625-1ee9cd830c50,kindergarten,AyŞən Uşaq Bağçası,education,0.732,correct,2026-12-23
+overture_name_added,1eb2212a-b3bc-4056-ae61-f66a056d7bb1,kindergarten,AyŞən Uşaq Bağçası,education,0.72,correct,2026-12-23
+overture_name_added,ad8511a8-2c79-42ac-b95c-dc2b8e06002d,kindergarten,AyŞən Uşaq Bağçası,education,0.72,correct,2026-12-23
+overture_name_added,d4275569-6832-4322-9f16-bf3e2ab93fac,market,Bravo Supermarket Azerbaijan,shopping,0.681,correct,2026-12-23
+overture_name_added,4156c532-a27b-4f6c-9b0f-b6714f93b34e,market,Bravo,party_and_event_planning,0.677,correct,2026-12-23
+overture_name_added,b6e0b95a-2f45-465c-956a-f0ace46cc2d1,kindergarten,Uşaq Bağçası,education,0.667,correct,2026-12-23
+overture_name_added,dae34f48-23e8-4291-b920-d8ca9ecea547,market,Bravo Supermarket Azerbaijan,shopping,0.665,correct,2026-12-23
+overture_name_added,324369cb-8d01-4718-95fc-e54d79f83470,market,Bazarstore bakixanov,food_and_drink,0.655,correct,2026-12-23
+overture_name_added,571107c1-6376-4f07-90f0-09e7418e6bfd,pharmacy,Merkezi Aptek,health_care,0.622,correct,2026-12-23
+overture_name_added,da3b8cea-b6ce-4deb-9cf6-c3e3c657d3e4,kindergarten,Gunes usaq bagcasi,community_and_government,0.614,correct,2026-12-23
+layers_added_33,cb9b0330-2829-487f-9db7-b18cd0003c33,university,Baku Slavic University,university,,correct,2026-12-23
+layers_added_33,4b4ec9b9-d9de-413e-81fe-582f91124e07,university,Azərbaycan Respublikasının Təhsil İnstitutu,university,,correct,2026-12-23
+layers_added_33,ebf1cb2b-174f-4139-9b10-681747cb24c0,university,ADU nəzdində Konfutsi İnstitutu,university,,correct,2026-12-23
+layers_added_33,144c15f8-5513-475f-8cc2-aa46e3e8bcd2,university,Azerbaycan Texniki Universiteti,university,,correct,2026-12-23
+layers_added_33,f26fb936-f5fd-4a04-ae1b-dece2422e7cf,university,Polis Akademiyası,university,,correct,2026-12-23
+layers_added_33,7a1be631-4604-4b07-9c88-8df8d9888b7a,university,Azərbaycan Dövlət Mədəniyyət və İncəsənət Universiteti,university,,correct,2026-12-23
+layers_added_33,2ae79043-6a8b-4925-8da8-0717af4785c3,hospital,Mediland Hospital,hospital,,correct,2026-12-23
+layers_added_33,9ead7169-94f6-42c5-8096-f31e387a297a,hospital,Vita Med Hospital,hospital,,correct,2026-12-23
+layers_added_33,6f8f1f84-a090-4a80-83ad-04c77d694914,hospital,Avropa Beynalxalq Hospital,hospital,,correct,2026-12-23
+layers_added_33,a8e291df-7fd6-4494-b326-13876a5e7bac,hospital,Caspian International Hospital,hospital,,correct,2026-12-23
+layers_added_33,fd5e697b-288b-4afb-8036-474bf68f9930,hospital,Merkezi Gomruk Hospital,hospital,,correct,2026-12-23
+layers_added_33,7ac0aa0f-aa15-4596-9ddf-8605236b80f4,hospital,Merkezi Demiryol Xestexanası (Bileceri),hospital,,correct,2026-12-23
+layers_added_33,399636fe-2da6-4cb7-bc8f-0608b08d0350,cafe,Vasilchuki Chaihona 1 BAKU,cafe,,correct,2026-12-23
+layers_added_33,732d7fb5-10d1-4b05-b0a9-dfefc235180c,cafe,Balcoon7 Cafe and Lounge,cafe,,correct,2026-12-23
+layers_added_33,72e33731-8da6-46f2-81ff-f68671be2d74,cafe,Zəncəfil Restoranı,cafe,,correct,2026-12-23
+layers_added_33,7e1a3b27-ffeb-4fdc-99e3-5aff2cf1c3f8,cafe,Heyder Aliyev Ayraport,cafe,,wrong,2026-12-23
+layers_added_33,c3a06149-2d94-41f4-96f3-6d8e6a280188,cafe,Evden eve,cafe,,unclear,2026-12-23
+layers_added_33,0b017809-899d-443c-acca-83e8c650c446,cafe,faxrali cafe,cafe,,correct,2026-12-23
+layers_added_33,e6a6fa52-db94-4134-adc1-034517bc800e,gym,Astoria Baku Fitness & Spa,gym,,correct,2026-12-23
+layers_added_33,b2ab0cba-fd45-41a0-9fc4-2409d37c3a2f,gym,Arslan Fitnes Merkezi,gym,,correct,2026-12-23
+layers_added_33,ece60c86-df13-40ad-8414-fcdb63c3068f,gym,İsbo Fitness Academy,gym,,correct,2026-12-23
+layers_added_33,6ca9e5bf-31e3-4a44-b995-d6691143cc6a,gym,Halena recovery point,gym,,unclear,2026-12-23
+layers_added_33,0695f193-05d2-41a0-a662-44c7c9ac0fd1,gym,RufitPro Badamdar,gym,,correct,2026-12-23
+layers_added_33,f081cb9b-1cb7-4bc0-998e-554ab6991179,gym,Port Baku Walk,gym,,wrong,2026-12-23
+layers_added_33,e7f09883-1015-439a-89ce-d4b3b33a7edc,bank,"ASC ""Xalq Bankı""",bank,,correct,2026-12-23
+layers_added_33,7c70ecf7-795f-44f2-9f6c-6c3be0775019,bank,Uniplaza,bank,,wrong,2026-12-23
+layers_added_33,36d58d45-96ba-4720-9f8f-66b38b2f66bb,bank,Kapital Bank Bravo 3 Filiali,bank,,correct,2026-12-23
+layers_added_33,bb0c8c26-ce62-4393-ada1-c79292ce6a97,bank,AccessBank Azerbaijan,bank,,correct,2026-12-23
+layers_added_33,bf808a33-671f-4036-b639-509123d5ed50,bank,Bank Avrasiya,bank,,correct,2026-12-23
+layers_added_33,300fc58f-18fa-4e21-a71d-c58062bbe723,bank,Kapitalbank,bank,,correct,2026-12-23
+layers_added_33,f373fb19-24b7-40ba-a4b4-1b9fba9e122b,parking,Azadlıq meydanında yeraltı avtodayanacaq | Parking under Freedom Square,parking,,correct,2026-12-23
+layers_added_33,ff292ecb-e4fa-4e1d-973d-66cad88fa50d,parking,AGP Motorsport Azerbaijan,parking,,wrong,2026-12-23
+layers_added_33,b6426745-314d-44ed-a91e-4c83b2d52663,parking,Azure Parking,parking,,correct,2026-12-23
