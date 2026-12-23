@@ -122,7 +122,7 @@ export default function AboutPage() {
         </Section>
 
         <Section id="sources" title="Data mənbələri və lisenziyalar">
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface">
+          <div tabIndex={0} role="region" aria-label="Data mənbələri cədvəli" className="overflow-x-auto rounded-xl border border-border bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-2 text-xs text-fg-subtle">
                 <tr>

@@ -7,6 +7,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { HexFeatureCollection, LatLon } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
 import { cssNumber, cssVar, ESRI_ATTRIBUTION, MAP_STYLES, OSM_ATTRIBUTION, parseHex } from "@/styles/tokens";
+import { cellKey } from "@/lib/finder/cellKey";
+import { FINE_ZOOM } from "@/lib/hexCache";
 import { imageryTileUrl, type Basemap } from "@/lib/basemap";
 import type { ResolvedTheme } from "@/lib/theme";
 import { COMPONENT_LABELS } from "@/lib/weights";
@@ -68,6 +70,14 @@ export interface MapMarker {
   tone?: string;
 }
 
+export interface FlyTarget {
+  point: LatLon;
+  seq: number;
+  bounds?: [number, number, number, number];
+  leftOpen?: boolean;
+}
+
+const DIM_OPACITY = 0.07;
 const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline", "hex-hover"] as const;
 
 interface Props {
@@ -77,7 +87,8 @@ interface Props {
   showHexes: boolean;
   selected: GeoJSON.Polygon | null;
   markers: MapMarker[];
-  flyTo: { point: LatLon; seq: number } | null;
+  highlight: Set<number> | null;
+  flyTo: FlyTarget | null;
   onBoundsChange: (bbox: [number, number, number, number], zoom: number) => void;
   onMapClick: (p: LatLon) => void;
   onLocate: () => void;
@@ -104,13 +115,13 @@ function hatchImage(): { width: number; height: number; data: Uint8Array } {
 
 const LOCAL_NAME = ["coalesce", ["get", "name:az"], ["get", "name"]] as unknown as maplibregl.ExpressionSpecification;
 
-function withColors(fc: HexFeatureCollection | null): GeoJSON.FeatureCollection {
+function withColors(fc: HexFeatureCollection | null, highlight: Set<number> | null): GeoJSON.FeatureCollection {
   const src = fc ?? EMPTY;
   return {
     type: "FeatureCollection",
     features: src.features.map((f) => ({
       ...f,
-      properties: { ...f.properties, color: scoreColor(f.properties.final_score) },
+      properties: { ...f.properties, color: scoreColor(f.properties.final_score), dim: highlight !== null && !highlight.has(cellKey(f.properties.h3_id)) },
     })),
   };
 }
@@ -168,12 +179,12 @@ function labelsOnTop(map: MLMap): boolean {
   return firstLabel > lastHex;
 }
 
-function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean, base: Basemap) {
+function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean, base: Basemap, highlight: Set<number> | null) {
   const sat = base === "sat";
   localizeLabels(map);
   if (sat) installImagery(map);
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage());
-  map.addSource("hexes", { type: "geojson", data: withColors(hexes), promoteId: "h3_id" });
+  map.addSource("hexes", { type: "geojson", data: withColors(hexes, highlight), promoteId: "h3_id" });
   map.addSource("selected", { type: "geojson", data: selectedData(selected) });
   const before = liftLabels(map, sat);
   const fillOpacity = sat ? cssNumber("--map-sat-hex-opacity", 0.45) : cssNumber("--map-hex-opacity", 0.62);
@@ -193,9 +204,9 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
           ["linear"],
           ["zoom"],
           13,
-          ["case", ["==", ["get", "reliability"], "low"], lowOpacity, fillOpacity],
+          ["case", ["get", "dim"], DIM_OPACITY, ["==", ["get", "reliability"], "low"], lowOpacity, fillOpacity],
           16,
-          ["case", ["==", ["get", "reliability"], "low"], lowOpacity * 0.6, fillOpacity * 0.6],
+          ["case", ["get", "dim"], DIM_OPACITY * 0.6, ["==", ["get", "reliability"], "low"], lowOpacity * 0.6, fillOpacity * 0.6],
         ],
       },
     },
@@ -206,7 +217,7 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       id: "hex-hatch",
       type: "fill",
       source: "hexes",
-      filter: ["==", ["get", "reliability"], "low"],
+      filter: ["all", ["==", ["get", "reliability"], "low"], ["!", ["get", "dim"]]],
       paint: { "fill-pattern": "hatch", "fill-opacity": cssNumber("--map-hatch-opacity", 0.55) },
     },
     before,
@@ -259,7 +270,7 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
   );
 }
 
-export default function MapView({ theme, basemap, hexes, showHexes, selected, markers, flyTo, onBoundsChange, onMapClick, onLocate, onUnsupported, locating }: Props) {
+export default function MapView({ theme, basemap, hexes, showHexes, selected, markers, highlight, flyTo, onBoundsChange, onMapClick, onLocate, onUnsupported, locating }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const readyRef = useRef(false);
@@ -268,6 +279,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
   const tipRef = useRef<HTMLDivElement>(null);
   const hexRef = useRef(hexes);
   const selRef = useRef(selected);
+  const litRef = useRef(highlight);
   const showRef = useRef(showHexes);
   const themeRef = useRef(theme);
   const baseRef = useRef(basemap);
@@ -323,7 +335,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
     };
 
     map.on("style.load", () => {
-      installLayers(map, hexRef.current, selRef.current, showRef.current, baseRef.current);
+      installLayers(map, hexRef.current, selRef.current, showRef.current, baseRef.current, litRef.current);
       containerRef.current?.setAttribute("data-hex-visibility", String(map.getLayoutProperty("hex-fill", "visibility")));
       containerRef.current?.setAttribute("data-theme", themeRef.current);
       containerRef.current?.setAttribute("data-labels-on-top", labelsOnTop(map) ? "1" : "0");
@@ -414,12 +426,14 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
 
   useEffect(() => {
     hexRef.current = hexes;
+    litRef.current = highlight;
+    containerRef.current?.setAttribute("data-dimmed", String(highlight ? (hexes?.features ?? []).filter((f) => !highlight.has(cellKey(f.properties.h3_id))).length : 0));
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData(withColors(hexes));
+    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData(withColors(hexes, highlight));
     if (hexes?.resolution) containerRef.current?.setAttribute("data-hex-res", String(hexes.resolution));
     containerRef.current?.setAttribute("data-hex-count", String(hexes?.count ?? 0));
-  }, [hexes]);
+  }, [hexes, highlight]);
 
   useEffect(() => {
     selRef.current = selected;
@@ -480,6 +494,19 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
     if (!map || !flyTo) return;
     const mobile = window.matchMedia("(max-width: 767px)").matches;
     const h = map.getContainer().clientHeight;
+    const { bounds } = flyTo;
+    if (bounds) {
+      const padding = mobile
+        ? { top: 130, bottom: Math.round(h * 0.55) + 20, left: 24, right: 24 }
+        : { top: 90, bottom: 60, left: flyTo.leftOpen ? 370 : 60, right: 60 };
+      const cam = map.cameraForBounds(bounds, { padding, maxZoom: 15 });
+      if (cam) {
+        const to = { center: cam.center, zoom: Math.max(cam.zoom ?? FINE_ZOOM, FINE_ZOOM), bearing: 0 };
+        if (prefersReducedMotion()) map.jumpTo(to);
+        else map.flyTo({ ...to, speed: 1.4, curve: 1.42, essential: false });
+        return;
+      }
+    }
     const opts = {
       center: [flyTo.point.lon, flyTo.point.lat] as [number, number],
       zoom: Math.max(map.getZoom(), mobile ? 14 : 15),

@@ -31,7 +31,11 @@ import {
   type Weights,
 } from "@/lib/weights";
 import dynamic from "next/dynamic";
-import type { MapMarker } from "./MapView";
+import type { FlyTarget, MapMarker } from "./MapView";
+import { FINDER, findPlaces } from "@/lib/finder/client";
+import type { Area } from "@/lib/finder/engine";
+import type { FinderReply } from "@/lib/finder/host";
+import { hasRules, NO_RULES, rulesFromParams, rulesToParams, type Rules } from "@/lib/finder/rules";
 import { getHexes } from "@/lib/hexCache";
 import SearchBox, { type SearchBoxHandle } from "./SearchBox";
 import ScoreCard from "./ScoreCard";
@@ -49,8 +53,9 @@ const MapView = dynamic(() => import("./MapView"), { ssr: false, loading: () => 
 const CompareCard = dynamic(() => import("./CompareCard"), { ssr: false, loading: () => <ScoreCardSkeleton /> });
 const ShortcutsDialog = dynamic(() => import("./ShortcutsDialog"), { ssr: false });
 const Onboarding = dynamic(() => import("./Onboarding"), { ssr: false });
+const FinderPanel = dynamic(() => import("./FinderPanel"), { ssr: false });
 const SavedPanel = dynamic(() => import("./SavedPanel"), { ssr: false });
-import { locationTitle, placeKey, round } from "@/lib/format";
+import { locationTitle, num, placeKey, round } from "@/lib/format";
 import { summarize } from "@/lib/explain";
 import { startMapAfterDialog } from "@/lib/mapWarmup";
 import { useTheme } from "@/lib/theme";
@@ -96,6 +101,10 @@ function onboardingOpenInitial(): boolean {
   return readFlag(STORAGE.onboarded) !== "1";
 }
 
+function samePoint(a?: LatLon | null, b?: LatLon | null): boolean {
+  return !!a && !!b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
+}
+
 function slugify(s: string): string {
   return (
     s
@@ -112,6 +121,8 @@ function slugify(s: string): string {
       .replace(/^-|-$/g, "") || "yer"
   );
 }
+
+type LeftPanel = "weights" | "saved" | "finder";
 
 const WAKE_AFTER_MS = 2500;
 const WAKE_GIVE_UP_MS = 150000;
@@ -252,23 +263,19 @@ function MapApp({ info }: { info: Info }) {
   const [score, setScore] = useState<ScoreResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(initialPoint !== null || initialCmp.length > 0);
-  const [weightsOpen, setWeightsOpenState] = useState(false);
-  const [savedOpen, setSavedOpenState] = useState(false);
-  const setWeightsOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
-    setWeightsOpenState((o) => {
-      const n = typeof v === "function" ? v(o) : v;
-      if (n) setSavedOpenState(false);
-      return n;
-    });
-  }, []);
-  const setSavedOpen = useCallback((v: boolean | ((o: boolean) => boolean)) => {
-    setSavedOpenState((o) => {
-      const n = typeof v === "function" ? v(o) : v;
-      if (n) setWeightsOpenState(false);
-      return n;
-    });
-  }, []);
-  const [flyTo, setFlyTo] = useState<{ point: LatLon; seq: number } | null>(() => {
+  const [rules, setRules] = useState<Rules>(() => rulesFromParams(new URLSearchParams(searchParams.toString()), FINDER.minutes));
+  const [left, setLeft] = useState<LeftPanel | null>(() =>
+    hasRules(rules) && !((initialPoint || initialCmp.length) && window.matchMedia(MOBILE_QUERY).matches) ? "finder" : null,
+  );
+  const toggleLeft = useCallback((p: LeftPanel) => setLeft((o) => (o === p ? null : p)), []);
+  const closeLeft = useCallback(() => setLeft(null), []);
+  const finderOpen = left === "finder";
+  const filtering = hasRules(rules);
+  const [finder, setFinder] = useState<{ key: string; reply: FinderReply } | null>(null);
+  const [finderFailed, setFinderFailed] = useState<string | null>(null);
+  const [finderRetry, setFinderRetry] = useState(0);
+  const [halfSeq, setHalfSeq] = useState(0);
+  const [flyTo, setFlyTo] = useState<FlyTarget | null>(() => {
     const p = initialCmp[0] ?? initialPoint;
     return p ? { point: p, seq: 1 } : null;
   });
@@ -294,8 +301,29 @@ function MapApp({ info }: { info: Info }) {
   const hexKey = JSON.stringify([debView, effWeights, hexRetry]);
   const hexLoading = hexVisible && validWeights && debView !== null && hexKey !== hexLoadedKey;
 
+  const effRules = useDebounced(rules, 60);
+  const finderKey = validWeights && (finderOpen || filtering) ? JSON.stringify([effRules, effWeights, finderRetry]) : null;
+  useEffect(() => {
+    if (finderKey === null) return;
+    let live = true;
+    findPlaces(effRules, effWeights)
+      .then((reply) => {
+        if (!live) return;
+        setFinder({ key: finderKey, reply });
+        setFinderFailed(null);
+      })
+      .catch(() => {
+        if (live) setFinderFailed(finderKey);
+      });
+    return () => {
+      live = false;
+    };
+  }, [finderKey, effRules, effWeights]);
+  const highlight = useMemo(() => (filtering && finder ? new Set(finder.reply.keys) : null), [filtering, finder]);
+
   useEffect(() => {
     const p = weightsToParams(effWeights, defaults, new URLSearchParams(window.location.search));
+    rulesToParams(rules, p);
     if (hexVisible) p.delete("hex");
     else p.set("hex", "0");
     if (basemap === "sat") p.set("base", "sat");
@@ -315,7 +343,7 @@ function MapApp({ info }: { info: Info }) {
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults, hexVisible, basemap, point, pointName, compareMode, cmpPoints]);
+  }, [effWeights, defaults, rules, hexVisible, basemap, point, pointName, compareMode, cmpPoints]);
 
   useEffect(() => {
     try {
@@ -338,7 +366,7 @@ function MapApp({ info }: { info: Info }) {
         setShortcutsOpen(true);
         return;
       }
-      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyC: "compare", KeyL: "locate", KeyS: "saved", KeyB: "basemap" };
+      const map: Record<string, string> = { KeyH: "hex", KeyW: "weights", KeyF: "finder", KeyC: "compare", KeyL: "locate", KeyS: "saved", KeyB: "basemap" };
       const action = keyActions.current[map[e.code] ?? ""];
       if (action) {
         e.preventDefault();
@@ -414,8 +442,7 @@ function MapApp({ info }: { info: Info }) {
     (p: LatLon) => {
       setPanelOpen(true);
       if (window.matchMedia("(max-width: 767px)").matches) {
-        setWeightsOpen(false);
-        setSavedOpen(false);
+        closeLeft();
       }
       if (!compareMode) {
         setPoint(p);
@@ -427,7 +454,7 @@ function MapApp({ info }: { info: Info }) {
       }
       setCmpPoints([...cmpPoints, p]);
     },
-    [compareMode, cmpPoints, setWeightsOpen, setSavedOpen, toast],
+    [compareMode, cmpPoints, closeLeft, toast],
   );
 
   const onSearchSelect = useCallback(
@@ -548,6 +575,37 @@ function MapApp({ info }: { info: Info }) {
     setPanelOpen(next || point !== null || cmpPoints.length > 0);
   };
 
+  const openArea = (a: Area) => {
+    flySeq.current += 1;
+    setHalfSeq((n) => n + 1);
+    setFlyTo({ point: a.best, seq: flySeq.current, bounds: a.bounds, leftOpen: true });
+  };
+
+  const compareArea = (a: Area) => {
+    const now = compareMode ? cmpPoints : [];
+    if (now.some((p) => samePoint(p, a.best))) {
+      toast({ kind: "info", text: `${a.name} artıq müqayisədədir` });
+      return;
+    }
+    if (now.length >= MAX_COMPARE) {
+      toast({ kind: "info", text: `Ən çox ${MAX_COMPARE} yer müqayisə olunur. Yeni yer üçün birini silin.` });
+      return;
+    }
+    setCompareMode(true);
+    setCmpPoints([...now, a.best]);
+    if (!compareMode) setCmpData([]);
+    setPanelOpen(true);
+    toast({ kind: "success", text: `${a.name} müqayisəyə əlavə edildi (${now.length + 1}/${MAX_COMPARE})` });
+  };
+
+  const onShareFinder = async () => {
+    const q = weightsToParams(effWeights, defaults, new URLSearchParams());
+    rulesToParams(rules, q);
+    const r = await shareOrCopy(`${window.location.origin}/?${q}`, "Məhəllə Balı: mənə uyğun yer", "Bu şərtlərə uyğun ərazilər").catch(() => null);
+    if (r === "copied") toast({ kind: "success", text: "Şərtlərin linki kopyalandı" });
+    else if (r === null) toast({ kind: "error", text: "Linki kopyalamaq alınmadı" });
+  };
+
   const removeCmp = (i: number) => {
     setCmpPoints((ps) => ps.filter((_, j) => j !== i));
     setCmpData((ds) => ds.filter((_, j) => j !== i));
@@ -565,8 +623,9 @@ function MapApp({ info }: { info: Info }) {
   useEffect(() => {
     keyActions.current = {
       hex: toggleHexes,
-      weights: () => setWeightsOpen((o) => !o),
-      saved: () => setSavedOpen((o) => !o),
+      weights: () => toggleLeft("weights"),
+      saved: () => toggleLeft("saved"),
+      finder: () => toggleLeft("finder"),
       compare: toggleCompare,
       locate,
       ...(satelliteAvailable ? { basemap: () => setBasemap(basemap === "sat" ? "map" : "sat") } : {}),
@@ -578,8 +637,6 @@ function MapApp({ info }: { info: Info }) {
     return point ? [{ id: "P", label: "•", point }] : [];
   }, [compareMode, point, cmpPoints]);
 
-  const samePoint = (a?: LatLon | null, b?: LatLon | null) =>
-    !!a && !!b && Math.abs(a.lat - b.lat) < 1e-6 && Math.abs(a.lon - b.lon) < 1e-6;
   const cardData = loading && score && !samePoint(score.query, point) ? null : score;
 
   const announce = useMemo(() => {
@@ -607,7 +664,7 @@ function MapApp({ info }: { info: Info }) {
           reason={mapFailure}
           onLocate={locate}
           locating={locating}
-          leftOpen={weightsOpen || savedOpen}
+          leftOpen={left !== null}
           right={!panelOpen ? "none" : compareMode ? "compare" : "card"}
         />
       ) : mapEnabled ? (
@@ -619,6 +676,7 @@ function MapApp({ info }: { info: Info }) {
         showHexes={hexVisible}
         selected={selectedGeom}
         markers={markers}
+        highlight={highlight}
         flyTo={flyTo}
         onBoundsChange={onBoundsChange}
         onMapClick={pick}
@@ -638,7 +696,7 @@ function MapApp({ info }: { info: Info }) {
         {announce}
       </div>
       <header data-app-header className="safe-top absolute inset-x-0 top-0 z-(--z-header) flex flex-col gap-2 p-3 md:flex-row md:items-start md:p-4">
-        <div className="flex items-center gap-2 md:min-w-0 md:max-w-[30rem] md:flex-1">
+        <div className="flex items-center gap-2 md:min-w-0 md:max-w-[38rem] md:flex-1">
           <Link
             href="/haqqinda"
             className="hidden h-11 shrink-0 items-center gap-2 rounded-xl bg-surface px-3 text-sm font-bold text-fg shadow-md hover:bg-surface-2 sm:flex"
@@ -650,12 +708,27 @@ function MapApp({ info }: { info: Info }) {
             <span className="md:max-xl:sr-only">Məhəllə Balı</span>
           </Link>
           <SearchBox ref={searchRef} onSelect={onSearchSelect} />
+          <button
+            type="button"
+            onClick={() => toggleLeft("finder")}
+            aria-pressed={finderOpen}
+            aria-keyshortcuts="f"
+            title="Mənə uyğun yer tap (F)"
+            className="tool relative shrink-0"
+            data-testid="toggle-finder"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 5h18l-7 8v6l-4 2v-8z" />
+            </svg>
+            <span className="max-xl:sr-only">Uyğun yer</span>
+            {filtering && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-current" aria-hidden="true" />}
+          </button>
         </div>
         <nav className="flex shrink-0 items-center gap-2" aria-label="Xəritə alətləri">
           <button
             type="button"
-            onClick={() => setWeightsOpen((o) => !o)}
-            aria-pressed={weightsOpen}
+            onClick={() => toggleLeft("weights")}
+            aria-pressed={left === "weights"}
             aria-keyshortcuts="w"
             title="Çəkilər (W)"
             className="tool"
@@ -703,8 +776,8 @@ function MapApp({ info }: { info: Info }) {
           </button>
           <button
             type="button"
-            onClick={() => setSavedOpen((o) => !o)}
-            aria-pressed={savedOpen}
+            onClick={() => toggleLeft("saved")}
+            aria-pressed={left === "saved"}
             aria-keyshortcuts="s"
             title="Saxlanılanlar (S)"
             className="tool"
@@ -740,14 +813,14 @@ function MapApp({ info }: { info: Info }) {
         />
       )}
 
-      {!point && !cmpPoints.length && !panelOpen && !weightsOpen && !savedOpen && (
+      {!point && !cmpPoints.length && !panelOpen && left === null && (
         <div className={`absolute top-32 left-3 z-(--z-overlay) md:top-20 md:left-4 md:w-[26rem] ${satelliteAvailable ? "max-md:right-16" : "max-md:right-3"}`}>
           <SampleSearches onPick={runSample} busy={sampleBusy} hasMap={!mapFailure} />
           <Footer compact className="mt-2 w-fit md:hidden" />
         </div>
       )}
 
-      {!panelOpen && !weightsOpen && !savedOpen && (
+      {!panelOpen && left === null && (
         <Footer compact className="absolute bottom-8 left-1/2 z-(--z-overlay) -translate-x-1/2 max-md:hidden" />
       )}
 
@@ -755,24 +828,41 @@ function MapApp({ info }: { info: Info }) {
 
       {onboardingOpen && <Onboarding open={onboardingOpen} onClose={closeOnboarding} onShown={onOnboardingShown} />}
 
-      {weightsOpen && (
-        <Panel label="Çəkilər" closeLabel="Çəkiləri bağla" onClose={() => setWeightsOpen(false)} desktopClassName="top-20 left-4 w-80" testId="weights-panel">
+      {left === "weights" && (
+        <Panel label="Çəkilər" closeLabel="Çəkiləri bağla" onClose={closeLeft} desktopClassName="top-20 left-4 w-80" testId="weights-panel">
           <WeightPanel weights={weights} onChange={setWeight} onSet={setWeights} />
         </Panel>
       )}
 
-      {savedOpen && (
-        <Panel label="Saxlanılanlar" closeLabel="Saxlanılanları bağla" onClose={() => setSavedOpen(false)} desktopClassName="top-20 left-4 w-80" testId="saved-sheet">
+      {finderOpen && (
+        <Panel label="Mənə uyğun yer tap" closeLabel="Süzgəci bağla" onClose={closeLeft} desktopClassName="top-20 left-4 w-80" testId="finder-panel" halfSeq={halfSeq}>
+          <FinderPanel
+            rules={rules}
+            onChange={setRules}
+            reply={finder?.reply ?? null}
+            pending={finderKey !== null && finder?.key !== finderKey}
+            failed={finderFailed !== null && finderFailed === finderKey}
+            onRetry={() => setFinderRetry((n) => n + 1)}
+            onArea={openArea}
+            onScore={(a) => flyAndPick(a.best)}
+            onCompare={compareArea}
+            onShare={onShareFinder}
+          />
+        </Panel>
+      )}
+
+      {left === "saved" && (
+        <Panel label="Saxlanılanlar" closeLabel="Saxlanılanları bağla" onClose={closeLeft} desktopClassName="top-20 left-4 w-80" testId="saved-sheet">
           <SavedPanel
             onOpen={(p) => {
-              if (mobile) setSavedOpen(false);
+              if (mobile) closeLeft();
               flyAndPick(p);
             }}
           />
         </Panel>
       )}
 
-      {panelOpen && !(mobile && (weightsOpen || savedOpen)) && (
+      {panelOpen && !(mobile && left !== null) && (
         <Panel
           label={compareMode ? "Müqayisə" : "Bal kartı"}
           closeLabel={compareMode ? "Müqayisəni bağla" : "Bal kartını bağla"}
@@ -807,7 +897,15 @@ function MapApp({ info }: { info: Info }) {
       )}
 
       {hexVisible && !mapFailure && (
-        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:left-4 ${satelliteAvailable ? "md:bottom-[5.25rem]" : "md:bottom-8"} ${panelOpen || weightsOpen || savedOpen ? "hidden md:block" : ""}`}>
+        <div className={`absolute bottom-14 left-3 z-(--z-overlay) md:left-4 ${satelliteAvailable ? "md:bottom-[5.25rem]" : "md:bottom-8"} ${panelOpen || left !== null ? "hidden md:block" : ""}`}>
+          {filtering && finder && (
+            <div className="mb-2 flex w-fit items-center gap-2 rounded-xl bg-surface/95 py-1 pr-1 pl-3 text-xs text-fg shadow-md" data-testid="finder-chip">
+              <span className="tnum">Süzgəc: {num(finder.reply.cells)} hexagon</span>
+              <button type="button" className="btn btn-ghost btn-sm min-h-11" onClick={() => setRules(NO_RULES)}>
+                Təmizlə
+              </button>
+            </div>
+          )}
           <Legend />
         </div>
       )}

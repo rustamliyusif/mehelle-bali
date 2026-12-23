@@ -773,6 +773,95 @@ async function weightsShareDownload(browser, errors) {
   await ctx.close();
 }
 
+async function finder(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const files = [];
+  ctx.on("request", (r) => /\/data\/finder-/.test(r.url()) && files.push(r.url()));
+  const ready = () => page.waitForSelector('[data-testid="finder"][data-ready="1"]', { timeout: 30000 });
+  const count = async () => Number((await page.textContent('[data-testid="finder-count"]')).match(/\(([\d\s\u00a0]+) hexagon/)?.[1].replace(/\D/g, "") ?? -1);
+  const settled = async () => {
+    await page.waitForTimeout(150);
+    await ready();
+  };
+  await page.goto(BASE);
+  await mapIdle(page);
+  assert(files.length === 0, "süzgəc: panel açılmayınca dəqiqələr faylı yüklənmir");
+  await page.keyboard.press("f");
+  await ready();
+  assert(files.length === 1, "süzgəc: F qısayolu paneli açır, dəqiqələr faylı bir dəfə yüklənir");
+  assert((await page.locator('[data-testid^="finder-raion-"]').count()) === 13 && !(await page.isVisible('[data-testid="finder-results"]')), "süzgəc: 13 ərazi seçimi var, şərtsiz nəticə göstərilmir");
+  await page.click('[data-testid="finder-profile-carfree"]');
+  await settled();
+  const all = await count();
+  assert(all > 0 && (await page.getAttribute('[data-testid="finder-metro-15"]', "aria-pressed")) === "true", `süzgəc: «Maşınsız həyat» şərtləri doldurur (${all} hexagon)`);
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="map"]').dataset.dimmed) > 0);
+  assert(true, "süzgəc: uyğun olmayan hexagonlar xəritədə solğunlaşır");
+  assert((await page.locator('[data-testid="finder-area"]').count()) === 10 && /metroya \d+(–\d+)? dəq/.test(await page.textContent('[data-testid="finder-why"] >> nth=0')), "süzgəc: ən yaxşı 10 ərazi və səbəbi göstərilir");
+  await page.click('[data-testid="finder-metro-5"]');
+  await settled();
+  const near = await count();
+  assert(near < all, `süzgəc: metro 15 → 5 dəq nəticəni daraldır (${all} → ${near})`);
+  assert(/uygun=metro(:|%3A)5/.test(page.url()), "süzgəc: şərtlər URL-dədir");
+  await page.click('[data-testid="finder-share"]');
+  await toastWith(page, "kopyalandı");
+  const other = await ctx.newPage();
+  await other.goto(await page.evaluate(() => navigator.clipboard.readText()));
+  await other.waitForSelector('[data-testid="finder"][data-ready="1"]', { timeout: 30000 });
+  assert((await other.textContent('[data-testid="finder-count"]')) === (await page.textContent('[data-testid="finder-count"]')), "süzgəc: paylaşılan link eyni nəticəni açır");
+  await other.close();
+  const seq = await page.evaluate(() => document.querySelector('[data-testid="map"]').dataset.hexCount);
+  await page.click('[data-testid="finder-area-open"] >> nth=0');
+  await page.waitForFunction((n) => document.querySelector('[data-testid="map"]').dataset.hexCount !== n && document.querySelector('[data-testid="map"]').dataset.hexRes === "10", seq, { timeout: 20000 });
+  assert(true, "süzgəc: əraziyə klik xəritəni ora aparır");
+  await page.click('[data-testid="finder-compare"] >> nth=0');
+  await page.click('[data-testid="finder-compare"] >> nth=1');
+  await page.waitForFunction(() => /cmp=.+(;|%3B)/.test(location.search));
+  await page.waitForSelector('[data-testid="compare-card"]');
+  assert(true, "süzgəc: iki ərazi müqayisəyə əlavə olunur");
+  await page.click('[data-testid="finder-reset"]');
+  await page.fill('[data-testid="finder-heat"]', "50");
+  await settled();
+  assert(/\d hexagon qalan şərtlərə uyğundur, amma istilik datası olmadığı üçün/.test(await page.textContent('[data-testid="finder-missing"]')), "süzgəc: data olmayan hexagonlar uyğun sayılmır, sayı göstərilir");
+  await page.goto(`${BASE}/?uygun=metro:5,quiet:95,green:95,heat:90`);
+  await ready();
+  assert(/→|ləğv/.test(await page.textContent('[data-testid="finder-relax-text"]')), "süzgəc: boş nəticədə ən çox yer açan şərt deyilir");
+  await page.click('[data-testid="finder-relax"]');
+  await settled();
+  assert((await count()) > 0, "süzgəc: təklif olunan yumşaltma nəticə verir");
+  await page.goto(`${BASE}/?uygun=metro:7,foo:3,quiet:abc,raion:<x>`);
+  await mapIdle(page);
+  assert(!/uygun/.test(page.url()), "süzgəc: yanlış URL parametrləri atılır");
+  await ctx.close();
+
+  const m = await browser.newContext({ ...devices["iPhone 13"], reducedMotion: "reduce" });
+  await m.addInitScript(ONBOARDED);
+  const phone = await m.newPage();
+  phone.on("pageerror", (e) => errors.push(e.message));
+  const cdp = await m.newCDPSession(phone);
+  await phone.goto(BASE);
+  await mapIdle(phone);
+  await phone.tap('[data-testid="toggle-finder"]');
+  await phone.waitForSelector('[data-testid="finder"][data-ready="1"]', { timeout: 30000 });
+  assert((await phone.getAttribute('[data-testid="finder-panel"]', "data-sheet")) === "1", "süzgəc mobil: aşağıdan vərəq açılır");
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const slow = [];
+  for (const id of ["family", "calm", "carfree", "student"]) {
+    await phone.evaluate((k) => document.querySelector(`[data-testid="finder-profile-${k}"]`).click(), id);
+    await phone.waitForTimeout(500);
+    await phone.waitForSelector('[data-testid="finder"][data-ready="1"]');
+    slow.push(Number(await phone.getAttribute('[data-testid="finder"]', "data-ms")));
+  }
+  assert(Math.max(...slow) < 200, `süzgəc mobil: hesablama 200 ms-dən tezdir (${slow.join(", ")} ms)`);
+  await phone.evaluate(() => document.querySelector('[data-testid="finder-area-open"]').click());
+  await phone.waitForTimeout(600);
+  assert((await phone.getAttribute('[data-testid="finder-panel"]', "data-snap")) === "half", "süzgəc mobil: ərazi seçiləndə xəritə görünən qalır");
+  assert(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll("header nav > *, header [data-testid=toggle-finder]")].every((n) => n.getBoundingClientRect().right <= innerWidth)), "süzgəc mobil: alət düymələri ekrana sığır");
+  await m.close();
+}
+
 async function screenshots(browser) {
   fs.mkdirSync(OUT, { recursive: true });
   const shots = [
@@ -805,7 +894,7 @@ async function screenshots(browser) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, finder, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

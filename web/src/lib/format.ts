@@ -57,3 +57,7 @@ export function locationSubtitle(r: Named, name?: string | null): string {
 export function placeKey(p: { lat: number; lon: number }): string {
   return `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 }
+
+export function num(n: number): string {
+  return String(n).replace(/\B(?=(\d{3})+$)/g, " ");
+}

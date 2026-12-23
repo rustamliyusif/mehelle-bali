@@ -181,6 +181,9 @@ jobs:
       - name: 09 validation
         run: pipeline/measure.sh 09_validation
 
+      - name: 10 places
+        run: pipeline/measure.sh 10_places
+
       - name: 12 static site data
         run: pipeline/measure.sh 12_static
 

@@ -20,16 +20,23 @@ function BottomSheet({
   label,
   onClose,
   initial,
+  halfSeq = 0,
   children,
   testId,
 }: {
   label: string;
   onClose: () => void;
   initial: Snap;
+  halfSeq?: number;
   children: React.ReactNode;
   testId?: string;
 }) {
   const [snap, setSnap] = useState<Snap>(initial);
+  const [seenHalf, setSeenHalf] = useState(halfSeq);
+  if (seenHalf !== halfSeq) {
+    setSeenHalf(halfSeq);
+    setSnap("half");
+  }
   const [drag, setDrag] = useState<number | null>(null);
   const [heights, setHeights] = useState<Record<Snap, number> | null>(() => (typeof window === "undefined" ? null : snapHeights()));
   const start = useRef<{ y: number; h: number; t: number } | null>(null);
@@ -143,6 +150,7 @@ export default function Panel({
   onClose,
   desktopClassName,
   initialSnap = "half",
+  halfSeq,
   closeLabel,
   children,
   testId,
@@ -151,6 +159,7 @@ export default function Panel({
   onClose: () => void;
   desktopClassName: string;
   initialSnap?: Snap;
+  halfSeq?: number;
   closeLabel: string;
   children: React.ReactNode;
   testId?: string;
@@ -165,7 +174,7 @@ export default function Panel({
   );
   if (mobile) {
     return (
-      <BottomSheet label={label} onClose={onClose} initial={initialSnap} testId={testId}>
+      <BottomSheet label={label} onClose={onClose} initial={initialSnap} halfSeq={halfSeq} testId={testId}>
         <div className="relative pb-[calc(var(--safe-bottom)+16px)]">
           {close}
           {children}

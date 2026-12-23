@@ -16,6 +16,7 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
     title: "Xəritə",
     items: [
       { keys: ["H"], label: "Hexagon qatını göstər / gizlət" },
+      { keys: ["F"], label: "Mənə uyğun yer tap" },
       { keys: ["W"], label: "Çəkilər paneli" },
       { keys: ["C"], label: "Müqayisə rejimi" },
       { keys: ["S"], label: "Saxlanılanlar" },

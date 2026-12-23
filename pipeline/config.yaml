@@ -233,3 +233,29 @@ overture:
   buildings:
     exclude_datasets: [OpenStreetMap]
     min_area_m2: 15
+
+places:
+  types: [city, town, village, suburb, quarter, neighbourhood, hamlet]
+  exclude: [Bakı, Sumqayıt]
+  generic_suffixes: [qesebesi, qesebe]
+  lower_words: [Qəsəbəsi, Bağları, Massivi, Məhəlləsi, Yaşayış, Sahəsi]
+  merge_m: 3000
+  point_radius_m: 1000
+  min_cells: 12
+  max_low_share: 0.5
+  neighbours: 6
+  metro_label_min: 20
+  notable_diff: 8
+  part_min_cells: 3
+
+finder:
+  minutes: [5, 10, 15, 20]
+  split_cells: 150
+  small_cells: 3
+  top: 10
+  relax_score: 10
+  profiles:
+    - {id: student, label: Tələbə, description: "Metro, avtobus və market yaxındır", rules: {metro: 15, bus: 5, market: 5}}
+    - {id: family, label: Uşaqlı ailə, description: "Məktəb, bağça və park yaxındır, küçə çox səs-küylü deyil", rules: {school: 10, kindergarten: 10, park: 15, quiet: 50}}
+    - {id: calm, label: Sakit həyat, description: "Səs-küydən uzaq, yaşıl ərazi, market yaxındır", rules: {quiet: 80, green: 60, market: 10}}
+    - {id: carfree, label: Maşınsız həyat, description: "Metro, avtobus, market, aptek və poliklinika piyada məsafədədir", rules: {metro: 15, bus: 10, market: 5, pharmacy: 10, clinic: 15}}

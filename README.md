@@ -25,7 +25,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 
 Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. `pipeline/12_static.py` onları `web/public/data/manifest.json`-a ixrac edir, frontend oradan oxuyur (API rejimində `GET /`).
 
-Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13), canlı sayt düzəlişləri (14).
+Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13), canlı sayt düzəlişləri (14), uyğun yer süzgəci (15).
 
 ## Struktur
 
@@ -75,7 +75,7 @@ cd web && npm run e2e
 
 e2e testi frontend-in `:3000`-da işlədiyini gözləyir və backend-ə (onrender.com, `:8000`) gedən sorğuları bloklayır. API rejimində build üçün: `E2E_DATA_MODE=api`.
 
-Pipeline-ı sıfırdan işlətmək üçün skriptlər `pipeline/01_fetch_osm.py`-dan `pipeline/09_validation.py`-a qədər, sonda isə saytın statik faylları üçün `pipeline/12_static.py` işlədilir (`uv run python pipeline/<skript>.py`). Xam data `data/raw`-a yüklənir və git-ə düşmür.
+Pipeline-ı sıfırdan işlətmək üçün skriptlər `pipeline/01_fetch_osm.py`-dan `pipeline/09_validation.py`-a qədər, sonra məhəllə təqsimatı üçün `pipeline/10_places.py`, sonda isə saytın statik faylları üçün `pipeline/12_static.py` işlədilir (`uv run python pipeline/<skript>.py`). Xam data `data/raw`-a yüklənir və git-ə düşmür.
 
 Deploy (Railway + Vercel): `docs/10-deploy.md`.
 

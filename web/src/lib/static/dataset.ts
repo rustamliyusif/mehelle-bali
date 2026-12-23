@@ -1,5 +1,6 @@
 import type { HexFeatureCollection, Info, LatLon, Reliability, ScoreResponse } from "../api.ts";
 import { COMPONENT_KEYS, type ComponentKey, type Weights } from "../weights.ts";
+import type { FinderConfig } from "../finder/rules.ts";
 import { explanationLines, type Facts } from "./explanations.ts";
 import { blend, effectivePct, extremes, round1, roundEven, weightsPct, type Scores } from "./scoring.ts";
 
@@ -21,6 +22,8 @@ export interface Manifest {
   agg: string;
   scores: string;
   cover: string;
+  finder: string;
+  finderConfig: FinderConfig;
   r10: Record<string, [string, number, number, number, number]>;
   info: Info;
 }
