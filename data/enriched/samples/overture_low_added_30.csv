@@ -1,0 +1,31 @@
+id,cat,name,category,confidence,label,checked_at,result
+b138fe47-52b3-4f32-a771-305dec15ed10,market,Axşam Bazarı,grocery_store,0.499,correct,2026-12-23,added
+f198e78b-37ad-4319-9ca0-fbfec5fa1e3e,market,Neptun,grocery_store,0.585,correct,2026-12-23,added
+308bf476-ae05-4b7d-a972-77d8bdd2aa07,pharmacy,Elit Aptek 8mikrorayon,pharmacy,0.572,correct,2026-12-23,added
+ea5eb465-3d16-4e09-a86a-c93d8fa74b85,clinic,Merkezi Neftchiler Xestexanasi,hospital,0.571,correct,2026-12-23,added
+724ad2cf-5439-4b49-863d-e008cea4b018,market,Bravo,grocery_store,0.473,correct,2026-12-23,added
+34c95736-20fe-41a5-b276-ba4beb681f15,market,Göyçə,grocery_store,0.531,correct,2026-12-23,added
+8998f1a5-3604-441a-8334-a2d8881fd353,pharmacy,Kanon aptek,pharmacy,0.535,correct,2026-12-23,added
+29c30b3c-f0f9-43f7-aaa9-f4dabd5f485b,market,I'm Honey,grocery_store,0.407,unclear,2026-12-23,added
+8e675195-0425-4306-a4bf-44de015763d5,clinic,Briut Tibb Mərkəzi,hospital,0.521,correct,2026-12-23,added
+78684c5c-aa06-4c8c-b508-d691c3200094,pharmacy,Zirve Aptek,pharmacy,0.464,correct,2026-12-23,added
+1aefaff8-39fe-4b02-a3eb-1129393f4b7e,park,Kahveci Parke,park,0.517,wrong,2026-12-23,added
+6a8aa820-4b24-4dfd-9c71-26da2a783ddb,market,Malbora,convenience_store,0.543,correct,2026-12-23,added
+37b8c05e-7e9f-4330-b014-0bf4dae124af,park,Military Trophies Park,park,0.501,correct,2026-12-23,added
+dcc0d3f9-71c5-4f55-b2d3-d384981ecc8a,clinic,26no poliklinika,health_care,0.591,correct,2026-12-23,added
+8a91b1e8-77c7-4a46-9cf0-28e1cb16fcf1,market,Qrand Supermarket,grocery_store,0.518,correct,2026-12-23,added
+f05ab7cf-3c96-4fc1-adc7-8c1eea348f09,kindergarten,Uğur Böcəyi Uşaq Bağçası və İnkişaf Mərkəzi,preschool,0.574,correct,2026-12-23,added
+c097f6cd-f1f0-4503-900d-8e653e7237fe,pharmacy,Avis Apteklər Şəbəkəsi,pharmacy,0.537,unclear,2026-12-23,added
+18d53d72-f09a-443e-afdf-03a152f646dc,clinic,Bona Dea Hospital Qaraciyər və Böyrək Transplantasiyası  Mərkəzi,hospital,0.562,correct,2026-12-23,added
+f5c033de-7066-4de5-9ff9-5c92f15f2a77,school,Dovlet Demir Yolu Liseyi,school,0.534,correct,2026-12-23,added
+4368eb6a-3814-4619-9448-e1fe2a476f68,pharmacy,Deva Aptek,pharmacy,0.427,correct,2026-12-23,added
+8d6a676d-61d4-4638-a20a-debf5bd6c80c,park,Xətai park uşaq meydançası,park,0.546,unclear,2026-12-23,added
+7978c298-f183-472c-b82a-d85378b42dd4,clinic,44 nömrəli Şəhər Poliklinikası,,0.545,correct,2026-12-23,added
+9db0aa1a-3724-40af-b210-1c9762cc49af,kindergarten,Yegane_Usaq_Bagcasi,preschool,0.569,correct,2026-12-23,added
+f764e12b-736d-4a3f-9bc3-842766e61f90,park,Boyuk Shor Park,park,0.524,correct,2026-12-23,added
+00e70639-d826-442d-9208-a71703838019,market,Balli Suraxani,convenience_store,0.555,correct,2026-12-23,added
+c07902ea-6445-463f-9dc5-24217ff278e8,market,Nicat Market,grocery_store,0.519,correct,2026-12-23,added
+134f3b50-58ff-46e6-9916-f1acc2eafb5f,clinic,BakuMedicalPlaza dogum shobesi,hospital,0.439,correct,2026-12-23,added
+010dab15-8b9a-4dd5-b7da-8a1b12c8fd91,school,Элитарная гимназия,high_school,0.477,correct,2026-12-23,added
+9ccf514a-2310-41f8-9feb-f75f47222db3,market,Makromart,grocery_store,0.524,correct,2026-12-23,added
+9afd2ea2-7d88-4a85-8ed6-51ba8979be62,market,Colpa,grocery_store,0.539,correct,2026-12-23,added

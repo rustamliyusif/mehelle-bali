@@ -1,0 +1,25 @@
+id,cat,name,category,confidence,label,checked_at,result
+df17c33e-8293-47b0-bd99-dc9b76c1f810,kindergarten,PREDU uşaq bağçası,education,0.982,correct,2026-12-23,added
+e52a3cdf-05aa-476c-b5f8-2c784d878493,kindergarten,PREDU uşaq bağçası,education,0.982,correct,2026-12-23,added
+ed439743-80ed-44bc-9c54-3ff1c7fcac68,market,Bravo Supermarket Azerbaijan,shopping,0.978,correct,2026-12-23,added
+d6ab260f-6633-4d78-ad6a-8806b77f8322,kindergarten,Magic Land Uşaq Bağçası,education,0.964,correct,2026-12-23,added
+e1e08254-ae45-4c2c-a3df-281bf067b71a,kindergarten,Deniz Usaq bagcasi,social_or_community_service,0.952,correct,2026-12-23,added
+c13d165a-429e-42a0-8027-a2cba5c0ef89,market,Bravo Supermarket Azerbaijan,shopping,0.934,correct,2026-12-23,added
+51306b59-8bc3-4e2c-a25c-d5bacd6087d7,kindergarten,Cahan Uşaq Bağçası,education,0.924,correct,2026-12-23,added
+6e270069-37d7-4196-938a-d6976ed35366,market,Bravo Supermarket Azerbaijan,shopping,0.83,correct,2026-12-23,added
+fc35e227-4e7c-477c-a08d-086ba48c9576,clinic,Demiryol poliklinikası,doctors_office,0.826,correct,2026-12-23,added
+d26393d5-3680-4d9d-abf3-ec788df12b91,kindergarten,Göyərçin - uşaq bağçası,college_university,0.815,correct,2026-12-23,added
+2870feda-568e-456b-83e4-1723e048dfde,market,Supermarket,shopping,0.795,correct,2026-12-23,added
+efa52806-be99-49af-8af1-615d79895300,clinic,K. Mehmandarov adına Şuşa rayon mərkəzi xəstəxanası,outpatient_care_facility,0.784,correct,2026-12-23,added
+31ef0429-373c-43ad-b4af-a70d5a600cd2,kindergarten,Kaspi Kids Uşaq Bağçası - Neftçilər,education,0.774,correct,2026-12-23,added
+f322981b-939c-4301-897a-50acb04fddfb,market,Bravo Hipermarket,superstore,0.77,correct,2026-12-23,added
+f7f916e7-0aad-4869-9625-1ee9cd830c50,kindergarten,AyŞən Uşaq Bağçası,education,0.732,correct,2026-12-23,added
+1eb2212a-b3bc-4056-ae61-f66a056d7bb1,kindergarten,AyŞən Uşaq Bağçası,education,0.72,correct,2026-12-23,added
+ad8511a8-2c79-42ac-b95c-dc2b8e06002d,kindergarten,AyŞən Uşaq Bağçası,education,0.72,correct,2026-12-23,added
+d4275569-6832-4322-9f16-bf3e2ab93fac,market,Bravo Supermarket Azerbaijan,shopping,0.681,correct,2026-12-23,added
+4156c532-a27b-4f6c-9b0f-b6714f93b34e,market,Bravo,party_and_event_planning,0.677,correct,2026-12-23,added
+b6e0b95a-2f45-465c-956a-f0ace46cc2d1,kindergarten,Uşaq Bağçası,education,0.667,correct,2026-12-23,added
+dae34f48-23e8-4291-b920-d8ca9ecea547,market,Bravo Supermarket Azerbaijan,shopping,0.665,correct,2026-12-23,added
+324369cb-8d01-4718-95fc-e54d79f83470,market,Bazarstore bakixanov,food_and_drink,0.655,correct,2026-12-23,added
+571107c1-6376-4f07-90f0-09e7418e6bfd,pharmacy,Merkezi Aptek,health_care,0.622,correct,2026-12-23,added
+da3b8cea-b6ce-4deb-9cf6-c3e3c657d3e4,kindergarten,Gunes usaq bagcasi,community_and_government,0.614,correct,2026-12-23,added
