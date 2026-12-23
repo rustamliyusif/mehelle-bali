@@ -63,7 +63,11 @@ def opendata():
             continue
         for i, x in enumerate(p["resources"]):
             ext = (x.get("format") or "bin").lower()
-            f = get(x["url"], OUT / "opendata" / f"{slug}__{i}.{ext}")
+            try:
+                f = get(x["url"], OUT / "opendata" / f"{slug}__{i}.{ext}", tries=2)
+            except Exception as e:
+                info["files"].append({"url": x["url"], "error": str(e)[:200]})
+                continue
             info["files"].append({"file": f.name, "url": x["url"], "bytes": f.stat().st_size, "modified": x.get("last_modified") or x.get("created")})
     return out
 
@@ -186,12 +190,16 @@ def ghsl():
     return out
 
 
+def worldpop():
+    return {"files": [get(EC["worldpop"]["url"], OUT / "worldpop" / "pop.tif").name]}
+
+
 def wind():
     w = EC["wind"]
     return {"files": [get(w["url"].format(h=h), OUT / "wind" / f"ws{h}.tif").name for h in w["heights"]]}
 
 
-JOBS = {"opendata": opendata, "alltheplaces": alltheplaces, "overture": overture, "dem": dem, "worldcover": worldcover, "canopy": canopy, "ghsl": ghsl, "wind": wind}
+JOBS = {"opendata": opendata, "alltheplaces": alltheplaces, "overture": overture, "dem": dem, "worldcover": worldcover, "canopy": canopy, "ghsl": ghsl, "worldpop": worldpop, "wind": wind}
 
 
 def run(name: str) -> tuple[str, dict]:

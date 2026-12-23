@@ -15,6 +15,12 @@ opendata:
     - velosiped-zolaqlarinin-cografi-koordinatlari
     - velosiped-parkinq-menteqelerinin-cografi-koordinatlari
     - metro-cixislari-uzre-koordinatlar
+    - azerbaycanda-obyektler-ve-mekanlar
+    - ali-tehsil-muessiseleri
+    - azerbaycan-tehsil-sebekesine-qosulan-tehsil-muessiselerinin-siyahisi
+    - baki-seheri-uzre-fealiyyet-gosteren-internat-mektebleri
+    - utis-emrlesmeye-qosulan-mekteb-siyahisi
+    - bakubus-mmc-ye-mexsus-avtobus-marsrutlari-uzre-dayanacaqlarin-cografi-koordinatlari
 alltheplaces:
   latest: https://data.alltheplaces.xyz/runs/latest.json
 dem:
@@ -35,6 +41,45 @@ ghsl:
   layers:
     pop: GHS_POP_GLOBE_R2023A/GHS_POP_E2025_GLOBE_R2023A_4326_3ss/V1-0/tiles/GHS_POP_E2025_GLOBE_R2023A_4326_3ss_V1_0_{t}.zip
     height: GHS_BUILT_H_GLOBE_R2023A/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_4326_3ss/V1-0/tiles/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_4326_3ss_V1_0_{t}.zip
+worldpop:
+  url: https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2025/AZE/v1/100m/constrained/aze_pop_2025_CN_100m_R2025A_v1.tif
 wind:
   url: https://globalwindatlas.info/api/gis/country/AZE/wind-speed/{h}
   heights: [10, 50]
+layers:
+  osm:
+    university: {amenity: [university, college]}
+    hospital: {amenity: [hospital], healthcare: [hospital]}
+    cafe: {amenity: [cafe, restaurant, fast_food]}
+    gym: {leisure: [fitness_centre, sports_centre]}
+    bank: {amenity: [bank, atm]}
+    parking: {amenity: [parking]}
+    playground: {leisure: [playground]}
+    cycleway: {highway: [cycleway], cycleway: [lane, track], "cycleway:right": [lane, track], "cycleway:left": [lane, track], "cycleway:both": [lane, track]}
+    coastline: {natural: [coastline]}
+    industrial: {landuse: [industrial]}
+    oil: {man_made: [petroleum_well, pumpjack], industrial: [oil, oil_field, oilfield, petroleum, refinery, oil_refinery, wellsite, well_cluster]}
+    landfill: {landuse: [landfill], amenity: [waste_transfer_station]}
+    powerline: {power: [line]}
+  lines: [cycleway, coastline, powerline]
+  access: [university, hospital, cafe, gym, bank, parking, playground]
+  distance: [cycleway, coastline, industrial, oil, landfill, powerline]
+  max_distance_m: 5000
+  buffer_m: 2000
+  min_kv: 110
+  overture:
+    min_confidence: 0.6
+    categories:
+      university: [college_university]
+      hospital: [hospital, general_hospital]
+      cafe: [restaurant, cafe, coffee_shop, fast_food_restaurant, tea_room, "*_restaurant"]
+      gym: [gym, sport_or_fitness_facility, pilates_studio, yoga_studio]
+      bank: [bank, bank_or_credit_union, atm]
+      parking: [parking]
+      playground: [playground]
+    name_filters:
+      university: {require: [universitet, university, akademiya, academy, institut, institute, kollec, college], exclude: [kurs, course, tedris merkez, education center, language, dil, tehsil merkez]}
+      hospital: {require: [xestexana, hospital, bolnitsa, klinik merkez, hospital merkez]}
+      cafe: {exclude: [otel, hotel, sadliq, event]}
+      gym: {exclude: [federasiya, federation, school, mekteb]}
+      bank: {exclude: [qizil, lombard]}

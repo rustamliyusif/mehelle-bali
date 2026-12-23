@@ -37,14 +37,11 @@ jobs:
       - name: Fayl quruluşu
         run: |
           uv run --locked python -c "import sys; sys.path.insert(0,'pipeline'); import importlib; importlib.import_module('01_fetch_osm').load_boundary()"
-          uv run --locked python pipeline/21_enrich_fetch.py opendata alltheplaces ghsl wind
-          for f in data/raw/enrich/opendata/*; do echo "=== $f"; wc -c "$f"; case "$f" in *.kmz) unzip -p "$f" | head -c 1800;; *) head -c 1800 "$f";; esac; echo; done
-          python3 -c "
-          import json
-          for q in ['Elm və Təhsil Nazirliyi','Yerüstü Nəqliyyat','Metropoliten','Bakı','aptek','dərman','market','bank','parkinq','idman','park','küçə','ünvan','poçt','mədəniyyət','universitet','xəritə','GeoJSON','KMZ']:
-              import urllib.request,urllib.parse
-              r=json.load(urllib.request.urlopen('https://admin.opendata.az/api/3/action/package_search?rows=100&q='+urllib.parse.quote(q)))
-              for p in r['result']['results']: print('LIST|',q,'|',p['name'],'|',(p.get('organization') or {}).get('title'),'|',p.get('license_id'),'|',[x.get('format') for x in p['resources']])
-          "
-          for t in 10 50; do uv run --locked python -c "import rasterio;d=rasterio.open('data/raw/enrich/wind/ws$t.tif');print(d.profile)" || true; done
-          head -c 6000 data/raw/enrich/atp.geojsonl
+          uv run --locked python pipeline/21_enrich_fetch.py opendata alltheplaces ghsl worldpop wind
+      - uses: actions/upload-artifact@v7
+        with:
+          name: enrich-raw
+          path: |
+            data/raw/enrich
+            !data/raw/enrich/atp.zip
+          retention-days: 1
