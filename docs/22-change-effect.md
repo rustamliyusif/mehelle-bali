@@ -1,6 +1,6 @@
 # 22 — Üç dəyişikliyin təsiri
 
-Aktiv: poi_fixes, noise_mean. Hesablanıb: 2026-12-23T20:04 UTC. Skript: `pipeline/36_change_effect.py`.
+Aktiv: heat_fill, poi_fixes, noise_mean. Hesablanıb: 2026-12-23T20:46 UTC. Skript: `pipeline/36_change_effect.py`.
 
 Müqayisə: 48,232 yaşayış hexagonu. Yaşayış maskasından çıxan 0, əlavə olunan 0. Yekun balın yenidən hesablanması bazadakı balla ən çoxu 0.05 fərqlənir.
 
@@ -8,48 +8,48 @@ Müqayisə: 48,232 yaşayış hexagonu. Yaşayış maskasından çıxan 0, əlav
 
 | Dəyişiklik | >1 artan | >1 azalan | >5 artan | >5 azalan | Dəyişən | Aralıq |
 |---|---:|---:|---:|---:|---:|---|
-| İstilik | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
-| Məktəb, bağça və aptek | 0 | 728 | 0 | 16 | 3,139 | -6.9 … +0.9 |
-| Səs-küy | 1,226 | 137 | 1 | 0 | 11,544 | -3.1 … +5.2 |
-| **Üçü birlikdə** | 1,192 | 869 | 0 | 18 | 13,803 | -7.0 … +4.9 |
+| İstilik | 2,257 | 1,866 | 82 | 127 | 7,259 | -11.0 … +7.3 |
+| Məktəb, bağça və aptek | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
+| Səs-küy | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
+| **Üçü birlikdə** | 2,257 | 1,866 | 82 | 127 | 7,259 | -11.0 … +7.3 |
 | Digər (nəqliyyat, yaşıllıq: data yenilənməsi) | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
 
-İstilik: əvvəl boş 6,096, doldurulan 0, hələ boş 6,096. Boş olmayan, amma qonşusu dolduğu üçün istiliyi dəyişən: 0.
+İstilik: əvvəl boş 6,096, doldurulan 7,033, hələ boş 0. Boş olmayan, amma qonşusu dolduğu üçün istiliyi dəyişən: 1,548.
 
 ## Median və etibarlılıq
 
 | Göstərici | Əvvəl | Sonra |
 |---|---:|---:|
-| Median bal | 25.0 | 25.0 |
-| Orta bal | 28.56 | 28.53 |
-| Etibarlılığı aşağı | 16,861 | 16,894 |
-| Etibarlılığı orta | 16,839 | 16,830 |
-| Etibarlılığı yüksək | 14,532 | 14,508 |
+| Median bal | 25.0 | 25.1 |
+| Orta bal | 28.53 | 28.55 |
+| Etibarlılığı aşağı | 16,894 | 16,894 |
+| Etibarlılığı orta | 16,830 | 16,830 |
+| Etibarlılığı yüksək | 14,508 | 14,508 |
 
 ## 20 nəzarət ünvanı
 
 | Ünvan | Əvvəl | Sonra | Fərq | Dəyişən komponentlər |
 |---|---:|---:|---:|---|
-| 28 May | 66.1 | 65.9 | -0.2 | səs-küy 61→58 |
-| Fəvvarələr meydanı | 70.0 | 70.0 | +0.0 | səs-küy 85→84 |
-| Gənclik | 52.7 | 55.2 | +2.5 | səs-küy 10→24 |
+| 28 May | 65.9 | 65.9 | +0.0 | — |
+| Fəvvarələr meydanı | 70.0 | 70.0 | +0.0 | — |
+| Gənclik | 55.2 | 55.2 | +0.0 | — |
 | Nərimanov metro | 81.1 | 81.1 | +0.0 | — |
-| Elmlər Akademiyası | 64.3 | 66.1 | +1.8 | səs-küy 12→23 |
+| Elmlər Akademiyası | 66.1 | 66.1 | +0.0 | — |
 | İnşaatçılar | 60.1 | 60.1 | +0.0 | — |
 | Memar Əcəmi | 74.9 | 74.9 | +0.0 | — |
-| Nizami metro | 54.3 | 57.9 | +3.6 | səs-küy 0→20 |
-| 8-ci km | 50.1 | 49.9 | -0.2 | səs-küy 60→58 |
+| Nizami metro | 57.9 | 57.9 | +0.0 | — |
+| 8-ci km | 49.9 | 49.9 | +0.0 | — |
 | Əhmədli | 65.3 | 65.3 | +0.0 | — |
 | Həzi Aslanov | 68.4 | 68.4 | +0.0 | — |
-| Neftçilər | 60.0 | 62.6 | +2.6 | səs-küy 6→21 |
-| Qara Qarayev | 64.8 | 65.4 | +0.6 | səs-küy 24→27 |
-| Koroğlu | 44.3 | 41.8 | -2.5 | təhsil 13→4, səs-küy 48→46 |
-| Bakmil | 44.1 | 41.3 | -2.8 | təhsil 13→3 |
+| Neftçilər | 62.6 | 62.6 | +0.0 | — |
+| Qara Qarayev | 65.4 | 65.4 | +0.0 | — |
+| Koroğlu | 41.8 | 41.8 | +0.0 | — |
+| Bakmil | 41.3 | 41.3 | +0.0 | — |
 | Binəqədi qəsəbəsi | 58.1 | 58.1 | +0.0 | — |
 | Sulutəpə | 28.1 | 28.1 | +0.0 | — |
-| Biləcəri | 50.6 | 50.4 | -0.2 | səs-küy 45→42 |
+| Biləcəri | 50.4 | 50.4 | +0.0 | — |
 | Masazır | 30.2 | 30.2 | +0.0 | — |
-| Xırdalan | 70.6 | 70.3 | -0.3 | təhsil 73→72 |
+| Xırdalan | 70.3 | 72.5 | +2.2 | istilik yox→100 |
 
 ## Məhəllə səhifələri
 
@@ -62,16 +62,16 @@ Orta balı ən çox dəyişən səhifələr:
 
 | Səhifə | Əvvəl | Sonra |
 |---|---:|---:|
-| 1-ci Alatava | 44.4 | 43.0 |
-| Şüvəlan | 29.5 | 28.7 |
-| AAAF Park | 49.3 | 48.9 |
-| Yeni Günəşli, D massivi | 48.1 | 47.7 |
-| 6-cı mikrorayon | 61.6 | 61.3 |
-| Yeni Günəşli Yaylası | 40.1 | 39.8 |
-| 28-ci Məhəllə | 60.9 | 60.6 |
-| Xırdalan | 35.9 | 35.6 |
-| Yeni Günəşli, V massivi | 62.5 | 62.2 |
-| Nizami rayonu | 45.7 | 45.5 |
+| 28-ci Məhəllə | 60.6 | 56.8 |
+| Quşçuluq | 44.4 | 41.8 |
+| AAAF Park | 48.9 | 46.6 |
+| Nübar | 20.7 | 22.9 |
+| Səngəçal | 23.5 | 21.4 |
+| Sahil | 53.6 | 52.2 |
+| Corat bağları | 28.9 | 30.0 |
+| Köhnə Corat | 26.5 | 27.6 |
+| Ümid | 27.3 | 26.3 |
+| Xırdalan | 35.6 | 34.6 |
 
 ## Çıxarılan və köçürülən obyektlər
 
