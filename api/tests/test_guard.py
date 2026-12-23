@@ -51,3 +51,21 @@ def test_guard_ignores_small_and_counts_lost():
     new.loc[:9, "is_residential"] = False
     r = guard.compare(old, new)
     assert len(r["big"]) == 0 and r["lost"] == 10
+
+
+def test_overture_release_retries_then_uses_last_known(monkeypatch):
+    ov = import_module("01b_overture")
+    calls = []
+
+    def limited():
+        calls.append(1)
+        raise OSError("429")
+
+    monkeypatch.delenv("MB_OVERTURE_RELEASE", raising=False)
+    monkeypatch.setattr(ov, "RETRY_S", (0, 0))
+    monkeypatch.setattr(ov, "get_latest_release", limited)
+    monkeypatch.setattr(ov, "known_release", lambda: "2026-12-16.0")
+    assert ov.latest_release() == "2026-12-16.0" and len(calls) == 3
+    monkeypatch.setattr(ov, "known_release", lambda: None)
+    with pytest.raises(RuntimeError):
+        ov.latest_release()

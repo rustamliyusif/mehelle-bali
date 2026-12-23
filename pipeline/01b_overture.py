@@ -29,6 +29,7 @@ UTM = 32639
 CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 OC = CFG["overture"]
 CATS = list(OC["categories"])
+RETRY_S = (5, 15, 30, 60)
 
 CYR = {"а": "a", "б": "b", "в": "v", "г": "q", "ғ": "ğ", "д": "d", "е": "e", "ә": "ə", "ж": "j", "з": "z", "и": "i",
        "ы": "ı", "ј": "y", "к": "k", "ҝ": "g", "л": "l", "м": "m", "н": "n", "о": "o", "ө": "ö", "п": "p", "р": "r",
@@ -66,10 +67,30 @@ def same_name(a, b) -> bool:
     return fuzz.token_set_ratio(wa, wb) >= OC["dedup"]["name_score"]
 
 
+def known_release() -> str | None:
+    path = ROOT / "data" / "processed" / "06_final.parquet"
+    if not path.exists():
+        return None
+    text = next(pq.ParquetFile(path).iter_batches(batch_size=1, columns=["sources"])).column(0)[0].as_py()
+    m = re.search(r"Overture[^;|]*?(\d{4}-\d{2}-\d{2}\.\d+)", text or "")
+    return m.group(1) if m else None
+
+
 def latest_release() -> str:
     if os.environ.get("MB_OVERTURE_RELEASE"):
         return os.environ["MB_OVERTURE_RELEASE"]
-    return get_latest_release()
+    for wait in (*RETRY_S, None):
+        try:
+            return get_latest_release()
+        except Exception as e:
+            print(f"Overture buraxılış siyahısı alınmadı: {e}", file=sys.stderr, flush=True)
+            if wait is not None:
+                time.sleep(wait)
+    known = known_release()
+    if known is None:
+        raise RuntimeError("Overture buraxılışı tapılmadı")
+    print(f"Son istifadə olunan Overture buraxılışı götürülür: {known}", file=sys.stderr, flush=True)
+    return known
 
 
 def cli_download(kind: str, release: str, boundary: gpd.GeoDataFrame) -> Path:
