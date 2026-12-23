@@ -1,0 +1,335 @@
+{
+ "version": "v1.0",
+ "locked": {
+  "config": {
+   "walk_speed_kmh": 4.8,
+   "slope": {
+    "enabled": true,
+    "dem": "glo90",
+    "check": "srtm",
+    "max_diff_min": 1,
+    "min_share": 0.9
+   },
+   "h3_resolution": 10,
+   "residential": {
+    "density": {
+     "area_km2": 0.11,
+     "min_buildings_km2": 45,
+     "min_cell_buildings": 1
+    },
+    "landuse": [
+     "residential"
+    ],
+    "min_landuse_ha": 0.55,
+    "exclude": {
+     "landuse": [
+      "industrial",
+      "commercial",
+      "farmland",
+      "cemetery",
+      "military",
+      "quarry",
+      "railway"
+     ],
+     "min_share": 0.5,
+     "residential_buildings": [
+      "house",
+      "apartments",
+      "residential",
+      "detached",
+      "dormitory",
+      "terrace",
+      "semidetached_house",
+      "bungalow"
+     ]
+    },
+    "fill_neighbours": 5,
+    "cluster": {
+     "min_buildings": 50,
+     "anchor_landuse": true,
+     "anchor_res_buildings": 3,
+     "place_types": [
+      "city",
+      "town",
+      "village",
+      "suburb",
+      "quarter",
+      "neighbourhood",
+      "hamlet"
+     ],
+     "place_radius_m": 700,
+     "place_min_buildings": 10
+    }
+   },
+   "park": {
+    "min_area_ha": 0.5
+   },
+   "changes": {
+    "heat_fill": true,
+    "poi_fixes": true,
+    "noise_mean": true,
+    "nonres_hide": true
+   },
+   "nonresidential": {
+    "major": 0.5,
+    "some": 0.25,
+    "edge_m": 15,
+    "house_m2": [
+     35,
+     400
+    ],
+    "cottage_m2": [
+     25,
+     600
+    ],
+    "inside_max": {
+     "kənd təsərrüfatı": 1,
+     "sənaye": 3,
+     "hərbi": 3,
+     "ticarət": 3,
+     "park, meşə, su": 3,
+     "idman və əyləncə": 3
+    },
+    "inside_max_other": 6,
+    "risky_kinds": [
+     "park, meşə, su",
+     "kənd təsərrüfatı",
+     "idman və əyləncə"
+    ],
+    "villa_kinds": [
+     "park, meşə, su",
+     "idman və əyləncə"
+    ],
+    "lu_rest": 0.2,
+    "lu_rest_risky": 0.05,
+    "living_names": "\\b(ba[gq](i|lar|lari)?|qesebe(si)?|kend(i)?|massiv(i)?|yasayis)\\b",
+    "name_share": 0.05
+   },
+   "scores": {
+    "decay_tau_min": {
+     "metro": 12,
+     "bus_stop": 6,
+     "school": 8,
+     "kindergarten": 8,
+     "market": 5,
+     "pharmacy": 6,
+     "clinic": 10,
+     "park": 8
+    },
+    "count": {
+     "window_min": 15,
+     "k": {
+      "school": 3,
+      "kindergarten": 3,
+      "market": 8,
+      "pharmacy": 3
+     }
+    },
+    "mix": {
+     "time": 0.6,
+     "count": 0.4
+    },
+    "transport": {
+     "bus_factor": 0.8
+    },
+    "education": {
+     "categories": [
+      "school",
+      "kindergarten"
+     ]
+    },
+    "daily": {
+     "categories": [
+      "market",
+      "pharmacy",
+      "clinic"
+     ]
+    },
+    "noise": {
+     "exclude_tunnel": true,
+     "sample_res": 12,
+     "sources": {
+      "motorway_trunk": {
+       "tag": "highway",
+       "values": [
+        "motorway",
+        "trunk"
+       ],
+       "tau_m": 150
+      },
+      "primary": {
+       "tag": "highway",
+       "values": [
+        "primary"
+       ],
+       "tau_m": 100
+      },
+      "railway": {
+       "tag": "railway",
+       "values": [
+        "rail",
+        "light_rail"
+       ],
+       "tau_m": 120
+      }
+     }
+    }
+   },
+   "final": {
+    "weights": {
+     "transport": 25,
+     "education": 20,
+     "daily": 20,
+     "green": 15,
+     "noise": 10,
+     "heat": 10
+    },
+    "profiles": [
+     {
+      "id": "balanced",
+      "label": "Balanslı",
+      "description": "Default çəkilər, bütün komponentlər tarazlı",
+      "weights": "default"
+     },
+     {
+      "id": "family",
+      "label": "Ailə",
+      "description": "Təhsil və yaşıllıq önə çıxır",
+      "weights": {
+       "transport": 15,
+       "education": 30,
+       "daily": 15,
+       "green": 25,
+       "noise": 10,
+       "heat": 5
+      }
+     },
+     {
+      "id": "carfree",
+      "label": "Avtomobilsiz",
+      "description": "Metro, avtobus və piyada əlçatan gündəlik ehtiyac",
+      "weights": {
+       "transport": 40,
+       "education": 10,
+       "daily": 25,
+       "green": 10,
+       "noise": 10,
+       "heat": 5
+      }
+     },
+     {
+      "id": "quiet",
+      "label": "Sakit həyat",
+      "description": "Səs-küydən uzaq, yaşıl məhəllə",
+      "weights": {
+       "transport": 10,
+       "education": 10,
+       "daily": 10,
+       "green": 30,
+       "noise": 30,
+       "heat": 10
+      }
+     }
+    ],
+    "reliability": {
+     "area_km2": 0.78,
+     "poi_categories": [
+      "metro",
+      "bus_stop",
+      "school",
+      "kindergarten",
+      "market",
+      "pharmacy",
+      "clinic",
+      "park"
+     ],
+     "high": {
+      "min_buildings_km2": 38.5,
+      "min_poi_km2": 12.8
+     },
+     "medium": {
+      "min_buildings_km2": 9,
+      "min_poi_km2": 3.8,
+      "buildings_source": "osm"
+     },
+     "estimate_levels": [
+      "low"
+     ]
+    },
+    "weakest": {
+     "enabled": true,
+     "n": 2,
+     "share": 0.2
+    },
+    "targets": {
+     "population": {
+      "reliability": [
+       "high"
+      ]
+     },
+     "p90_max": 85,
+     "median_min": 40,
+     "median_max": 60,
+     "top_score": 95,
+     "top_max_pct": 1
+    },
+    "place_types": [
+     "city",
+     "town",
+     "village",
+     "suburb",
+     "quarter",
+     "neighbourhood",
+     "hamlet"
+    ]
+   },
+   "satellite": {
+    "n_summers": 2,
+    "months": [
+     6,
+     8
+    ],
+    "scores": {
+     "smooth_km2": 0.11,
+     "ndvi": {
+      "zero": 0.05,
+      "full": 0.4
+     },
+     "lst": {
+      "full_c": 39.6,
+      "zero_c": 46.13,
+      "basis": "yaşayış hexagonlarında LST p5 (100) və p95 (0), 2025–2026 yayları, n=6763, 2026-12-19 tarixində sabitlənib"
+     },
+     "green_weights": {
+      "park": 0.6,
+      "ndvi": 0.4
+     }
+    }
+   }
+  },
+  "code": {
+   "pipeline/04_scores.py:time_score": "7f6a9599957a917e",
+   "pipeline/04_scores.py:count_score": "d397da874672cca7",
+   "pipeline/04_scores.py:mixed_score": "22efe220dee5aa01",
+   "pipeline/04_scores.py:proximity_score": "18fb9ccde86f0576",
+   "pipeline/04_scores.py:cluster_filter": "11d69cf55438e468",
+   "pipeline/04_scores.py:residential_mask": "b9576f5a12090c1f",
+   "pipeline/04_scores.py:noise_distance": "e4f56ead33b88a29",
+   "pipeline/04_scores.py:noise_scores": "9a2e7318cc0a25b3",
+   "pipeline/04_scores.py:noise_means": "975be35b7f3a0874",
+   "pipeline/04_scores.py:main": "0d255b03f8010315",
+   "pipeline/05_satellite.py:lin": "9c04adbe94bd01a1",
+   "pipeline/05_satellite.py:smooth_k": "50d4cb5a77c147a8",
+   "pipeline/05_satellite.py:add_scores": "56fb19a84588cecf",
+   "pipeline/06_final.py:reliability": "2c76fc4d33303fae",
+   "pipeline/06_final.py:hidden": "e4f40d2174ce6bad",
+   "pipeline/06_final.py:main": "12738e0bafe7a37e",
+   "pipeline/nonres.py:kind_of": "19aca3fa71673949",
+   "pipeline/nonres.py:evidence": "24b010b754fa9c9e",
+   "pipeline/nonres.py:classify": "286f88c2675d68ac",
+   "pipeline/nonres.py:apply_manual": "61a77db60d1447bb",
+   "api/store.py:blend_parts": "eaf38f55acacc575",
+   "api/store.py:blend": "52143f1b73231abb"
+  }
+ }
+}

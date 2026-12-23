@@ -49,7 +49,7 @@ changes:
   heat_fill: true
   poi_fixes: true
   noise_mean: true
-  nonres_hide: false
+  nonres_hide: true
 
 nonresidential:
   major: 0.5

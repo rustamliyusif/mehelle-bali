@@ -54,6 +54,10 @@ export function locationSubtitle(r: Named, name?: string | null): string {
     .join(" · ");
 }
 
+export function decimal(v: number): string {
+  return v.toFixed(1).replace(".", ",");
+}
+
 export function placeKey(p: { lat: number; lon: number }): string {
   return `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 }

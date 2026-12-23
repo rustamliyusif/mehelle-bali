@@ -431,7 +431,7 @@ function MapApp({ info }: { info: Info }) {
         setScore(r);
         setScoreError(null);
         setLoadedKey(key);
-        return r.place_pending ? fetchPlace(r, ctrl.signal).then(setScore) : undefined;
+        return r.place_pending ? fetchPlace(r, ctrl.signal, pointName).then(setScore) : undefined;
       })
       .catch((e) => {
         if (isAbort(e)) return;
@@ -439,7 +439,7 @@ function MapApp({ info }: { info: Info }) {
         setLoadedKey(key);
       });
     return () => ctrl.abort();
-  }, [point, effWeights, compareMode, validWeights, requestKey, retry]);
+  }, [point, pointName, effWeights, compareMode, validWeights, requestKey, retry]);
 
   useEffect(() => {
     if (!compareMode || !cmpPoints.length || !validWeights) return;
@@ -451,7 +451,7 @@ function MapApp({ info }: { info: Info }) {
         setScoreError(null);
         setLoadedKey(key);
         return Promise.all(
-          r.map((x, i) => (x.place_pending ? fetchPlace(x, ctrl.signal).then((named) => setCmpData((ds) => ds.map((d, j) => (j === i && d === x ? named : d)))) : undefined)),
+          r.map((x, i) => (x.place_pending ? fetchPlace(x, ctrl.signal, cmpNames[i]).then((named) => setCmpData((ds) => ds.map((d, j) => (j === i && d === x ? named : d)))) : undefined)),
         );
       })
       .catch((e) => {
@@ -460,7 +460,7 @@ function MapApp({ info }: { info: Info }) {
         setLoadedKey(key);
       });
     return () => ctrl.abort();
-  }, [cmpPoints, effWeights, compareMode, validWeights, requestKey, retry]);
+  }, [cmpPoints, cmpNames, effWeights, compareMode, validWeights, requestKey, retry]);
 
   const pick = useCallback(
     (p: LatLon) => {

@@ -1,4 +1,4 @@
-import type { SearchResult } from "../api.ts";
+import type { LatLon, SearchResult } from "../api.ts";
 import { blend, round1 } from "../static/scoring.ts";
 import { dataset } from "./dataset.ts";
 import { once, serverJson } from "./files.ts";
@@ -82,6 +82,13 @@ function select(x: Index, ranked: { i: number }[], limit: number): number[] {
     if (out.length === limit) break;
   }
   return out;
+}
+
+export async function placesNamed(label: string): Promise<LatLon[]> {
+  const c = (await load()).columns;
+  const code = c.label.values.indexOf(label);
+  if (code < 0) return [];
+  return c.label.code.flatMap((l, i) => (l === code && text(c.kind, i) === "place" ? [{ lat: c.lat[i], lon: c.lon[i] }] : []));
 }
 
 export async function searchPlaces(q: string, limit: number): Promise<SearchResult[]> {

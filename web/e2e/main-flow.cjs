@@ -1067,12 +1067,53 @@ async function nonresidential(browser, errors) {
   await page.close();
 }
 
+async function areaSearch(browser, errors) {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const at = viewport.width < 500 ? "mobil" : "kompüter";
+    const ctx = await browser.newContext({ viewport });
+    await ctx.addInitScript(ONBOARDED);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    const { info } = await (await page.request.get(`${BASE}/data/manifest.json`)).json();
+    const hidden = info.config.methods?.includes("nonres_hide");
+    const open = async (q, kind, label = q) => {
+      await page.goto(BASE);
+      await page.click("#search-input");
+      await page.keyboard.type(q);
+      const hit = page.locator(`[data-testid="search-result"][data-kind="${kind}"]`).filter({ hasText: kind !== "poi" ? new RegExp(`^\\s*${label}`) : label }).first();
+      await hit.waitFor({ timeout: 30000 });
+      await hit.click();
+      await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
+      await page.waitForSelector('[data-testid="place-subtitle"]', { timeout: 30000 });
+    };
+    for (const [q, slug] of [["Xırdalan", "xirdalan"], ["4-cü mikrorayon", "4-cu-mikrorayon"], ["Qala", "qala"], ["Yasamal rayonu", "yasamal-rayonu"]]) {
+      await open(q, q.endsWith(" rayonu") ? "rayon" : "place");
+      const text = (await page.locator('[data-testid="area-score"]').innerText()).replace(/\s+/g, " ");
+      assert(new RegExp(`^${q} üzrə orta bal: \\d+,\\d\\. Bu nöqtənin balı: \\d+,\\d\\.`).test(text), `axtarış (${at}): ${text.slice(0, 80)}`);
+      assert((await page.getAttribute('[data-testid="mehelle-page-link"]', "href")) === `/mehelle/${slug}`, `axtarış (${at}): ${q} məhəllə səhifəsinə link verir`);
+    }
+    await open("Xırdalan", "place");
+    if (hidden) assert((await page.locator('[data-testid="area-moved"]').count()) === 1, `axtarış (${at}): Xırdalan ən yaxın bal alan yerə keçir və bunu yazır`);
+    const before = await page.locator('[data-testid="area-score"]').innerText();
+    await page.reload();
+    await page.waitForSelector('[data-testid="area-score"]', { timeout: 30000 });
+    assert((await page.locator('[data-testid="area-score"]').innerText()) === before, `axtarış (${at}): yenidən yükləyəndə orta bal qalır`);
+    if (process.env.E2E_SHOT_AREA) await page.screenshot({ path: `${process.env.E2E_SHOT_AREA}-${viewport.width}.png` });
+    for (const [q, label] of [["Avtovağzal", "Şəhərlərarası Avtovağzalı"], ["Bakı Mühəndislik Universiteti"]]) {
+      await open(q, "poi", label);
+      assert((await page.locator('[data-testid="area-score"]').count()) === 0, `axtarış (${at}): ${q} üçün ərazi ortası göstərilmir`);
+      if (hidden) assert((await page.locator('[data-testid="state-nonresidential"]').innerText()).includes("Bura yaşayış ərazisi deyil"), `axtarış (${at}): ${q} yerində qalır, bal verilmir`);
+    }
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, finder, heatEstimate, nonresidential, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, finder, heatEstimate, nonresidential, areaSearch, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

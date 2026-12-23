@@ -80,6 +80,11 @@ jobs:
           command -v /usr/bin/time >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q time)
           printf '| Addım | Maks. RSS | Müddət |\n|---|---:|---:|\n' > "$RUNNER_TEMP/rss.md"
 
+      - name: Formula lock
+        env:
+          MB_WILL_COMMIT: ${{ (github.event_name == 'schedule' || inputs.commit) && 'true' || 'false' }}
+        run: uv run python pipeline/formula_lock.py
+
       - name: Cache key
         id: day
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"

@@ -57,6 +57,7 @@ export interface ScoreResponse {
   aggregated_from?: number;
   snap_m?: number;
   mehelle?: MehelleLink;
+  area?: AreaScore;
   place_pending?: boolean;
 }
 
@@ -65,7 +66,12 @@ export interface MehelleLink {
   label: string;
 }
 
-export type PlaceLookup = Pick<ScoreResponse, "region" | "raion" | "neighbourhood" | "place" | "mehelle">;
+export interface AreaScore extends MehelleLink {
+  score: number;
+  moved_m?: number;
+}
+
+export type PlaceLookup = Pick<ScoreResponse, "region" | "raion" | "neighbourhood" | "place" | "mehelle" | "area">;
 
 export interface SearchResult {
   label: string;
@@ -154,9 +160,9 @@ export function fetchScore(p: LatLon, w: Weights, signal?: AbortSignal) {
   return getJson<ScoreResponse>(`/score?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}&${weightQuery(w)}`, signal);
 }
 
-export async function fetchPlace(score: ScoreResponse, signal?: AbortSignal): Promise<ScoreResponse> {
+export async function fetchPlace(score: ScoreResponse, signal?: AbortSignal, name?: string | null): Promise<ScoreResponse> {
   const p = score.query!;
-  const place = await getJson<PlaceLookup>(`/api/place?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}`, signal, "").catch((e) => {
+  const place = await getJson<PlaceLookup>(`/api/place?lat=${p.lat.toFixed(6)}&lon=${p.lon.toFixed(6)}${name ? `&ad=${encodeURIComponent(name)}` : ""}`, signal, "").catch((e) => {
     if (isAbort(e)) throw e;
     return null;
   });

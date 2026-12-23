@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { ScoreResponse } from "@/lib/api";
+import type { AreaScore, ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
-import { formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
-import { COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
+import { decimal, formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
+import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
 import { componentInfo, summarize } from "@/lib/explain";
 import { useSaved } from "@/lib/saved";
@@ -178,6 +178,34 @@ export function NoScore({ data }: { data: ScoreResponse }) {
   );
 }
 
+function AreaLine({ data, area }: { data: ScoreResponse; area: AreaScore }) {
+  const base = useConfig().weights.default;
+  const total = Object.values(base).reduce((a, b) => a + b, 0);
+  const custom = COMPONENT_KEYS.some((k) => Math.abs((data.weights?.[k] ?? (base[k] / total) * 100) - (base[k] / total) * 100) > 0.1);
+  return (
+    <div className="rounded-xl bg-surface-2 p-3 text-sm text-fg" data-testid="area-score">
+      <p>
+        {area.label} üzrə orta bal: <strong className="tnum font-semibold">{decimal(area.score)}</strong>
+        {custom && " (standart çəkilərlə)"}.
+        {data.is_residential && data.final_score !== undefined && (
+          <>
+            {" "}
+            Bu nöqtənin balı: <strong className="tnum font-semibold">{decimal(data.final_score)}</strong>.
+          </>
+        )}
+      </p>
+      {area.moved_m !== undefined && (
+        <p className="mt-1 text-xs text-pretty text-fg-muted" data-testid="area-moved">
+          Xəritədə bu adın nöqtəsi yaşayış ərazisi deyil, ona görə {area.label} daxilində ən yaxın bal alan yer göstərilir (~{area.moved_m} m).
+        </p>
+      )}
+      <Link href={`/mehelle/${area.slug}`} prefetch={false} className="mt-1 inline-flex min-h-8 items-center font-medium text-accent underline underline-offset-3" data-testid="mehelle-page-link">
+        {area.label}: ümumi göstəricilər
+      </Link>
+    </div>
+  );
+}
+
 export function NamePending({ className }: { className: string }) {
   return (
     <>
@@ -317,7 +345,7 @@ export default function ScoreCard({
               {data.reliability && <span className="text-xs text-fg-muted">Etibarlılıq: {RELIABILITY_AZ[data.reliability]}</span>}
             </div>
           )}
-          {data.mehelle && (
+          {data.mehelle && !data.area && (
             <Link href={`/mehelle/${data.mehelle.slug}`} prefetch={false} className="mt-1 inline-flex min-h-8 items-center text-sm font-medium text-accent underline underline-offset-3" data-testid="mehelle-page-link">
               {data.mehelle.label}: ümumi göstəricilər
             </Link>
@@ -329,6 +357,8 @@ export default function ScoreCard({
           )}
         </div>
       </div>
+
+      {data.area && <AreaLine data={data} area={data.area} />}
 
       {summary && (
         <p className="text-sm font-medium text-fg" data-testid="score-summary">
