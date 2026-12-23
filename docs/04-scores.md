@@ -1,6 +1,6 @@
 # 04 — Komponent balları
 
-- Hesablama tarixi (UTC): 2026-12-23T20:45:43+00:00
+- Hesablama tarixi (UTC): 2026-12-23T21:52:02+00:00
 - Giriş: `data/processed/h3_grid.parquet`, `data/processed/03_access.parquet`, `data/raw/*.parquet`
 - Hədlər: `pipeline/config.yaml`
 - Çıxış: `data/processed/04_scores.parquet` (`h3_id` ilə birləşir)

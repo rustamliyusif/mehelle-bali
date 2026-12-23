@@ -1,30 +1,30 @@
-# 22 — Üç dəyişikliyin təsiri
+# 22 — Dəyişikliklərin təsiri
 
-Aktiv: heat_fill, poi_fixes, noise_mean. Hesablanıb: 2026-12-23T20:46 UTC. Skript: `pipeline/36_change_effect.py`.
+Aktiv: heat_fill, poi_fixes, noise_mean, nonres_hide. Hesablanıb: 2026-12-23T21:53 UTC. Skript: `pipeline/36_change_effect.py`.
 
-Müqayisə: 48,232 yaşayış hexagonu. Yaşayış maskasından çıxan 0, əlavə olunan 0. Yekun balın yenidən hesablanması bazadakı balla ən çoxu 0.05 fərqlənir.
+Müqayisə: 47,049 yaşayış hexagonu. Yaşayış maskasından çıxan 1183, əlavə olunan 0. Yekun balın yenidən hesablanması bazadakı balla ən çoxu 0.05 fərqlənir.
 
 ## Təsir
 
 | Dəyişiklik | >1 artan | >1 azalan | >5 artan | >5 azalan | Dəyişən | Aralıq |
 |---|---:|---:|---:|---:|---:|---|
-| İstilik | 2,257 | 1,866 | 82 | 127 | 7,259 | -11.0 … +7.3 |
+| İstilik | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
 | Məktəb, bağça və aptek | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
 | Səs-küy | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
-| **Üçü birlikdə** | 2,257 | 1,866 | 82 | 127 | 7,259 | -11.0 … +7.3 |
+| **Birlikdə** | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
 | Digər (nəqliyyat, yaşıllıq: data yenilənməsi) | 0 | 0 | 0 | 0 | 0 | +0.0 … +0.0 |
 
-İstilik: əvvəl boş 6,096, doldurulan 7,033, hələ boş 0. Boş olmayan, amma qonşusu dolduğu üçün istiliyi dəyişən: 1,548.
+İstilik: əvvəl boş 0, doldurulan 6,897, hələ boş 0. Boş olmayan, amma qonşusu dolduğu üçün istiliyi dəyişən: 0.
 
 ## Median və etibarlılıq
 
 | Göstərici | Əvvəl | Sonra |
 |---|---:|---:|
-| Median bal | 25.0 | 25.1 |
-| Orta bal | 28.53 | 28.55 |
-| Etibarlılığı aşağı | 16,894 | 16,894 |
-| Etibarlılığı orta | 16,830 | 16,830 |
-| Etibarlılığı yüksək | 14,508 | 14,508 |
+| Median bal | 25.1 | 25.2 |
+| Orta bal | 28.55 | 28.62 |
+| Etibarlılığı aşağı | 16,894 | 16,622 |
+| Etibarlılığı orta | 16,830 | 16,261 |
+| Etibarlılığı yüksək | 14,508 | 14,166 |
 
 ## 20 nəzarət ünvanı
 
@@ -49,7 +49,7 @@ Müqayisə: 48,232 yaşayış hexagonu. Yaşayış maskasından çıxan 0, əlav
 | Sulutəpə | 28.1 | 28.1 | +0.0 | — |
 | Biləcəri | 50.4 | 50.4 | +0.0 | — |
 | Masazır | 30.2 | 30.2 | +0.0 | — |
-| Xırdalan | 70.3 | 72.5 | +2.2 | istilik yox→100 |
+| Xırdalan | 72.5 | yaşayış deyil | | |
 
 ## Məhəllə səhifələri
 
@@ -62,16 +62,16 @@ Orta balı ən çox dəyişən səhifələr:
 
 | Səhifə | Əvvəl | Sonra |
 |---|---:|---:|
-| 28-ci Məhəllə | 60.6 | 56.8 |
-| Quşçuluq | 44.4 | 41.8 |
-| AAAF Park | 48.9 | 46.6 |
-| Nübar | 20.7 | 22.9 |
-| Səngəçal | 23.5 | 21.4 |
-| Sahil | 53.6 | 52.2 |
-| Corat bağları | 28.9 | 30.0 |
-| Köhnə Corat | 26.5 | 27.6 |
-| Ümid | 27.3 | 26.3 |
-| Xırdalan | 35.6 | 34.6 |
+| Xırdalan | 34.6 | 35.6 |
+| Yasamal rayonu | 51.2 | 51.7 |
+| Bakıxanov | 47.0 | 47.4 |
+| Qaradağ rayonu | 21.4 | 21.7 |
+| Nizami rayonu | 45.5 | 45.8 |
+| Dərnəgül | 59.5 | 59.8 |
+| Xətai rayonu | 45.3 | 45.5 |
+| 5-ci mikrorayon | 70.9 | 70.7 |
+| Suraxanı | 45.6 | 45.4 |
+| Yeni Balaxanı | 20.4 | 20.6 |
 
 ## Çıxarılan və köçürülən obyektlər
 

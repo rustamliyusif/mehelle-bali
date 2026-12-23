@@ -1,6 +1,6 @@
 # 24 — Qeyri-yaşayış hexagonları
 
-Gizlətmə yalnız sınaqda aktivdir (`commit=false`, Actions 51439997221), canlı saytda sönülüdür. Mənbə: OSM (azerbaijan-latest.osm.pbf, 2026-12-23) və Overture binaları; bal 2026-12-23. Skriptlər: `pipeline/nonres.py`, `pipeline/39_nonresidential.py`.
+Gizlətmə: aktiv. Mənbə: OSM (azerbaijan-latest.osm.pbf, 2026-12-23) və Overture binaları; bal 2026-12-23. Skriptlər: `pipeline/nonres.py`, `pipeline/39_nonresidential.py`.
 
 ## Qayda
 
