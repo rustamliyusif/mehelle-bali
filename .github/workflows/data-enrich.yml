@@ -1,0 +1,36 @@
+name: data-enrich
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe: yalnız mənbə yoxlaması, full: tam yığım"
+        type: choice
+        options: [full, probe]
+        default: full
+      commit:
+        description: "data/enriched və docs/17-data.md-ni main-ə commit et"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-enrich
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: inputs.mode == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv run --locked python pipeline/20_sources.py
