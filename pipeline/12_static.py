@@ -15,6 +15,7 @@ from api.main import info
 from api.store import AGG_RES, COMPONENTS, LEVELS, Store
 from gridlib import cell_km2, load_grid
 from neighbourhoods import neighbourhoods
+import slugs
 
 F = import_module("06_final")
 ROOT = Path(__file__).resolve().parents[1]
@@ -269,6 +270,7 @@ def server_data(store: Store) -> dict:
 
     units, own, mine = neighbourhoods(store, *places())
     w.plain("mehelle.json", dump(units))
+    w.plain("redirects.json", dump(slugs.redirects(slugs.load())))
     rows = np.flatnonzero(store.residential)
     code = dict(zip(rows.tolist(), own))
     cells = coverage(parent[order], pos[order], [code.get(int(i), ".") for i in order])

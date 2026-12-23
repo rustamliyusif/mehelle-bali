@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import moved from "./server-data/redirects.json";
 
 const DATA_FILES = ["./server-data/**", "./public/data/**"];
 
@@ -35,6 +36,9 @@ export default function config(phase: string): NextConfig {
       "/api/place": DATA_FILES,
       "/api/card": DATA_FILES,
       "/yer": DATA_FILES,
+    },
+    async redirects() {
+      return Object.entries(moved).map(([from, to]) => ({ source: `/mehelle/${from}`, destination: `/mehelle/${to}`, permanent: true }));
     },
     async headers() {
       return [

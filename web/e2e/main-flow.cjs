@@ -912,6 +912,12 @@ async function mehelle(browser, errors) {
   const titles = new Set();
   const slugs = ["bine", "xirdalan", "sebail-rayonu", "abseron-rayonu", "iceri-seher", "dernegul", "qala-2", "cilov", "motodrom-ys", "4-cu-mikrorayon"].filter((s) => by[s]);
   assert(slugs.length === 10, "məhəllə: yoxlanan 10 səhifə datada var");
+  const moved = Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/redirects.json"), "utf8")));
+  for (const [from, to] of moved) {
+    const r = await ctx.request.get(`${BASE}/mehelle/${from}`, { maxRedirects: 0 });
+    const end = await ctx.request.get(`${BASE}/mehelle/${to}`, { maxRedirects: 0 });
+    assert(r.status() === 308 && new URL(r.headers().location, BASE).pathname === `/mehelle/${to}` && end.status() === 200, `məhəllə: /${from} 308 ilə /${to} səhifəsinə yönlənir`);
+  }
   for (const slug of slugs) {
     const u = by[slug];
     await page.goto(`${BASE}/mehelle/${slug}`);

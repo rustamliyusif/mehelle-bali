@@ -44,6 +44,9 @@ Cümlələr `web/src/lib/mehelle/text.ts`-də yalnız datadan qurulur. Yerlik ha
 
 ## Səhifələr və SEO
 
+- Ünvanlar daimidir. `data/processed/slugs.geojson` hər slug-ı OSM ID-lərinə və sərhədinə bağlayır (`pipeline/slugs.py`). OSM-də ad dəyişsə, başlıq dəyişir, slug qalır. OSM ID dəyişsə, köhnə sərhədlə kəsişmə/birləşmə ≥0,5 olan ərazi eyni məhəllə sayılır.
+- Məhəllə başqası ilə birləşsə, köhnə ünvan 308 ilə yeni ünvana yönlənir (`web/server-data/redirects.json`). Yalnız adın oxşarlığı və ya böyük ərazinin içində olmaq uyğunluq sayılmır.
+- Əvvəl açılan ünvan nə səhifə, nə də yönləndirmədirsə, `10_places` və `api/tests/test_slugs.py` workflow-u dayandırır, sayt köhnə versiyada qalır. Təsdiqlənən uyğunluq `config.yaml`-da `places.redirects`-ə yazılır.
 - Bütün səhifələr və OG şəkilləri build zamanı statik yaradılır, naməlum ünvan 404 qaytarır.
 - Hər səhifənin öz başlığı, təsviri, canonical ünvanı, OG şəkli və breadcrumb structured data-sı var. `sitemap.xml` hamısını göstərir.
 - Səhifə xəritə kitabxanasını və hexagon datasını yükləmir.
