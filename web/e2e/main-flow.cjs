@@ -862,6 +862,97 @@ async function finder(browser, errors) {
   await m.close();
 }
 
+async function mehelle(browser, errors) {
+  const file = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/mehelle.json"), "utf8"));
+  const by = Object.fromEntries(file.items.map((u) => [u.slug, u]));
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: "reduce" });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const heavy = [];
+  page.on("request", (r) => /maplibre|\/data\/|openfreemap/.test(r.url()) && heavy.push(r.url()));
+  const comma = (v) => v.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  const titles = new Set();
+  const slugs = ["bine", "xirdalan", "sebail-rayonu", "abseron-rayonu", "iceri-seher", "dernegul", "qala-2", "cilov", "motodrom-ys", "4-cu-mikrorayon"].filter((s) => by[s]);
+  assert(slugs.length === 10, "məhəllə: yoxlanan 10 səhifə datada var");
+  for (const slug of slugs) {
+    const u = by[slug];
+    await page.goto(`${BASE}/mehelle/${slug}`);
+    const got = await page.evaluate(() => ({
+      h1: document.querySelector("h1").textContent,
+      intro: document.querySelector('[data-testid="mehelle-intro"]').textContent,
+      counts: document.querySelector('[data-testid="mehelle-counts"]').textContent,
+      metro: document.querySelector('[data-testid="mehelle-metro"]').textContent,
+      parts: document.querySelector('[data-testid="mehelle-parts"]')?.textContent ?? "",
+      comps: [...document.querySelectorAll('[data-testid="mehelle-components"] li')].map((n) => n.querySelector("strong")?.textContent ?? null),
+      canonical: document.querySelector("link[rel=canonical]").href,
+      description: document.querySelector("meta[name=description]").content,
+      og: document.querySelector('meta[property="og:image"]').content,
+      crumbs: JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).itemListElement.length,
+      links: [...document.querySelectorAll('[data-testid="mehelle-near"] a')].map((n) => n.getAttribute("href").split("/").pop()),
+      wide: document.documentElement.scrollWidth > innerWidth,
+    }));
+    titles.add(await page.title()).add(got.description);
+    const ok =
+      got.h1 === u.label &&
+      got.intro.includes(`100 üzərindən ${Math.round(u.score)} baldır`) &&
+      got.intro.includes(`${Math.round(u.min)} ilə ${Math.round(u.max)} arasında`) &&
+      got.counts.includes(`hesabla ${comma(u.schools)} məktəb və ${comma(u.markets)} market`) &&
+      got.metro.includes(u.metro.name) &&
+      got.metro.includes(u.metro.mean === undefined ? `${comma(u.metro.km)} km` : `${Math.round(u.metro.mean)} dəqiqə`) &&
+      u.components.every((v, i) => got.comps[i] === (v === null ? null : String(Math.round(v)))) &&
+      (u.parts ?? []).every((p) => got.parts.includes(String(Math.round(p.score)))) &&
+      got.links.join() === u.neighbours.join() &&
+      new URL(got.canonical).pathname === `/mehelle/${slug}` &&
+      got.crumbs === (u.kind === "raion" ? 3 : 4) &&
+      !got.wide;
+    assert(ok, `məhəllə: ${u.label} səhifəsi data ilə uyğundur`);
+    if (slug === "bine") {
+      const og = await page.request.get(new URL(new URL(got.og).pathname, BASE).href);
+      assert(og.ok() && og.headers()["content-type"] === "image/png", "məhəllə: OG şəkli açılır");
+    }
+  }
+  assert(titles.size === slugs.length * 2, "məhəllə: başlıq və təsvirlər təkrarlanmır");
+  assert(heavy.length === 0, `məhəllə: səhifə xəritə kitabxanasını və datasını yükləmir${heavy.length ? ` (${heavy[0]})` : ""}`);
+  assert((await page.request.get(`${BASE}/mehelle/bele-yer-yoxdur`)).status() === 404, "məhəllə: naməlum ünvan 404 qaytarır");
+  const map = await (await page.request.get(`${BASE}/sitemap.xml`)).text();
+  assert(file.items.every((u) => map.includes(`/mehelle/${u.slug}<`)) && map.includes("/mehelle<"), "məhəllə: sitemap bütün səhifələri göstərir");
+  assert(/Sitemap:/.test(await (await page.request.get(`${BASE}/robots.txt`)).text()), "məhəllə: robots.txt sitemap-ı göstərir");
+
+  await page.goto(`${BASE}/mehelle`);
+  await page.waitForLoadState("networkidle");
+  assert((await page.locator('[data-testid="mehelle-link"]').count()) === file.items.filter((u) => u.kind === "place").length, "siyahı: bütün məhəllələr var");
+  await page.click('[data-testid="mehelle-order-high"]');
+  const best = file.items.filter((u) => u.kind === "place").sort((a, b) => b.score - a.score)[0];
+  assert((await page.getAttribute('[data-testid="mehelle-link"]', "href")) === `/mehelle/${best.slug}`, `siyahı: bala görə birinci ${best.label}`);
+  await page.fill('[data-testid="mehelle-search"]', "xirdalan");
+  await page.waitForTimeout(200);
+  assert((await page.locator('[data-testid="mehelle-link"]').allTextContents()).every((t) => t.includes("Xırdalan")), "siyahı: axtarış i/ı fərqinə baxmır");
+  await page.fill('[data-testid="mehelle-search"]', "qwxz");
+  assert((await page.textContent('[data-testid="mehelle-count"]')).includes("səhifə yoxdur"), "siyahı: nəticəsiz axtarış izah olunur");
+
+  const bine = by.bine.center;
+  await page.goto(`${BASE}/mehelle/bine`);
+  await page.click('[data-testid="mehelle-map"]');
+  await page.waitForSelector('[data-testid="score-card"]', { timeout: 30000 });
+  assert(page.url().includes(`lat=${bine[0].toFixed(5)}`), "məhəllə: «Xəritədə aç» ərazinin mərkəzini açır");
+  await page.waitForSelector('[data-testid="mehelle-page-link"]', { state: "attached", timeout: 30000 });
+  assert((await page.getAttribute('[data-testid="mehelle-page-link"]', "href")) === "/mehelle/bine", "bal kartı: məhəllə səhifəsinə link var");
+  await ctx.close();
+
+  const wide = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await wide.addInitScript(ONBOARDED);
+  const desk = await wide.newPage();
+  desk.on("pageerror", (e) => errors.push(e.message));
+  await desk.goto(BASE);
+  await desk.fill("#search-input", "Xırdalan");
+  await desk.waitForSelector('[data-testid="search-page-link"]', { timeout: 30000 });
+  await desk.click('[data-testid="search-page-link"]');
+  await desk.waitForURL("**/mehelle/xirdalan");
+  assert((await desk.textContent("h1")) === "Xırdalan", "axtarış: məhəllə səhifəsinə link işləyir");
+  await wide.close();
+}
+
 async function screenshots(browser) {
   fs.mkdirSync(OUT, { recursive: true });
   const shots = [
@@ -894,7 +985,7 @@ async function screenshots(browser) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, finder, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, finder, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
@@ -264,6 +265,11 @@ export default function ScoreCard({
               <EstimateBadge data={data} />
               {data.reliability && <span className="text-xs text-fg-muted">Etibarlılıq: {RELIABILITY_AZ[data.reliability]}</span>}
             </div>
+          )}
+          {data.mehelle && (
+            <Link href={`/mehelle/${data.mehelle.slug}`} prefetch={false} className="mt-1 inline-flex min-h-8 items-center text-sm font-medium text-accent underline underline-offset-3" data-testid="mehelle-page-link">
+              {data.mehelle.label}: ümumi göstəricilər
+            </Link>
           )}
           {data.is_residential && data.snap_m !== undefined && (
             <p className="mt-1 text-xs text-pretty text-fg-muted" data-testid="snap-note">

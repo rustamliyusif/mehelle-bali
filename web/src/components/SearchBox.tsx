@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { fetchSearch, isAbort, type SearchResult } from "@/lib/api";
 import { scoreColor, textOn } from "@/lib/colors";
@@ -162,6 +163,7 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
   };
 
   const showList = open && (showRecent ? recent.length > 0 : results.length > 0 || status !== "idle");
+  const pages = [...new Map(results.flatMap((r) => (r.mehelle ? [[r.mehelle.slug, r.mehelle]] : []))).values()].slice(0, 3);
   const activeId = showList && active >= 0 && items[active] ? optId(active) : undefined;
 
   return (
@@ -323,6 +325,16 @@ const SearchBox = forwardRef<SearchBoxHandle, { onSelect: (r: SearchResult) => v
               );
             })}
           </ul>
+          {!showRecent && pages.length > 0 && (
+            <nav aria-label="Məhəllə səhifələri" className="flex flex-wrap items-center gap-x-3 border-t border-border px-4 py-1 text-xs text-fg-muted" data-testid="search-pages">
+              <span>Ümumi göstəricilər:</span>
+              {pages.map((m) => (
+                <Link key={m.slug} href={`/mehelle/${m.slug}`} prefetch={false} className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline underline-offset-3" data-testid="search-page-link">
+                  {m.label}
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       )}
     </div>

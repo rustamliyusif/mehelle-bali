@@ -244,6 +244,8 @@ places:
   min_cells: 12
   max_low_share: 0.5
   neighbours: 6
+  neighbour_max_m: 3000
+  street_radius_m: 300
   metro_label_min: 20
   notable_diff: 8
   part_min_cells: 3

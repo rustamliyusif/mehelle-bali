@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import Footer from "@/components/Footer";
+import PageHeader from "@/components/PageHeader";
 import LiveMethod from "@/components/about/LiveMethod";
 
 export const metadata: Metadata = {
@@ -72,19 +72,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 export default function AboutPage() {
   return (
     <div className="min-h-dvh bg-bg">
-      <header className="sticky top-0 z-(--z-header) border-b border-border bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2 font-bold text-fg">
-            <svg viewBox="0 0 24 24" className="h-5 w-5 text-accent" aria-hidden="true">
-              <path d="M12 2.5 20.2 7.25v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor" />
-            </svg>
-            Məhəllə Balı
-          </Link>
-          <Link href="/" className="btn btn-secondary btn-sm">
-            Xəritəyə qayıt
-          </Link>
-        </div>
-      </header>
+      <PageHeader />
       <main id="main" className="mx-auto max-w-3xl space-y-10 px-4 py-8">
         <div className="space-y-3">
           <h1 className="text-3xl font-bold text-fg">Haqqında və metodologiya</h1>

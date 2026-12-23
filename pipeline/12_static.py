@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from api.main import info
 from api.store import AGG_RES, COMPONENTS, LEVELS, Store
 from gridlib import cell_km2, load_grid
+from neighbourhoods import neighbourhoods
 
 F = import_module("06_final")
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,12 +169,12 @@ def aggregate(store: Store) -> tuple[dict, dict, dict]:
     return agg, {"s": columns(store.S[rows], 10)}, finder(store, rows)
 
 
-def coverage(parent: np.ndarray, pos: np.ndarray, value: list[str]) -> dict[str, str]:
+def coverage(parent: np.ndarray, pos: np.ndarray, value: list[str]) -> dict[str, list[str]]:
     size = 7 ** (AGG_RES + 1 - CHUNK_RES)
     out: dict[str, list[str]] = {}
     for x, p, v in zip(parent, pos, value):
         out.setdefault(h3.int_to_str(int(x)), ["."] * size)[p] = v
-    return {k: "".join(v) for k, v in out.items()}
+    return out
 
 
 def runs(s) -> list:
@@ -240,6 +241,13 @@ def server_data(store: Store) -> dict:
     code = {a: chr(65 + i) for i, a in enumerate(areas)}
     cells = coverage(parent[order], pos[order], [code[pair[i]] for i in order])
     w.plain("cells.json", dump({"areas": areas, "cells": {k: runs(v) for k, v in cells.items()}}))
+
+    units, own, mine = neighbourhoods(store, *places())
+    w.plain("mehelle.json", dump(units))
+    rows = np.flatnonzero(store.residential)
+    code = dict(zip(rows.tolist(), own))
+    cells = coverage(parent[order], pos[order], [code.get(int(i), ".") for i in order])
+    w.plain("mehelle-cells.json", dump({"units": mine, "cells": {k: runs(v) for k, v in cells.items()}}))
     return {"files": len(w.kept), "removed": w.prune()}
 
 

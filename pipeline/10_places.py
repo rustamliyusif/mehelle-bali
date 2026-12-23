@@ -51,10 +51,13 @@ def collect(pbf: Path) -> gpd.GeoDataFrame:
 
 
 def display(label: str) -> str:
-    text = re.sub(r"\s*\\\s*", ", ", label)
     for w in PC["lower_words"]:
-        text = re.sub(rf"(?<=\s){w}\b", w.lower(), text)
-    return text
+        label = re.sub(rf"(?<=\s){w}\b", w.lower(), label)
+    head, *tail = re.split(r"\s*\\\s*", label)
+    if not tail:
+        return head
+    inner = tail[-1].split(" ")[-1] in {w.lower() for w in PC["lower_words"]}
+    return f"{head}, {tail[-1]}" if inner else f"{head} ({tail[-1]})"
 
 
 def key_of(label: str) -> str:
@@ -142,6 +145,7 @@ def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFra
     r = np.array([raion_code.index(x) for x in raion])
     p = np.where(code >= 0, code + n_raion, -1)
     member = [r == i if i < n_raion else p == i for i in range(len(units))]
+    units["key"] = [key_of(a.split(" (")[0]) for a in units["label"]]
     units["cells"] = [int(m.sum()) for m in member]
     units["low_share"] = [round(float(low[m].mean()), 3) for m in member]
     units["page"] = units["kind"].eq("raion") | (units["low_share"] <= PC["max_low_share"])

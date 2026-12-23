@@ -63,6 +63,14 @@ async function ready(page) {
       await page.goto(BASE + "/haqqinda");
       await page.waitForSelector("[data-testid=live-method]");
       await check(page, `${theme}/${label}: haqqında`);
+      await page.goto(BASE + "/mehelle");
+      await page.waitForSelector("[data-testid=mehelle-search]");
+      await check(page, `${theme}/${label}: məhəllə siyahısı`);
+      for (const slug of ["bine", "nesimi-rayonu"]) {
+        await page.goto(`${BASE}/mehelle/${slug}`);
+        await page.waitForSelector("[data-testid=mehelle-page]");
+        await check(page, `${theme}/${label}: məhəllə səhifəsi ${slug}`);
+      }
       await ctx.close();
     });
   }

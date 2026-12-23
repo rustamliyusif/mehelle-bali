@@ -54,10 +54,16 @@ export interface ScoreResponse {
   resolution?: number;
   aggregated_from?: number;
   snap_m?: number;
+  mehelle?: MehelleLink;
   place_pending?: boolean;
 }
 
-export type PlaceLookup = Pick<ScoreResponse, "region" | "raion" | "neighbourhood" | "place">;
+export interface MehelleLink {
+  slug: string;
+  label: string;
+}
+
+export type PlaceLookup = Pick<ScoreResponse, "region" | "raion" | "neighbourhood" | "place" | "mehelle">;
 
 export interface SearchResult {
   label: string;
@@ -73,6 +79,7 @@ export interface SearchResult {
   neighbourhood?: string;
   is_residential: boolean;
   final_score?: number;
+  mehelle?: MehelleLink;
 }
 
 export interface HexFeatureCollection {

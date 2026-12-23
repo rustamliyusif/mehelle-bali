@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AUTHOR } from "@/lib/site";
 
 const LINKS = [
+  { href: "/mehelle", label: "Məhəllələr" },
   { href: "/haqqinda", label: "Haqqında" },
   { href: "/haqqinda#sources", label: "Data mənbələri" },
 ];
