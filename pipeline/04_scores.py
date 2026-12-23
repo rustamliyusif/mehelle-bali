@@ -168,6 +168,17 @@ def noise_scores(dist: pd.DataFrame, cfg: dict) -> tuple[pd.Series, pd.Series]:
     return per.min(axis=1), per.idxmin(axis=1)
 
 
+def check_slope(df: pd.DataFrame, cfg: dict) -> float | None:
+    if not cfg["enabled"] or "metro_dem_diff" not in df:
+        return None
+    d = df.loc[df["is_residential"], "metro_dem_diff"]
+    share = float((d < cfg["max_diff_min"]).mean())
+    print(f"yoxuş yoxlaması: metroya vaxt yaşayış hexagonlarının {100 * share:.2f}%-ində {cfg['max_diff_min']} dəqiqədən az fərqlənir (maks. {d.max():.1f})", flush=True)
+    if share < cfg["min_share"]:
+        raise SystemExit("iki relyef mənbəyi uyğun gəlmir: config.yaml-da slope.enabled: false edin")
+    return share
+
+
 def main():
     cfg = yaml.safe_load(CONFIG_PATH.read_text())
     sc = cfg["scores"]
@@ -177,6 +188,7 @@ def main():
 
     mask = residential_mask(grid, cfg["residential"])
     df = df.merge(mask, on="h3_id")
+    check_slope(df, cfg["slope"])
     nd, n_src = noise_distance(grid, sc["noise"])
     for k in sc["noise"]["sources"]:
         df[f"noise_{k}_m"] = nd[k].round(1).to_numpy()

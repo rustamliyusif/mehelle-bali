@@ -85,6 +85,9 @@ layers:
       cafe: {exclude: [otel, hotel, sadliq, event]}
       gym: {exclude: [federasiya, federation, school, mekteb]}
       bank: {exclude: [qizil, lombard]}
+site:
+  walk: [university, hospital]
+  distance: [coastline, industrial]
 simulate:
   daily_share: 0.2
   daily_tau_min: {cafe: 6, bank: 8, gym: 10}

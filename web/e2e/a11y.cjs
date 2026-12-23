@@ -51,6 +51,9 @@ async function ready(page) {
       await page.click("[data-testid=toggle-weights]");
       await page.waitForSelector("[data-testid=weights]");
       await check(page, `${theme}/${label}: çəkilər`);
+      await page.goto(BASE + "/?qat=tree");
+      await page.waitForSelector('[data-testid=map][data-tint=tree]');
+      await check(page, `${theme}/${label}: ağac qatı`);
       await page.goto(BASE + "/?uygun=metro:15,market:5,min:50");
       await page.waitForSelector('[data-testid=finder][data-ready="1"]');
       await check(page, `${theme}/${label}: süzgəc nəticəsi`);

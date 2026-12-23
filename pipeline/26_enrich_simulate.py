@@ -37,9 +37,8 @@ def sandbox(name: str) -> Path:
         if p.name not in ("poi", "enrich"):
             (box / "data" / "raw" / p.name).symlink_to(p)
     shutil.copytree(RAW / "poi", box / "data" / "raw" / "poi")
-    if poi == "rich":
-        for f in (SRC / "rich" / "poi").glob("*.parquet"):
-            shutil.copy(f, box / "data" / "raw" / "poi" / f.name)
+    for f in (SRC / ("rich" if poi == "rich" else "base") / "poi").glob("*.parquet"):
+        shutil.copy(f, box / "data" / "raw" / "poi" / f.name)
     shutil.copy(SRC / "access" / f"{access}.parquet", box / "data" / "processed" / "03_access.parquet")
     return box
 
@@ -91,6 +90,8 @@ def main():
         for line in ex.map(run, VARIANTS):
             print(line, flush=True)
     base = pd.read_parquet(SRC / "sim" / "base.parquet")
+    if os.environ.get("MB_ENRICH_LAYERS") == "0":
+        return
     order = base[["h3_id"]]
     lay = order.merge(pd.read_parquet(SRC / "layers_all.parquet"), on="h3_id", how="left")
     acc = order.merge(pd.read_parquet(SRC / "access" / "layers.parquet"), on="h3_id", how="left")

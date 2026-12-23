@@ -25,6 +25,7 @@ NONE = -1
 DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 FINDER_MINUTES = {"metro": "metro_min", "bus": "bus_stop_min", "school": "school_min", "kindergarten": "kindergarten_min",
                   "market": "market_min", "pharmacy": "pharmacy_min", "clinic": "clinic_min", "park": "park_large_min"}
+LAYER_MINUTES = {"university": "university_min", "hospital": "hospital_min"}
 
 
 def dump(obj) -> bytes:
@@ -130,12 +131,35 @@ def places() -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.read_parquet(d / "places.parquet"), pd.read_parquet(d / "place_cells.parquet").set_index("h3_id")
 
 
+def steps(v, up: bool) -> str:
+    x = np.asarray(v, dtype=float) / 100
+    if np.isnan(x).any():
+        raise SystemExit("məsafə qatında boş dəyər var")
+    return digits(np.clip(np.ceil(x) if up else np.floor(x), 0, 63))
+
+
+def extra(store: Store, rows: np.ndarray) -> pd.DataFrame:
+    ids = [h3.int_to_str(int(x)) for x in store.ids[rows]]
+    return pd.read_parquet(store.data_dir / "14_layers.parquet").set_index("h3_id").loc[ids]
+
+
+def layers(store: Store, rows: np.ndarray) -> dict:
+    d = extra(store, rows)
+    return {
+        "child": digits(h3n.cell_to_child_pos(x, AGG_RES) for x in store.ids[rows]),
+        "tree": digits(np.clip(np.round(d["tree_pct"].fillna(0)), 0, 63)),
+        "sea": steps(d["coastline_m"], True),
+        "industry": steps(d["industrial_m"], False),
+    }
+
+
 def finder(store: Store, rows: np.ndarray) -> dict:
     units, cells = places()
     ids = [h3.int_to_str(int(x)) for x in store.ids[rows]]
     cells = cells.loc[ids]
     a = pd.read_parquet(store.data_dir / "03_access.parquet", columns=["h3_id", "metro_name", *FINDER_MINUTES.values()]).set_index("h3_id").loc[ids]
     near = a["metro_min"].le(F.CFG["places"]["metro_label_min"]) & a["metro_name"].notna()
+    more = extra(store, rows)
     names = np.where(cells["place"] >= 0, units["label"].reindex(cells["place"]).to_numpy(),
                      np.where(near, a["metro_name"].astype(str) + " metrosu ətrafı", units["label"].reindex(cells["raion"]).to_numpy()))
     values = sorted(set(names))
@@ -148,11 +172,12 @@ def finder(store: Store, rows: np.ndarray) -> dict:
         "raions": [{"id": s.removesuffix("-rayonu"), "label": n} for s, n in zip(raions["slug"], raions["label"])],
         "names": values,
         "name": runs([index[x] for x in names]),
-        "minutes": {k: digits(F.minutes(v) for v in a[c]) for k, c in FINDER_MINUTES.items()},
+        "minutes": {k: digits(F.minutes(v) for v in d[c]) for d, keys in ((a, FINDER_MINUTES), (more, LAYER_MINUTES)) for k, c in keys.items()},
+        "meters": {"sea": steps(more["coastline_m"], True), "industry": steps(more["industrial_m"], False)},
     }
 
 
-def aggregate(store: Store) -> tuple[dict, dict, dict]:
+def aggregate(store: Store) -> tuple[dict, dict, dict, dict]:
     a = store.agg
     parent, pos, order = groups(a["ids"])
     ids, count = np.unique(parent[order], return_counts=True)
@@ -166,7 +191,7 @@ def aggregate(store: Store) -> tuple[dict, dict, dict]:
            "n": a["n"][order].tolist(), "level": a["level"][order].tolist(), "best": best, "worst": worst,
            "final": [int(f"{x:.1f}".replace(".", "")) for x in final]}
     rows, _ = store.children(order)
-    return agg, {"s": columns(store.S[rows], 10)}, finder(store, rows)
+    return agg, {"s": columns(store.S[rows], 10)}, finder(store, rows), layers(store, rows)
 
 
 def coverage(parent: np.ndarray, pos: np.ndarray, value: list[str]) -> dict[str, list[str]]:
@@ -197,13 +222,13 @@ def public_data(store: Store) -> dict:
         rows = keep[parent[keep] == p]
         key = h3.int_to_str(int(p))
         r10[key] = [w.hashed(f"r10/{key[:7]}", chunk(store, facts, rows, pos[rows])), *bounds(store, rows)]
-    agg, fine, find = aggregate(store)
+    agg, fine, find, lay = aggregate(store)
     cover = {k: runs(v) for k, v in coverage(parent[order], pos[order], ["1"] * len(order)).items()}
     manifest = {
         "version": 1, "resolution": store.res, "aggResolution": AGG_RES, "chunkResolution": CHUNK_RES,
         "levels": list(LEVELS), "labels": {k: v[1] for k, v in COMPONENTS.items()},
         "estimateLevels": store.cfg["final"]["reliability"]["estimate_levels"],
-        "agg": w.hashed("agg", agg), "scores": w.hashed("scores", fine), "cover": w.hashed("cover", cover), "finder": w.hashed("finder", find), "r10": r10,
+        "agg": w.hashed("agg", agg), "scores": w.hashed("scores", fine), "cover": w.hashed("cover", cover), "finder": w.hashed("finder", find), "layers": w.hashed("layers", lay), "r10": r10,
         "finderConfig": F.CFG["finder"],
         "info": info(store).model_dump(exclude_none=True),
     }

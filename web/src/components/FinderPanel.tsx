@@ -6,7 +6,7 @@ import { FINDER } from "@/lib/finder/client";
 import type { Area, Reason } from "@/lib/finder/engine";
 import type { FinderReply } from "@/lib/finder/host";
 import { num } from "@/lib/format";
-import { hasRules, isMinute, MINUTE_KEYS, NO_RULES, sameLimits, SCORE_KEYS, SCORE_STEP, withLimit, type ConditionKey, type LimitKey, type MinuteKey, type Rules, type ScoreKey } from "@/lib/finder/rules";
+import { DISTANCE_KEYS, hasRules, isDistance, isMinute, MINUTE_KEYS, NO_RULES, sameLimits, SCORE_KEYS, SCORE_STEP, withLimit, type ConditionKey, type DistanceKey, type LimitKey, type MinuteKey, type Rules, type ScoreKey } from "@/lib/finder/rules";
 import { COMPONENT_LABELS } from "@/lib/weights";
 import StateMessage from "./StateMessage";
 import { Skeleton } from "./Skeleton";
@@ -20,6 +20,12 @@ const PLACE: Record<MinuteKey, { label: string; to: string }> = {
   pharmacy: { label: "Aptek", to: "aptekə" },
   clinic: { label: "Poliklinika", to: "poliklinikaya" },
   park: { label: "Park", to: "parka" },
+  university: { label: "Universitet", to: "universitetə" },
+  hospital: { label: "Xəstəxana", to: "xəstəxanaya" },
+};
+const DISTANCE: Record<DistanceKey, { label: string; rule: string; name: string }> = {
+  sea: { label: "Dənizə ən çox", rule: "dənizə ən çox", name: "dənizə məsafə" },
+  industry: { label: "Sənaye zonasından ən azı", rule: "sənaye zonasından ən azı", name: "sənaye zonasından uzaqlıq" },
 };
 const SCORE: Record<ScoreKey, { label: string; name: string }> = {
   quiet: { label: "Sakitlik", name: "sakitlik" },
@@ -35,8 +41,31 @@ function span(r: Reason): string {
   return lo === hi ? String(lo) : `${lo}–${hi}`;
 }
 
+const FAR_M = 6300;
+
+function metres(m: number): string {
+  return m < 1000 ? `${m} m` : `${String(m / 1000).replace(".", ",")} km`;
+}
+
+function distanceText(r: Reason): string {
+  const top = r.hi >= FAR_M ? "+" : "";
+  if (r.lo === r.hi) return `${metres(r.lo)}${top}`;
+  return r.hi < 1000 ? `${r.lo}–${r.hi} m` : `${metres(r.lo)} – ${metres(r.hi)}${top}`;
+}
+
+function reasonText(r: Reason): string {
+  if (isMinute(r.key)) return `${PLACE[r.key].to} ${span(r)} dəq`;
+  if (r.key === "sea") return `dənizə ${distanceText(r)}`;
+  if (r.key === "industry") return `sənaye zonasına ${distanceText(r)}`;
+  return `${SCORE[r.key as ScoreKey].name} ${span(r)}`;
+}
+
+function limitText(k: ConditionKey, v: number): string {
+  return isDistance(k) ? metres(v) : String(v);
+}
+
 function why(a: Area): string {
-  const parts = a.reasons.map((r) => (isMinute(r.key) ? `${PLACE[r.key].to} ${span(r)} dəq` : `${SCORE[r.key as ScoreKey].name} ${span(r)}`));
+  const parts = a.reasons.map(reasonText);
   if (parts.length < 2) parts.push(`güclü tərəfi: ${a.strengths.map((s) => `${COMPONENT_LABELS[s.key].toLocaleLowerCase("az")} ${Math.round(s.value)}`).join(", ")}`);
   return parts.join(" · ");
 }
@@ -44,6 +73,7 @@ function why(a: Area): string {
 function conditionName(k: ConditionKey): string {
   if (k === "raion") return "ərazi seçimi";
   if (k === "est") return "«təxmini əraziləri gizlət»";
+  if (isDistance(k)) return DISTANCE[k].name;
   return isMinute(k) ? `${PLACE[k].to} piyada vaxt` : `minimum ${SCORE[k].name}`;
 }
 
@@ -74,6 +104,35 @@ function MinuteRow({ k, value, onPick }: { k: MinuteKey; value: number | undefin
               data-testid={`finder-${k}-${m}`}
             >
               {m}
+            </button>
+          );
+        })}
+      </span>
+    </div>
+  );
+}
+
+function DistanceRow({ k, value, onPick }: { k: DistanceKey; value: number | undefined; onPick: (v: number | null) => void }) {
+  const id = useId();
+  return (
+    <div className="space-y-1" role="group" aria-labelledby={id}>
+      <span id={id} className="text-sm text-fg">
+        {DISTANCE[k].label}
+      </span>
+      <span className="grid grid-cols-4 gap-1">
+        {FINDER.distances[k].map((m) => {
+          const on = value === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={on}
+              aria-label={`${DISTANCE[k].rule} ${metres(m)}`}
+              onClick={() => onPick(on ? null : m)}
+              className={`tnum h-11 rounded-lg border text-sm font-medium ${on ? "border-accent bg-accent text-accent-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-2"}`}
+              data-testid={`finder-${k}-${m}`}
+            >
+              {metres(m)}
             </button>
           );
         })}
@@ -235,6 +294,14 @@ export default function FinderPanel({
         <p className="text-2xs text-fg-muted">Park sahəsi ən azı 0,5 ha olan parkdır. Dəqiqələr bal kartındakı ilə eynidir.</p>
       </section>
 
+      <section aria-label="Məsafə" className="space-y-2">
+        <h3 className="text-xs font-semibold text-fg-muted">Məsafə (düz xətlə)</h3>
+        {DISTANCE_KEYS.map((k) => (
+          <DistanceRow key={k} k={k} value={rules.limits[k]} onPick={(v) => onChange(withLimit(rules, k, v))} />
+        ))}
+        <p className="text-2xs text-fg-muted">OpenStreetMap-dəki sahil xətti və sənaye əraziləri. Anbar və ofis əraziləri də sənaye sayılır. Universitet, xəstəxana və məsafələr bala daxil deyil.</p>
+      </section>
+
       <section aria-label="Minimum bal" className="space-y-2">
         <h3 className="text-xs font-semibold text-fg-muted">Ən azı neçə bal</h3>
         {SCORE_KEYS.map((k) => (
@@ -300,7 +367,7 @@ export default function FinderPanel({
                 <>
                   <p className="tnum" data-testid="finder-relax-text">
                     Ən çox yer açan dəyişiklik: {conditionName(relax.key)}
-                    {relax.from === null ? " ləğv edilsin" : relax.to === null ? ` şərti (${relax.from}) ləğv edilsin` : ` ${relax.from} → ${relax.to}${isMinute(relax.key) ? " dəq" : ""}`}. Onda {num(relax.opens)} hexagon uyğun olur.
+                    {relax.from === null ? " ləğv edilsin" : relax.to === null ? ` şərti (${limitText(relax.key, relax.from)}) ləğv edilsin` : ` ${limitText(relax.key, relax.from)} → ${limitText(relax.key, relax.to)}${isMinute(relax.key) ? " dəq" : ""}`}. Onda {num(relax.opens)} hexagon uyğun olur.
                   </p>
                   <button type="button" className="btn btn-primary btn-sm min-h-11" onClick={() => onChange(softer(rules, relax.key, relax.to))} data-testid="finder-relax">
                     Bu şərti yumşalt

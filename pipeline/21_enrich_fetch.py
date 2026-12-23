@@ -22,8 +22,9 @@ UA = {"User-Agent": "open-data-audit/1.0"}
 LOG = {}
 
 
-def get(url: str, dest: Path, tries: int = 4) -> Path:
-    if dest.exists() and dest.stat().st_size:
+def get(url: str, dest: Path, tries: int = 4, refresh: bool = False) -> Path:
+    have = dest.exists() and dest.stat().st_size > 0
+    if have and not refresh:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
@@ -40,6 +41,9 @@ def get(url: str, dest: Path, tries: int = 4) -> Path:
             return dest
         except Exception as e:
             if i == tries - 1:
+                if have:
+                    print(f"  əvvəlki fayl qalır {dest.name}: {str(e)[:120]}", flush=True)
+                    return dest
                 raise
             print(f"  təkrar {url}: {type(e).__name__} {str(e)[:120]}", flush=True)
             time.sleep(5 * (i + 1))
@@ -59,12 +63,14 @@ def opendata():
         info = {"title": p["title"], "org": (p.get("organization") or {}).get("title"), "license": p.get("license_id"), "modified": p.get("metadata_modified"), "files": []}
         out[slug] = info
         if p.get("license_id") not in oc["allowed_licenses"]:
+            for old in (OUT / "opendata").glob(f"{slug}__*"):
+                old.unlink()
             info["skipped"] = "lisenziya icazə vermir və ya göstərilməyib"
             continue
         for i, x in enumerate(p["resources"]):
             ext = (x.get("format") or "bin").lower()
             try:
-                f = get(x["url"], OUT / "opendata" / f"{slug}__{i}.{ext}", tries=2)
+                f = get(x["url"], OUT / "opendata" / f"{slug}__{i}.{ext}", tries=2, refresh=os.environ.get("MB_ENRICH_REFRESH") == "1")
             except Exception as e:
                 info["files"].append({"url": x["url"], "error": str(e)[:200]})
                 continue
@@ -109,12 +115,15 @@ def alltheplaces():
 
 def overture():
     dest = OUT / "overture_places.parquet"
-    if not dest.exists():
+    release = json.loads((RAW / "overture" / "meta.json").read_text())["release"]
+    mark = OUT / "overture_places.release"
+    if not dest.exists() or not mark.exists() or mark.read_text() != release:
         import subprocess
-        release = json.loads((RAW / "overture" / "meta.json").read_text())["release"]
+        dest.unlink(missing_ok=True)
         b = ",".join(f"{v:.6f}" for v in bounds())
         subprocess.run([str(Path(sys.executable).with_name("overturemaps")), "download", f"--bbox={b}", "-f", "geoparquet", "--type=place", "-r", release, "-o", str(dest)], check=True, timeout=900, stderr=subprocess.DEVNULL)
-    return {"release": json.loads((RAW / "overture" / "meta.json").read_text())["release"], "bytes": dest.stat().st_size}
+        mark.write_text(release)
+    return {"release": release, "bytes": dest.stat().st_size}
 
 
 def dem():
@@ -216,7 +225,7 @@ def run(name: str) -> tuple[str, dict]:
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    names = sys.argv[1:] or list(JOBS)
+    names = sys.argv[1:] or os.environ.get("MB_ENRICH_JOBS", "").split() or list(JOBS)
     p = OUT / "fetch.json"
     log = json.loads(p.read_text()) if p.exists() else {}
     with ThreadPoolExecutor(len(names)) as ex:

@@ -31,12 +31,14 @@ import {
   type Weights,
 } from "@/lib/weights";
 import dynamic from "next/dynamic";
-import type { FlyTarget, MapMarker } from "./MapView";
+import type { FlyTarget, MapMarker, Tint } from "./MapView";
 import { FINDER, findPlaces } from "@/lib/finder/client";
 import type { Area } from "@/lib/finder/engine";
 import type { FinderReply } from "@/lib/finder/host";
 import { hasRules, NO_RULES, rulesFromParams, rulesToParams, type Rules } from "@/lib/finder/rules";
 import { getHexes } from "@/lib/hexCache";
+import { layerFromParams, LAYERS, type LayerKey } from "@/lib/layers";
+import { staticLayer } from "@/lib/static/client";
 import SearchBox, { type SearchBoxHandle } from "./SearchBox";
 import ScoreCard from "./ScoreCard";
 
@@ -231,6 +233,8 @@ function MapApp({ info }: { info: Info }) {
   );
   const [hexVisible, setHexVisible] = useState<boolean>(() => initialHexVisible(new URLSearchParams(searchParams.toString())));
   const [basemap, setBasemapState] = useState<Basemap>(() => initialBasemap(new URLSearchParams(searchParams.toString())));
+  const [layer, setLayer] = useState<LayerKey | null>(() => layerFromParams(new URLSearchParams(searchParams.toString())));
+  const [tint, setTint] = useState<Tint | null>(null);
   const setBasemap = useCallback((b: Basemap) => {
     setBasemapState(b);
     storeBasemap(b);
@@ -263,7 +267,7 @@ function MapApp({ info }: { info: Info }) {
   const [score, setScore] = useState<ScoreResponse | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(initialPoint !== null || initialCmp.length > 0);
-  const [rules, setRules] = useState<Rules>(() => rulesFromParams(new URLSearchParams(searchParams.toString()), FINDER.minutes));
+  const [rules, setRules] = useState<Rules>(() => rulesFromParams(new URLSearchParams(searchParams.toString()), FINDER));
   const [left, setLeft] = useState<LeftPanel | null>(() =>
     hasRules(rules) && !((initialPoint || initialCmp.length) && window.matchMedia(MOBILE_QUERY).matches) ? "finder" : null,
   );
@@ -301,6 +305,24 @@ function MapApp({ info }: { info: Info }) {
   const hexKey = JSON.stringify([debView, effWeights, hexRetry]);
   const hexLoading = hexVisible && validWeights && debView !== null && hexKey !== hexLoadedKey;
 
+  useEffect(() => {
+    if (!layer) return;
+    let live = true;
+    staticLayer(layer)
+      .then((values) => {
+        if (live) setTint({ key: layer, values });
+      })
+      .catch((e) => {
+        if (!live) return;
+        setLayer(null);
+        toast({ kind: "error", text: `${networkMessage(e).title}: «${LAYERS[layer].label}» qatı yüklənmədi`, action: { label: "Yenidən cəhd et", onClick: () => setLayer(layer) } });
+      });
+    return () => {
+      live = false;
+    };
+  }, [layer, toast]);
+  const activeTint = layer && tint?.key === layer ? tint : null;
+
   const effRules = useDebounced(rules, 60);
   const finderKey = validWeights && (finderOpen || filtering) ? JSON.stringify([effRules, effWeights, finderRetry]) : null;
   useEffect(() => {
@@ -328,6 +350,8 @@ function MapApp({ info }: { info: Info }) {
     else p.set("hex", "0");
     if (basemap === "sat") p.set("base", "sat");
     else p.delete("base");
+    if (layer) p.set("qat", layer);
+    else p.delete("qat");
     p.delete("lat");
     p.delete("lon");
     p.delete("cmp");
@@ -343,7 +367,7 @@ function MapApp({ info }: { info: Info }) {
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(null, "", url);
     }
-  }, [effWeights, defaults, rules, hexVisible, basemap, point, pointName, compareMode, cmpPoints]);
+  }, [effWeights, defaults, rules, hexVisible, basemap, layer, point, pointName, compareMode, cmpPoints]);
 
   useEffect(() => {
     try {
@@ -677,6 +701,7 @@ function MapApp({ info }: { info: Info }) {
         selected={selectedGeom}
         markers={markers}
         highlight={highlight}
+        tint={activeTint}
         flyTo={flyTo}
         onBoundsChange={onBoundsChange}
         onMapClick={pick}
@@ -906,7 +931,7 @@ function MapApp({ info }: { info: Info }) {
               </button>
             </div>
           )}
-          <Legend />
+          <Legend layer={layer} loading={layer !== null && !activeTint} onLayer={setLayer} date={info.computed_at} />
         </div>
       )}
     </main>

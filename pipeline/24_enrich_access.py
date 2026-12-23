@@ -1,4 +1,3 @@
-import gzip
 import importlib.util
 import json
 import os
@@ -11,10 +10,7 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-import rasterio
 import yaml
-from rasterio.merge import merge
-from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
@@ -22,6 +18,7 @@ from scipy.spatial import cKDTree
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipeline"))
 from gridlib import UTM, load_grid  # noqa: E402
+from terrain import both_ways, slopes, tobler  # noqa: E402, F401
 
 RAW = ROOT / "data" / "raw"
 SRC = RAW / "enrich"
@@ -86,34 +83,9 @@ def walk_net(meta: dict, study) -> dict:
     return {"A": A, "u": u, "v": v, "length": length, "lon": nlon, "lat": nlat, "snap": snap, "xy": np.c_[pts.x, pts.y]}
 
 
-def elevation(kind: str, lon: np.ndarray, lat: np.ndarray) -> np.ndarray:
-    names = [f"{t[:3]}{t[7:11]}" for t in EC["dem"]["tiles"]]
-    if kind == "srtm":
-        for t in names:
-            p = SRC / "dem" / f"{t}.hgt"
-            if not p.exists():
-                p.write_bytes(gzip.decompress((SRC / "dem" / f"{t}.hgt.gz").read_bytes()))
-    files = [str(SRC / "dem" / (f"glo90_{t}.tif" if kind == "glo90" else f"{t}.hgt")) for t in names]
-    a, t = merge(files, nodata=0)
-    a = a[0].astype("float64")
-    a[a < -100] = 0
-    if kind == "srtm":
-        a = gaussian_filter(a, EC["dem"]["srtm_sigma_px"])
-    return map_coordinates(a, [(lat - t.f) / t.e - 0.5, (lon - t.c) / t.a - 0.5], order=1, mode="nearest")
-
-
-def tobler(s: np.ndarray) -> np.ndarray:
-    return np.exp(-3.5 * np.abs(s + 0.05)) / np.exp(-3.5 * 0.05)
-
-
 def slope_matrix(net: dict, kind: str) -> tuple[csr_matrix, np.ndarray]:
-    z = elevation(kind, net["lon"], net["lat"])
-    keep = net["length"] > 0.5
-    s = np.zeros(len(keep))
-    s[keep] = (z[net["v"][keep]] - z[net["u"][keep]]) / net["length"][keep]
-    s = np.clip(s, -EC["dem"]["max_slope"], EC["dem"]["max_slope"])
-    factor = (1 / tobler(s) + 1 / tobler(-s)) / 2
-    A, _ = access.csr_from_edges(net["u"], net["v"], net["length"] * factor, len(z))
+    s = slopes(kind, net["lon"], net["lat"], net["u"], net["v"], net["length"])
+    A, _ = access.csr_from_edges(net["u"], net["v"], net["length"] * both_ways(s), len(net["lon"]))
     return A, np.abs(s)
 
 
@@ -179,21 +151,31 @@ class Table:
         return out
 
 
+def base_view() -> Path:
+    dest = SRC / "base" / "poi"
+    dest.mkdir(parents=True, exist_ok=True)
+    for f in (RAW / "poi").glob("*.parquet"):
+        g = gpd.read_parquet(f)
+        g[g["element"].ne("enriched")].to_parquet(dest / f.name)
+    return dest.parent
+
+
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
     grid = load_grid()
     net = walk_net(meta, gpd.read_file(RAW / "boundary.gpkg").to_crs(4326).union_all())
     NET["flat"] = net["A"]
-    slopes = {}
+    grades = {}
     for kind in ("glo90", "srtm"):
         NET[kind], s = slope_matrix(net, kind)
         w = net["length"]
-        slopes[kind] = {"mean_pct": round(100 * float((s * w).sum() / w.sum()), 2), "over_5pct": round(float(w[s > 0.05].sum() / w.sum()), 4), "over_10pct": round(float(w[s > 0.10].sum() / w.sum()), 4)}
-    print(json.dumps(slopes), flush=True)
+        grades[kind] = {"mean_pct": round(100 * float((s * w).sum() / w.sum()), 2), "over_5pct": round(float(w[s > 0.05].sum() / w.sum()), 4), "over_10pct": round(float(w[s > 0.10].sum() / w.sum()), 4)}
+    print(json.dumps(grades), flush=True)
     t = Table(net, grid)
     out = SRC / "access"
     out.mkdir(exist_ok=True)
-    base = {c: RAW for c in access.CATS}
+    plain = base_view()
+    base = {c: plain for c in access.CATS}
     rich = {c: SRC / "rich" for c in access.CATS}
     layer = {c: SRC / "layers" for c in EC["layers"]["access"]}
     limits = access.THRESHOLDS
@@ -202,9 +184,11 @@ def main():
         t.frame("flat", rich, limits, pool).to_parquet(out / "rich.parquet", index=False)
         t.frame("glo90", base, limits, pool).to_parquet(out / "slope.parquet", index=False)
         t.frame("glo90", rich, limits, pool).to_parquet(out / "rich_slope.parquet", index=False)
-        t.frame("srtm", {c: RAW for c in ["metro", "bus_stop", "school", "market"]}, [], pool).to_parquet(out / "slope_srtm.parquet", index=False)
+        if os.environ.get("MB_ENRICH_LAYERS") == "0":
+            return
+        t.frame("srtm", {c: plain for c in ["metro", "bus_stop", "school", "market"]}, [], pool).to_parquet(out / "slope_srtm.parquet", index=False)
         t.frame("flat", layer, [15], pool).to_parquet(out / "layers.parquet", index=False)
-    (SRC / "slopes.json").write_text(json.dumps(slopes))
+    (SRC / "slopes.json").write_text(json.dumps(grades))
 
 
 if __name__ == "__main__":

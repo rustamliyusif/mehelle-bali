@@ -15,6 +15,10 @@ on:
         description: "Peyk qatlarını (05) cache-dən götürmə, yenidən hesabla"
         type: boolean
         default: false
+      change_report:
+        description: "docs/18: əvvəlki bala görə dəyişikliklər və səbəbləri (+~8 dəq)"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 1 * *"
 
@@ -133,6 +137,45 @@ jobs:
       - name: 02 H3 grid
         run: pipeline/measure.sh 02_h3_grid
 
+      - name: Restore terrain and tree cover
+        uses: actions/cache@v6
+        with:
+          path: |
+            data/raw/enrich/dem
+            data/raw/enrich/canopy
+          key: enrich-static-v1
+
+      - name: Restore official lists
+        uses: actions/cache@v6
+        with:
+          path: data/raw/enrich/opendata
+          key: enrich-opendata-${{ steps.day.outputs.day }}
+          restore-keys: enrich-opendata-
+
+      - name: Restore Overture raw places
+        uses: actions/cache@v6
+        with:
+          path: |
+            data/raw/enrich/overture_places.parquet
+            data/raw/enrich/overture_places.release
+          key: overture-raw-v1-${{ steps.ovrel.outputs.release }}
+
+      - name: 21 enrich fetch
+        timeout-minutes: 25
+        env:
+          MB_ENRICH_JOBS: opendata overture dem canopy
+          MB_ENRICH_REFRESH: "1"
+        run: pipeline/measure.sh 21_enrich_fetch
+
+      - name: 22 official lists
+        run: pipeline/measure.sh 22_enrich_official
+
+      - name: 22 merge places
+        run: pipeline/measure.sh 22_enrich_poi
+
+      - name: 25 use enriched places
+        run: pipeline/measure.sh 25_use_enriched
+
       - name: 03 access
         run: pipeline/measure.sh 03_access
 
@@ -184,8 +227,20 @@ jobs:
       - name: 10 places
         run: pipeline/measure.sh 10_places
 
+      - name: 14 map layers
+        run: pipeline/measure.sh 14_layers
+
       - name: 12 static site data
         run: pipeline/measure.sh 12_static
+
+      - name: 18 change report
+        if: inputs.change_report
+        env:
+          MB_ENRICH_LAYERS: "0"
+        run: |
+          pipeline/measure.sh 24_enrich_access
+          pipeline/measure.sh 26_enrich_simulate
+          pipeline/measure.sh 28_change_report
 
       - name: Tests
         run: pipeline/measure.sh pytest
@@ -205,6 +260,7 @@ jobs:
           git config user.name "Yusif Rustamli"
           git config user.email "242692119+rustamliyusif@users.noreply.github.com"
           git add -f data/processed docs
+          git add data/enriched
           git add -A web/public/data web/server-data
           if git diff --cached --quiet; then
             echo "Dəyişiklik yoxdur" >> "$GITHUB_STEP_SUMMARY"

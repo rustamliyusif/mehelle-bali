@@ -17,6 +17,7 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from shapely.geometry import Point
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import terrain
 from gridlib import RES, load_grid
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,6 +34,7 @@ spec.loader.exec_module(fetch)
 UTM = 32639
 CONFIG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 SPEED_KMH = CONFIG["walk_speed_kmh"]
+SLOPE = CONFIG["slope"]
 PARK_MIN_M2 = CONFIG["park"]["min_area_ha"] * 10_000
 M_PER_MIN = SPEED_KMH * 1000 / 60
 THRESHOLDS = [5, 10, 15]
@@ -89,7 +91,7 @@ def osmnx_graph(meta: dict, study_area):
     gc.collect()
     n = len(xy)
     A, km = csr_from_edges(np.array(u, dtype=np.int32), np.array(v, dtype=np.int32), np.array(length), n)
-    return A, xy, np.arange(n, dtype=np.int32), km, filt, f"OSMnx `graph_from_polygon(network_type='walk')`, {src['url']}"
+    return {"flat": A}, xy, np.arange(n, dtype=np.int32), km, filt, f"OSMnx `graph_from_polygon(network_type='walk')`, {src['url']}"
 
 
 def csr_from_edges(u: np.ndarray, v: np.ndarray, length: np.ndarray, n: int):
@@ -171,6 +173,12 @@ def pbf_graph(meta: dict, study_area):
     gc.collect()
 
     A, km = csr_from_edges(u, v, length, n)
+    nets = {"flat": A}
+    if SLOPE["enabled"]:
+        for kind in (SLOPE["dem"], SLOPE["check"]):
+            s = terrain.slopes(kind, node_lon, node_lat, u, v, length)
+            nets[kind], _ = csr_from_edges(u, v, length * terrain.both_ways(s), n)
+        del s
     loop = u == v
     selfloop = np.bincount(u[loop], minlength=n) > 0
     m = np.bincount(np.r_[u[~loop], v[~loop]], minlength=n)
@@ -185,7 +193,7 @@ def pbf_graph(meta: dict, study_area):
     how = (f"`{pbf.name}`-dən OSMnx `walk` filtri ilə seçilmiş yollar (sərhəd + {GRAPH_BUFFER_DEG}° bufer), osmium ilə birbaşa "
            "`scipy.sparse` CSR qrafına çevrilib (node indeksi int32, çəki float32), ən böyük əlaqəli komponent saxlanılıb. "
            "Hexagon və obyektlər OSMnx `simplify` qaydası ilə seçilən node-lara (kəsişmə və dalan nöqtələri) bağlanır")
-    return A, xy, snap, km, filt, how
+    return nets, xy, snap, km, filt, how
 
 
 def load_graph(meta: dict, study_area):
@@ -209,7 +217,7 @@ def objects_for(cat: str):
     use_poi = path.exists() and os.environ.get("MB_ACCESS_POI") != "osm"
     gdf = gpd.read_parquet(path if use_poi else RAW / f"{name}.parquet")
     src = gdf["source"] if "source" in gdf else pd.Series("osm", index=gdf.index)
-    notes = {"raw": len(gdf), "overture": int((src == "overture").sum())}
+    notes = {"raw": len(gdf), "overture": int((src == "overture").sum()), "enriched": int((~src.isin(["osm", "overture"])).sum())}
     if cat == "park_large":
         area = gdf.to_crs(UTM).area
         notes["too_small"] = int((area < PARK_MIN_M2).sum())
@@ -301,7 +309,8 @@ def main():
     boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
 
     print("building walk graph ...", flush=True)
-    A, xy, snap_idx, net_km, filt, how = load_graph(meta, boundary.union_all())
+    nets, xy, snap_idx, net_km, filt, how = load_graph(meta, boundary.union_all())
+    A = nets.get(SLOPE["dem"], nets["flat"])
     gc.collect()
     from scipy.spatial import cKDTree
     tree = cKDTree(xy)
@@ -325,12 +334,16 @@ def main():
         notes["far_from_network"] = len(far)
         notes["used"] = len(objs)
         notes["used_overture"] = sum(1 for o in objs if o.startswith("overture/"))
+        notes["used_enriched"] = sum(1 for o in objs if o.startswith("enriched/"))
         all_src = sorted({i for v in objs.values() for i in v})
         if all_src:
             d, _, src_of = dijkstra(A, directed=False, indices=all_src, min_only=True, limit=NEAREST_LIMIT_MIN,
                                     return_predecessors=True)
             dh = d[uniq_node][back]
             near = np.where(np.isfinite(dh), dh + hex_snap_min, np.nan)
+            if cat == "metro" and SLOPE["check"] in nets:
+                a, b = (dijkstra(nets[k], directed=False, indices=all_src, min_only=True)[uniq_node][back] for k in (SLOPE["dem"], SLOPE["check"]))
+                res["metro_dem_diff"] = np.round(np.abs(a - b), 2)
             if cat == "metro":
                 owner = {}
                 for o, ns in sorted(objs.items()):
@@ -369,7 +382,11 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append(f"1. **Şəbəkə:** {how}. Filtr OSMnx-in `walk` şəbəkə tipindən götürülüb:\n\n   `{filt}`\n")
     L.append(f"   Nəticədə ən böyük əlaqəli komponent saxlanılıb: {n_nodes:,} node, {n_edges:,} kənar, {net_km:,.0f} km. "
              "Şəbəkə yönsüzdür, çünki piyada üçün birtərəfli hərəkət nəzərə alınmır.")
-    L.append(f"2. **Vaxt:** kənar çəkisi `uzunluq / {M_PER_MIN:.0f} m/dəq` ({SPEED_KMH} km/s). Yamac, svetofor və keçid gözləmələri nəzərə alınmır.")
+    L.append(f"2. **Vaxt:** düz yolda kənar çəkisi `uzunluq / {M_PER_MIN:.0f} m/dəq` ({SPEED_KMH} km/s). Svetofor və keçid gözləmələri nəzərə alınmır.")
+    if "metro_dem_diff" in res:
+        d = res["metro_dem_diff"]
+        L.append(f"   **Yoxuş:** hər parçanın vaxtı Tobler funksiyası ilə yamaca görə düzəldilir, gediş və qayıdışın ortası götürülür. Relyef Copernicus DEM GLO-90-dır. "
+                 f"SRTM 30 m ilə yoxlama: metroya vaxt hexagonların {100 * (d < SLOPE['max_diff_min']).mean():.2f}%-ində {SLOPE['max_diff_min']} dəqiqədən az fərqlənir (maks. {d.max():.1f} dəq).")
     L.append("3. **Obyektlərin şəbəkəyə bağlanması:**")
     L.append("   - Nöqtə obyekt ən yaxın node-a bağlanır.")
     L.append(f"   - Poliqon obyekt (park, məktəb həyəti və s.) {POLY_BUFFER_M} m buferi daxilindəki bütün node-lara bağlanır. "
@@ -385,13 +402,13 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append("6. **Sütunlar:** `h3_id`, `snap_m` (mərkəzdən node-a, m), sonra hər kateqoriya üçün `{cat}_min`, `{cat}_n5`, `{cat}_n10`, `{cat}_n15`.\n")
 
     L.append("## 2. İstifadə olunan obyektlər\n")
-    L.append("Obyektlər `data/raw/poi/*.parquet`-dən oxunur: OSM üstəgəl OSM-də olmayan Overture Maps POI-ləri (`01b_overture.py`, docs/11-overture.md).\n")
-    L.append("| Kateqoriya | Xam | o cümlədən Overture | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan | o cümlədən Overture |")
-    L.append("|---|---:|---:|---:|---:|---:|---:|---:|")
+    L.append("Obyektlər `data/raw/poi/*.parquet`-dən oxunur: OSM üstəgəl OSM-də olmayan Overture Maps POI-ləri (`01b_overture.py`, docs/11-overture.md) və yoxlanmış əlavə obyektlər (`22_enrich_poi.py`, docs/18-bal-yenilenmesi.md).\n")
+    L.append("| Kateqoriya | Xam | o cümlədən Overture | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan | o cümlədən Overture | o cümlədən əlavə mənbələr |")
+    L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for c in CATS:
         s = cat_stats[c]
         rem = s.get("construction", 0) + s.get("entrance_mistag", 0) + s.get("too_small", 0)
-        L.append(f"| {LABELS[c]} | {s['raw']:,} | {s['overture']:,} | {s.get('point_in_polygon_dup', 0):,} | {rem if c in ('metro', 'park_large') else '—'} | {s['far_from_network']:,} | {s['used']:,} | {s['used_overture']:,} |")
+        L.append(f"| {LABELS[c]} | {s['raw']:,} | {s['overture']:,} | {s.get('point_in_polygon_dup', 0):,} | {rem if c in ('metro', 'park_large') else '—'} | {s['far_from_network']:,} | {s['used']:,} | {s['used_overture']:,} | {s['used_enriched']:,} |")
 
     snap = res["snap_m"]
     L.append(f"\nHexagon mərkəzindən ən yaxın node-a məsafə: median {snap.median():.0f} m, p90 {snap.quantile(0.9):.0f} m. "

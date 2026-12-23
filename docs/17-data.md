@@ -1,5 +1,7 @@
 # 17 — Əlavə data: mənbələr, boşluqlar və simulyasiya
 
+> Bu hesabat 2026-12-23 qərarından əvvəlki müqayisədir. Rəsmi siyahı ilə təsdiqlənən obyektlər, süzgəcdən keçmiş Overture qeydləri və yoxuş sonra bala əlavə olunub: docs/18-bal-yenilenmesi.md.
+
 - Hesablama tarixi (UTC): 2026-12-23T14:54:28+00:00
 - OSM: Geofabrik azerbaijan-latest, Wed, 23 Dec 2026 00:22:15 GMT; Overture 2026-12-16.0
 - Çıxış: `data/enriched/hex_layers.parquet` (yeni qatlar), `hex_simulation.parquet` (simulyasiya), `samples/` (yoxlanmış nümunələr)

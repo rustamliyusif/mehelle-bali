@@ -23,6 +23,7 @@ export interface Manifest {
   scores: string;
   cover: string;
   finder: string;
+  layers: string;
   finderConfig: FinderConfig;
   r10: Record<string, [string, number, number, number, number]>;
   info: Info;
@@ -48,6 +49,9 @@ interface ChunkFile {
   facts: Record<string, (number | null)[]> & Record<"metroName" | "noise", number[]>;
 }
 
+const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const METERS_PER_DIGIT = 100;
+
 type Ends = ReturnType<typeof extremes>;
 
 interface Layer {
@@ -70,6 +74,13 @@ interface Agg extends Layer {
   start: number[];
   ends: Ends[];
 }
+
+interface LayerFile extends Record<LayerKey, string> {
+  child: string;
+}
+
+export type LayerKey = "tree" | "sea" | "industry";
+export type LayerValues = Map<string, number>;
 
 interface ParentView {
   finals: number[];
@@ -119,6 +130,7 @@ export class Dataset {
   private readonly chunks = new Map<string, Promise<Chunk>>();
   private aggregate?: Promise<Agg>;
   private children?: Promise<Scores[]>;
+  private layers?: Promise<LayerFile>;
   private cover?: Promise<Record<string, (string | number)[]>>;
 
   constructor(manifest: Manifest, load: Loader, h3: H3) {
@@ -165,6 +177,23 @@ export class Dataset {
       () => (this.aggregate = undefined),
     );
     return this.aggregate;
+  }
+
+  async layerValues(key: LayerKey): Promise<LayerValues> {
+    this.layers ??= this.keep(this.load<LayerFile>(`layers-${this.manifest.layers}.json`), () => (this.layers = undefined));
+    const [file, a] = await Promise.all([this.layers, this.agg()]);
+    const scale = key === "tree" ? 1 : METERS_PER_DIGIT;
+    const out: LayerValues = new Map();
+    a.ids.forEach((id, k) => {
+      let sum = 0;
+      for (let i = a.start[k]; i < a.start[k] + a.n[k]; i += 1) {
+        const v = DIGITS.indexOf(file[key][i]) * scale;
+        sum += v;
+        out.set(this.h3.childPosToCell(DIGITS.indexOf(file.child[i]), id, this.manifest.resolution), v);
+      }
+      out.set(id, sum / a.n[k]);
+    });
+    return out;
   }
 
   private childScores(): Promise<Scores[]> {

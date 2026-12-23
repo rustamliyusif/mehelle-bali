@@ -173,7 +173,7 @@ def main():
     s4 = pd.read_parquet(OUT / "04_scores.parquet")
     s5 = sat.add_scores(pd.read_parquet(OUT / "05_satellite.parquet"), sat.smooth_k(cell_km2(grid)))
 
-    df = grid[["h3_id", "lat", "lon", "region", "raion"]].merge(acc, on="h3_id")
+    df = grid[["h3_id", "lat", "lon", "region", "raion"]].merge(acc.drop(columns="metro_dem_diff", errors="ignore"), on="h3_id")
     df = df.merge(s4.drop(columns=["green_score"]), on="h3_id")
     df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "park_score", "ndvi_score", "green_score", "heat_score"]], on="h3_id")
     df["place"], df["place_dist_m"], df["neighbourhood"] = place_names(grid, meta)
@@ -202,6 +202,11 @@ def main():
     ov = overture_stats()
     ov_txt = (f"; Overture Maps {ov['release']} (places CDLA-Permissive-2.0, Apache-2.0, CC0-1.0; buildings ODbL-1.0: OpenStreetMap, Microsoft)"
               if ov.get("enabled") else "")
+    more = ov.get("enriched", {}).get("by_source", {})
+    if more:
+        ov_txt += "; opendata.az (Elm və Təhsil Nazirliyi CC0, Ekologiya və Təbii Sərvətlər Nazirliyi CC-BY)"
+    if CFG["slope"]["enabled"] and "metro_dem_diff" in acc:
+        ov_txt += "; relyef Copernicus DEM GLO-90"
     df["sources"] = (f"OSM ({meta['source']['name']}, {osm_date}){ov_txt}; Sentinel-2 L2A NDVI və Landsat C2 L2 LST "
                      f"({period}, Microsoft Planetary Computer); sərhəd {meta['boundary']['name']}")
     df["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")

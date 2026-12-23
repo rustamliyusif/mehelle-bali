@@ -162,6 +162,7 @@ def main():
     live = pd.read_parquet(PROC / "06_final.parquet", columns=["final_score"])["final_score"].median()
 
     L = ["# 17 — Əlavə data: mənbələr, boşluqlar və simulyasiya\n"]
+    L.append("> Müqayisə əlavə mənbələr olmadan hesablanan bazisə görədir. Rəsmi siyahı ilə təsdiqlənən obyektlər, süzgəcdən keçmiş Overture qeydləri və yoxuş 2026-12-23 qərarı ilə bala əlavə olunub: docs/18-bal-yenilenmesi.md.\n")
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     L.append(f"- OSM: {meta['source']['name']}, {meta['source'].get('data_timestamp') or meta['fetched_at']}; Overture {release}")
     L.append("- Çıxış: `data/enriched/hex_layers.parquet` (yeni qatlar), `hex_simulation.parquet` (simulyasiya), `samples/` (yoxlanmış nümunələr)")

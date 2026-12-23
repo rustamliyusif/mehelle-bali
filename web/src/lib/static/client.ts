@@ -1,7 +1,7 @@
 import manifestJson from "../../../public/data/manifest.json";
 import type { HexFeatureCollection, Info, LatLon, PlaceLookup, ScoreResponse } from "../api.ts";
 import type { Weights } from "../weights.ts";
-import { chunkPath, Dataset, type BBox, type Manifest } from "./dataset.ts";
+import { chunkPath, Dataset, type BBox, type LayerKey, type LayerValues, type Manifest } from "./dataset.ts";
 
 const BUNDLED = manifestJson as unknown as Manifest;
 
@@ -92,4 +92,8 @@ export async function staticScore(p: LatLon, w: Weights): Promise<ScoreResponse>
 
 export function staticHexes(bbox: BBox, zoom: number, w: Weights): Promise<HexFeatureCollection> {
   return withData((d) => d.hexes(bbox, zoom, w));
+}
+
+export function staticLayer(key: LayerKey): Promise<LayerValues> {
+  return withData((d) => d.layerValues(key));
 }

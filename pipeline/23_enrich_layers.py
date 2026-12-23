@@ -47,9 +47,9 @@ def kilovolts(v) -> float:
     return max(nums) if nums else np.nan
 
 
-def osm_layers() -> dict[str, gpd.GeoDataFrame]:
+def osm_layers(names=None) -> dict[str, gpd.GeoDataFrame]:
     fetch = load("01_fetch_osm", "fetch")
-    fetch.CATEGORIES = LC["osm"]
+    fetch.CATEGORIES = {k: v for k, v in LC["osm"].items() if names is None or k in names}
     fetch.LINE_CATS = set(LC["lines"])
     meta = json.loads((RAW / "meta.json").read_text())
     got = fetch.parse_pbf(RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1])
@@ -190,10 +190,10 @@ def slope_raster(files: list[Path], dest: Path) -> Path:
     return dest
 
 
-def distances(grid: gpd.GeoDataFrame, layers: dict) -> pd.DataFrame:
+def distances(grid: gpd.GeoDataFrame, layers: dict, names=None) -> pd.DataFrame:
     pts = gpd.GeoSeries(gpd.points_from_xy(grid["lon"], grid["lat"]), crs=4326).to_crs(UTM).to_numpy()
     out = {}
-    for k in LC["distance"]:
+    for k in names or LC["distance"]:
         g = layers[k]
         if not len(g):
             out[f"{k}_m"] = np.full(len(grid), np.nan)

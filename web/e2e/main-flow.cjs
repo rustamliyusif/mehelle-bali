@@ -688,7 +688,7 @@ async function aboutPage(browser, errors) {
   await page.goto(`${BASE}/haqqinda`);
   assert((await page.title()).split("Məhəllə Balı").length === 2, `haqqında: başlıqda ad bir dəfədir (${await page.title()})`);
   const text = await page.textContent("main");
-  assert(text.includes("Bal OpenStreetMap və Overture Maps datasında olanı ölçür") && !text.includes("Bal OSM-də olanı ölçür"), "haqqında: bal OSM və Overture ilə izah olunur");
+  assert(text.includes("Bal açıq mənbələrdə (OpenStreetMap, Overture Maps, opendata.az) olanı ölçür") && !text.includes("Bal OSM-də olanı ölçür"), "haqqında: bal açıq mənbələr ilə izah olunur");
   assert(/Vercel.*IP ünvanı/s.test(await page.textContent('[data-testid="privacy-hosting"]')), "haqqında: hostinqin sorğu jurnalı izah olunur");
   await ctx.close();
 }
@@ -862,6 +862,43 @@ async function finder(browser, errors) {
   await m.close();
 }
 
+async function layers(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const files = [];
+  ctx.on("request", (r) => /\/data\/layers-/.test(r.url()) && files.push(r.url()));
+  await page.goto(BASE);
+  await mapIdle(page);
+  assert(files.length === 0 && (await page.getAttribute('[data-testid="legend"]', "data-layer")) === "score", "qatlar: seçilməyincə fayl yüklənmir, xəritə balı göstərir");
+  for (const [key, source] of [["tree", "Meta/WRI"], ["sea", "OpenStreetMap"], ["industry", "OpenStreetMap"]]) {
+    await page.selectOption('[data-testid="layer-select"]', key);
+    await page.waitForSelector(`[data-testid="map"][data-tint="${key}"]`, { timeout: 20000 });
+    const text = await page.textContent('[data-testid="legend"]');
+    assert(text.includes(source) && /hesablanıb/.test(text) && /Bala daxil deyil/.test(text) && page.url().includes(`qat=${key}`), `qatlar: ${key} rənglənir, mənbə və tarix görünür`);
+  }
+  assert(files.length === 1, "qatlar: üç qat üçün bir fayl bir dəfə yüklənir");
+  const other = await ctx.newPage();
+  await other.goto(`${BASE}/?qat=sea&uygun=sea:1000,industry:500,university:20`);
+  await other.waitForSelector('[data-testid="map"][data-tint="sea"]', { timeout: 30000 });
+  await other.waitForSelector('[data-testid="finder"][data-ready="1"]', { timeout: 30000 });
+  assert((await other.getAttribute('[data-testid="finder-sea-1000"]', "aria-pressed")) === "true", "qatlar: link qatı və məsafə şərtlərini açır");
+  assert(/dənizə .* m.*sənaye zonasına/.test(await other.textContent('[data-testid="finder-why"] >> nth=0')), "süzgəc: məsafə səbəbi göstərilir");
+  await other.close();
+  await page.selectOption('[data-testid="layer-select"]', "");
+  await page.waitForSelector('[data-testid="map"][data-tint=""]');
+  assert(!/qat=/.test(page.url()), "qatlar: bala qayıtmaq olur");
+  await ctx.route(/\/data\/layers-/, (r) => r.abort());
+  const bad = await ctx.newPage();
+  await bad.goto(BASE);
+  await mapIdle(bad);
+  await bad.selectOption('[data-testid="layer-select"]', "tree");
+  await toastWith(bad, "qatı yüklənmədi");
+  assert((await bad.getAttribute('[data-testid="legend"]', "data-layer")) === "score", "qatlar: yüklənməsə, xəritə bala qayıdır");
+  await ctx.close();
+}
+
 async function mehelle(browser, errors) {
   const file = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/mehelle.json"), "utf8"));
   const by = Object.fromEntries(file.items.map((u) => [u.slug, u]));
@@ -985,7 +1022,7 @@ async function screenshots(browser) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, finder, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, finder, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

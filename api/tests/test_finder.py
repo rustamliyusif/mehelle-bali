@@ -20,7 +20,9 @@ CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 FINDER = CFG["finder"]
 COMPONENTS = ["transport", "education", "daily", "green", "noise", "heat"]
 MINUTES = {"metro": "metro_min", "bus": "bus_stop_min", "school": "school_min", "kindergarten": "kindergarten_min",
-           "market": "market_min", "pharmacy": "pharmacy_min", "clinic": "clinic_min", "park": "park_large_min"}
+           "market": "market_min", "pharmacy": "pharmacy_min", "clinic": "clinic_min", "park": "park_large_min",
+           "university": "university_min", "hospital": "hospital_min"}
+METERS = {"sea": "coastline_m", "industry": "industrial_m"}
 SCORES = {"quiet": "noise_score", "green": "green_score", "heat": "heat_score"}
 MAX_GZIP = 500_000
 
@@ -49,6 +51,9 @@ def checks(d: pd.DataFrame, rules: dict, weights: dict) -> tuple[pd.DataFrame, p
         if k in MINUTES:
             m = d[MINUTES[k]]
             ok[k], gap[k] = m.notna() & (np.rint(m.fillna(999)).clip(lower=1) <= v), none
+        elif k in METERS:
+            m = d[METERS[k]]
+            ok[k], gap[k] = (m <= v) if k == "sea" else (m >= v), none
         else:
             s = blend(d, weights) if k == "min" else d[SCORES[k]]
             ok[k], gap[k] = shown(s) >= v, s.isna()
@@ -62,7 +67,8 @@ def checks(d: pd.DataFrame, rules: dict, weights: dict) -> tuple[pd.DataFrame, p
 @pytest.fixture(scope="module")
 def cells():
     d = pd.read_parquet(DATA / "06_final.parquet", columns=["h3_id", "is_residential", "reliability", *[f"{c}_score" for c in COMPONENTS]])
-    d = d[d["is_residential"]].merge(pd.read_parquet(DATA / "03_access.parquet", columns=["h3_id", *MINUTES.values()]), on="h3_id")
+    d = d[d["is_residential"]].merge(pd.read_parquet(DATA / "03_access.parquet", columns=["h3_id", *[c for c in MINUTES.values() if c not in ("university_min", "hospital_min")]]), on="h3_id")
+    d = d.merge(pd.read_parquet(DATA / "14_layers.parquet"), on="h3_id")
     units = pd.read_parquet(DATA / "places.parquet")
     d = d.merge(pd.read_parquet(DATA / "place_cells.parquet"), on="h3_id").set_index("h3_id")
     d["raion_id"] = units["slug"].str.removesuffix("-rayonu").reindex(d["raion"]).to_numpy()
@@ -76,10 +82,13 @@ def sets(cells):
     raions = sorted(cells["raion_id"].unique())
     out = [{"rules": {"limits": p["rules"], "raions": [], "hideEstimates": False}, "weights": default} for p in FINDER["profiles"]]
     for i in range(20):
-        keys = rnd.sample([*MINUTES, *SCORES, "min"], rnd.randint(1, 5))
-        limits = {k: rnd.choice(FINDER["minutes"]) if k in MINUTES else rnd.randrange(20, 85, 5) for k in keys}
+        keys = rnd.sample([*MINUTES, *METERS, *SCORES, "min"], rnd.randint(1, 5))
+        limits = {k: rnd.choice(FINDER["minutes"]) if k in MINUTES else rnd.choice(FINDER["distances"][k]) if k in METERS else rnd.randrange(20, 85, 5) for k in keys}
         weights = default if i % 2 else {c: rnd.randrange(0, 100, 5) or 1 for c in COMPONENTS}
         out.append({"rules": {"limits": limits, "raions": rnd.sample(raions, rnd.choice([0, 0, 1, 3])), "hideEstimates": rnd.random() < 0.3}, "weights": weights})
+    every = {**{k: 20 for k in MINUTES}, "sea": 5000, "industry": 300, "quiet": 5, "green": 5, "heat": 5, "min": 5}
+    out.append({"rules": {"limits": every, "raions": raions[:-1], "hideEstimates": True}, "weights": default})
+    out.append({"rules": {"limits": {"sea": 500, "metro": 5, "industry": 2000}, "raions": [], "hideEstimates": False}, "weights": default})
     out.append({"rules": {"limits": {"metro": 5, "quiet": 95, "green": 95, "heat": 90}, "raions": [], "hideEstimates": False}, "weights": default})
     return out
 
@@ -128,7 +137,7 @@ def test_areas_are_connected_and_ranked(cells, sets, got):
             assert final[a["id"]] >= a["score"] - 0.11
             for r in a["reasons"]:
                 limit = q["rules"]["limits"][r["key"]]
-                assert r["hi"] <= limit if r["key"] in MINUTES else r["lo"] >= limit - 0.51
+                assert r["hi"] <= limit if r["key"] in {*MINUTES, "sea"} else r["lo"] >= limit - 0.51
 
 
 def test_relax_opens_the_most(cells, sets, got):
@@ -144,7 +153,8 @@ def test_relax_opens_the_most(cells, sets, got):
                 limits = dict(q["rules"]["limits"])
                 old = limits.pop(k, None)
                 if old is not None and not final_step:
-                    softer = next((m for m in FINDER["minutes"] if m > old), None) if k in MINUTES else (old - FINDER["relax_score"] if old - FINDER["relax_score"] >= 5 else None)
+                    steps = FINDER["distances"].get(k, FINDER["minutes"])
+                    softer = next((m for m in steps if m > old), None) if k in MINUTES or k == "sea" else next((m for m in steps[::-1] if m < old), None) if k == "industry" else (old - FINDER["relax_score"] if old - FINDER["relax_score"] >= 5 else None)
                     if softer is not None:
                         limits[k] = softer
                 rules = {"limits": limits, "raions": [] if k == "raion" else q["rules"]["raions"], "hideEstimates": k != "est" and q["rules"]["hideEstimates"]}

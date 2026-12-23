@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const COMPONENTS = [
   {
     name: "Nəqliyyat",
-    text: "Ən yaxın metro və avtobus dayanacağına piyada vaxtı. Vaxt OSM yol şəbəkəsi üzərində piyada marşrutu ilə ölçülür (düz xətt deyil). Metro və avtobusdan güclüsü götürülür, avtobus bir az aşağı əmsalla.",
+    text: "Ən yaxın metro və avtobus dayanacağına piyada vaxtı. Vaxt OSM yol şəbəkəsi üzərində piyada marşrutu ilə ölçülür (düz xətt deyil), yoxuşda vaxt artır. Metro və avtobusdan güclüsü götürülür, avtobus bir az aşağı əmsalla.",
   },
   {
     name: "Təhsil",
@@ -39,8 +39,12 @@ const COMPONENTS = [
 
 const SOURCES = [
   ["OpenStreetMap", "Yollar, binalar, metro, məktəb, bağça, market, aptek, poliklinika, park", "ODbL 1.0, © OpenStreetMap contributors"],
-  ["Overture Maps places", "OSM-də olmayan məktəb, bağça, market, aptek, poliklinika, park, metro və avtobus nöqtələri (confidence ≥ 0.6)", "© Overture Maps Foundation, CDLA-Permissive 2.0; Foursquare qeydləri Apache 2.0, AllThePlaces qeydləri CC0 1.0"],
+  ["Overture Maps places", "OSM-də olmayan məktəb, bağça, market, aptek, poliklinika, park, metro və avtobus nöqtələri (confidence ≥ 0.6; 0.4–0.6 arası yalnız sərt ad süzgəcindən keçəndə), universitet və xəstəxana", "© Overture Maps Foundation, CDLA-Permissive 2.0; Foursquare qeydləri Apache 2.0, AllThePlaces qeydləri CC0 1.0"],
   ["Overture Maps buildings", "OSM-də çəkilməmiş binalar: yaşayış maskası və etibarlılıq", "ODbL 1.0, © Overture Maps Foundation, © OpenStreetMap contributors (mənbələr: OpenStreetMap, Microsoft ML Buildings)"],
+  ["Elm və Təhsil Nazirliyi, opendata.az", "Rəsmi məktəb və bağça siyahıları: yoxlama və ünvanla tapılan yeni bağçalar", "CC0"],
+  ["Ekologiya və Təbii Sərvətlər Nazirliyi, opendata.az", "Rəsmi siyahı ilə təsdiqlənən məktəb, bağça və poliklinikaların koordinatı", "CC BY"],
+  ["Copernicus DEM GLO-90", "Yoxuşa görə piyada vaxtı (yoxlama: SRTM 30 m, ictimai mülkiyyət)", "© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved"],
+  ["Meta/WRI Canopy Height v2", "«Ağac örtüyü» qatı (bala daxil deyil)", "CC BY 4.0, © Meta və World Resources Institute"],
   ["Sentinel-2 L2A (Copernicus)", "NDVI yaşıllıq indeksi, 10 m", "Copernicus Sentinel data, pulsuz və açıq"],
   ["Landsat 8/9 Collection 2 L2 (USGS)", "Səth temperaturu (LST), 30 m", "İctimai mülkiyyət (USGS)"],
   ["Microsoft Planetary Computer", "Peyk şəkillərinin əldə edilməsi", "Mənbə lisenziyaları qüvvədədir"],
@@ -51,7 +55,7 @@ const SOURCES = [
 
 const LIMITS = [
   "Yalnız Bakı və Abşeron əhatə olunur. Bakıdan kənarda OSM datası zəifdir.",
-  "Bal OpenStreetMap və Overture Maps datasında olanı ölçür: hər ikisində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
+  "Bal açıq mənbələrdə (OpenStreetMap, Overture Maps, opendata.az) olanı ölçür: heç birində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
   "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat temperatur məhsulu boşdur, orada istilik komponenti çıxarılır.",
   "Bal mənzilin özünü (təmir, mərtəbə, qiymət) deyil, ətrafını qiymətləndirir.",
@@ -86,7 +90,7 @@ export default function AboutPage() {
         <Section id="how" title="Bal necə hesablanır">
           <ol className="list-decimal space-y-2 pl-5 text-sm text-fg-muted">
             <li>Bakı və Abşeron H3 hexagonlarına bölünür (ölçüsü aşağıdakı «Hexagon sayı» sətrindədir). Yalnız yaşayış binası olan hexagonlar bal alır.</li>
-            <li>Hər hexagonun mərkəzindən OSM piyada şəbəkəsi üzrə ən yaxın obyektlərə vaxt hesablanır.</li>
+            <li>Hər hexagonun mərkəzindən OSM piyada şəbəkəsi üzrə ən yaxın obyektlərə vaxt hesablanır. Düz yolda sürət 4,8 km/saatdır, yoxuş və enişdə Tobler funksiyası ilə azalır.</li>
             <li>Vaxt eksponensial azalma ilə 0–100 bala çevrilir: obyekt nə qədər yaxındırsa, bal o qədər yüksəkdir, amma heç vaxt kəskin sıfırlanmır.</li>
             <li>Komponentlər çəkili ortalama ilə birləşir. Ən zəif komponentlərin kiçik əlavə payı bir pis tərəfin (məsələn, magistral yanında olmaq) balda hiss olunmasını təmin edir.</li>
             <li>Data olmayan komponentin çəkisi qalanlara mütənasib paylanır və kartda «data yoxdur» kimi göstərilir.</li>
@@ -102,6 +106,15 @@ export default function AboutPage() {
               </div>
             ))}
           </dl>
+        </Section>
+
+        <Section id="layers" title="Bala daxil olmayan qatlar">
+          <p className="text-sm text-fg-muted" data-testid="extra-layers">
+            Xəritədəki rəng seçimində üç əlavə qat var: ağac örtüyü (3 m-dən hündür ağacların ~200 m ətrafdakı payı), dənizə məsafə və ən yaxın sənaye
+            zonasına məsafə. Məsafələr düz xətlə hexagon mərkəzindən ölçülür və 100 m dəqiqliklə göstərilir. OpenStreetMap-də sənaye kimi işarələnən ərazilərə
+            anbar və ofislər də düşür. «Uyğun yer» süzgəcində dənizə məsafə, sənaye zonasından uzaqlıq, universitet və xəstəxanaya piyada vaxt şərt kimi seçilə
+            bilər. Bunların heç biri balı dəyişmir.
+          </p>
         </Section>
 
         <Section id="weights" title="Çəkilər və cari parametrlər">

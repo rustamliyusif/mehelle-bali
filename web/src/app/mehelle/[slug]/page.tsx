@@ -194,7 +194,7 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
             </p>
             <p>{borderText(u, MEHELLE)}</p>
             <p>
-              Hesablanıb: <time dateTime={MEHELLE.computed_at}>{formatDate(MEHELLE.computed_at)}</time>. Mənbələr: © OpenStreetMap contributors, Overture Maps, Sentinel-2, Landsat, geoBoundaries.{" "}
+              Hesablanıb: <time dateTime={MEHELLE.computed_at}>{formatDate(MEHELLE.computed_at)}</time>. Mənbələr: © OpenStreetMap contributors, Overture Maps, opendata.az (Elm və Təhsil Nazirliyi, Ekologiya və Təbii Sərvətlər Nazirliyi), Copernicus DEM, Sentinel-2, Landsat, geoBoundaries.{" "}
               <Link href="/haqqinda" prefetch={false} className="underline underline-offset-3 hover:text-fg">
                 Bal necə hesablanır
               </Link>

@@ -7,7 +7,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 ## Necə işləyir
 
 1. **Grid.** Bakı və Abşeron Uber H3 hexagonlarına (resolution 10, ~0.016 km²) bölünür: ~253 min hexagon, onlardan ~48 mini yaşayış ərazisidir (dəqiq say: [docs/13-res10.md](docs/13-res10.md)). Xəritə uzaq zoom-da resolution 9 ortalamasını göstərir. Bal yalnız yaşayış hexagonlarına verilir və əvvəlcədən hesablanır.
-2. **Piyada əlçatanlıq.** OSM piyada şəbəkəsi üzərində hər hexagon mərkəzindən metro, avtobus dayanacağı, məktəb, bağça, market, aptek, poliklinika və parka qədər piyada vaxtı hesablanır (multi-source Dijkstra, 4.8 km/s).
+2. **Piyada əlçatanlıq.** OSM piyada şəbəkəsi üzərində hər hexagon mərkəzindən metro, avtobus dayanacağı, məktəb, bağça, market, aptek, poliklinika və parka qədər piyada vaxtı hesablanır (multi-source Dijkstra, düz yolda 4.8 km/s, yoxuşda Tobler funksiyası ilə yavaşlayır).
 3. **Komponentlər** (hər biri 0–100):
 
    | Komponent | Default çəki | Necə hesablanır |
@@ -25,7 +25,7 @@ Bakı və Abşeron üçün ünvana 0–100 arası şəffaf məhəllə balı. Mə
 
 Bütün parametrlər (τ, k, çəkilər, zəif komponent payı) `pipeline/config.yaml`-dadır. `pipeline/12_static.py` onları `web/public/data/manifest.json`-a ixrac edir, frontend oradan oxuyur (API rejimində `GET /`).
 
-Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13), canlı sayt düzəlişləri (14), uyğun yer süzgəci (15), məhəllə səhifələri (16), əlavə data və simulyasiya (17).
+Mərhələlər və nəticələr `docs/`-dadır: data auditi (01), H3 grid (02), əlçatanlıq (03), komponentlər (04), peyk qatları (05), yekun bal (06), API (07), frontend (08), validasiya (09), deploy (10), Overture (11), statik rejim (12), res 10 (13), canlı sayt düzəlişləri (14), uyğun yer süzgəci (15), məhəllə səhifələri (16), əlavə data və simulyasiya (17), yeni obyektlər və yoxuşla balın yenilənməsi (18).
 
 ## Struktur
 
@@ -86,6 +86,10 @@ Deploy (Railway + Vercel): `docs/10-deploy.md`.
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) (Geofabrik `azerbaijan-latest`, ehtiyat: BBBike Baku extract) | yollar, binalar, metro, məktəb, market, park və s. | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). Hesablanmış ballar OSM-dən törəmə verilənlər bazasıdır və ODbL şərtlərinə tabedir. |
 | [Overture Maps Foundation](https://overturemaps.org/) places | OSM-də olmayan məktəb, bağça, market, aptek, poliklinika, park, metro və avtobus POI-ləri | [CDLA-Permissive 2.0](https://cdla.dev/permissive-2-0/), © Overture Maps Foundation. Bakı üzrə mənbələr: Meta, Microsoft, Uberall və b.; Foursquare qeydləri [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0), AllThePlaces qeydləri [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) ([atribusiya](https://docs.overturemaps.org/attribution/)) |
 | [Overture Maps Foundation](https://overturemaps.org/) buildings | OSM-də çəkilməmiş binalar: yaşayış maskası və etibarlılıq | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/), © Overture Maps Foundation, © OpenStreetMap contributors. Bakı üzrə mənbələr: OpenStreetMap, Microsoft ML Buildings ([atribusiya](https://docs.overturemaps.org/attribution/)) |
+| [opendata.az](https://opendata.az): Elm və Təhsil Nazirliyi | Rəsmi məktəb və bağça siyahıları | CC0 |
+| [opendata.az](https://opendata.az): Ekologiya və Təbii Sərvətlər Nazirliyi | Rəsmi siyahı ilə təsdiqlənən məktəb, bağça və poliklinikaların koordinatı | CC BY |
+| [Copernicus DEM GLO-90](https://dataspace.copernicus.eu/) | Yoxuşa görə piyada vaxtı (yoxlama: SRTM 30 m) | © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved |
+| [Meta/WRI Canopy Height v2](https://registry.opendata.aws/dataforgood-fb-forestsv2) | «Ağac örtüyü» qatı, bala daxil deyil | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [geoBoundaries](https://www.geoboundaries.org/) gbOpen AZE ADM2 | Bakı və Abşeron sərhədi | geoBoundaries layihəsi ümumilikdə [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) altındadır. İstifadə olunan AZE ADM2 faylının metadatası (mənbə: Wikipedia) isə [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) göstərir, bu fayl üçün o tətbiq olunur. |
 | Copernicus Sentinel-2 L2A (Microsoft Planetary Computer vasitəsilə) | NDVI, yaşıllıq | Copernicus Sentinel data, pulsuz və açıq istifadə: "Contains modified Copernicus Sentinel data 2025–2026" |
 | USGS Landsat 8/9 Collection 2 Level-2 (Microsoft Planetary Computer vasitəsilə) | yay səth temperaturu | ictimai mülkiyyət (public domain): "Landsat imagery courtesy of the U.S. Geological Survey" |

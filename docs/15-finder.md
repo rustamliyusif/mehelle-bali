@@ -9,6 +9,9 @@
 | Şərt | Mənbə | Uyğunluq |
 |---|---|---|
 | Metro, avtobus, məktəb, bağça, market, aptek, poliklinika, park | `03_access` piyada vaxtları, bal kartındakı kimi yuvarlaqlaşdırılıb | vaxt ≤ 5 / 10 / 15 / 20 dəq |
+| Universitet, xəstəxana | OSM və Overture, `14_layers` piyada vaxtı (bala daxil deyil) | vaxt ≤ 5 / 10 / 15 / 20 dəq |
+| Dənizə məsafə | OSM `natural=coastline`, düz xətt | ≤ 500 m / 1 / 2 / 5 km |
+| Sənaye zonasından uzaqlıq | OSM `landuse=industrial`, düz xətt | ≥ 300 / 500 m / 1 / 2 km |
 | Sakitlik, yaşıllıq, istilik | komponent balları | tam ədədə yuvarlaqlaşdırılmış bal ≥ şərt |
 | Yekun bal | istifadəçinin öz çəkiləri ilə | eyni qayda |
 | Ərazi | Bakının 12 rayonu və Abşeron rayonu | seçilənlərdən biri |

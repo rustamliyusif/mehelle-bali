@@ -73,7 +73,7 @@ function Frame({ date, children }: { date?: string; children: React.ReactNode })
       <Brand />
       <div style={{ display: "flex", flex: 1, marginTop: 24 }}>{children}</div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, color: MUTED }}>
-        <div style={{ display: "flex" }}>{date ? `Hesablanıb: ${formatDate(date)} · OSM, Overture, Sentinel-2, Landsat` : "OSM, Overture, Sentinel-2, Landsat"}</div>
+        <div style={{ display: "flex" }}>{date ? `Hesablanıb: ${formatDate(date)} · OSM, Overture, opendata.az, Copernicus, Landsat` : "OSM, Overture, opendata.az, Copernicus, Landsat"}</div>
         <div style={{ display: "flex" }}>© OpenStreetMap contributors</div>
       </div>
     </div>

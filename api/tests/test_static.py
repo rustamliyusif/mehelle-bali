@@ -151,7 +151,7 @@ def test_searches_match_api(client, request_data, static):
 
 def test_no_stale_files():
     m = json.loads(MANIFEST.read_text())
-    want = {"manifest.json", *(f"{k}-{m[k]}.json" for k in ("agg", "scores", "cover", "finder")), *(f"r10/{k[:7]}-{v[0]}.json" for k, v in m["r10"].items())}
+    want = {"manifest.json", *(f"{k}-{m[k]}.json" for k in ("agg", "scores", "cover", "finder", "layers")), *(f"r10/{k[:7]}-{v[0]}.json" for k, v in m["r10"].items())}
     root = MANIFEST.parent
     assert {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()} == want
     assert list(m["labels"]) == list(COMPONENTS)

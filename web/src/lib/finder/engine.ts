@@ -1,7 +1,7 @@
 import { round1, type Weakest } from "../static/scoring.ts";
 import { COMPONENT_KEYS, type Weights } from "../weights.ts";
 import { cellKey } from "./cellKey.ts";
-import { isMinute, LIMIT_KEYS, MINUTE_KEYS, SCORE_STEP, type ConditionKey, type FinderConfig, type LimitKey, type MinuteKey, type Rules } from "./rules.ts";
+import { atMost, DISTANCE_KEYS, isDistance, isMinute, LIMIT_KEYS, MINUTE_KEYS, SCORE_STEP, type ConditionKey, type DistanceKey, type FinderConfig, type LimitKey, type MinuteKey, type Rules } from "./rules.ts";
 
 export interface FinderFile {
   child: string;
@@ -11,6 +11,7 @@ export interface FinderFile {
   names: string[];
   name: number[];
   minutes: Record<MinuteKey, string>;
+  meters: Record<DistanceKey, string>;
 }
 
 export interface FinderInput {
@@ -71,11 +72,17 @@ const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_
 const DECODE = new Map([...DIGITS].map((c, i) => [c, i]));
 const COMPONENT_OF = { quiet: "noise", green: "green", heat: "heat" } as const;
 const SIDES = 6;
+const METER_STEP = 100;
 
 function quickRound(x: number): number {
   const t = x * 10;
   const f = t - Math.floor(t);
   return Math.abs(f - 0.5) < 1e-6 ? round1(x) : Math.round(t) / 10;
+}
+
+function passes(key: ConditionKey, v: number, limit: number): boolean {
+  if (atMost(key)) return v <= limit;
+  return (isDistance(key) ? v : Math.round(v)) >= limit;
 }
 
 function decode(s: string): Uint8Array {
@@ -94,6 +101,7 @@ export class FinderEngine {
   private readonly raion: Uint8Array;
   private readonly name: Uint16Array;
   private readonly minutes: Record<MinuteKey, Float64Array>;
+  private readonly meters: Record<DistanceKey, Float64Array>;
   private readonly comps: Float64Array[];
   private readonly input: FinderInput;
   private finals: { key: string; values: Float64Array } | null = null;
@@ -137,6 +145,7 @@ export class FinderEngine {
       at += file.name[r + 1];
     }
     this.minutes = Object.fromEntries(MINUTE_KEYS.map((k) => [k, Float64Array.from(decode(file.minutes[k]))])) as Record<MinuteKey, Float64Array>;
+    this.meters = Object.fromEntries(DISTANCE_KEYS.map((k) => [k, Float64Array.from(decode(file.meters[k]), (v) => v * METER_STEP)])) as Record<DistanceKey, Float64Array>;
     this.comps = scores.map((c) => Float64Array.from(c, (v) => (v < 0 ? NaN : v / 10)));
   }
 
@@ -191,6 +200,7 @@ export class FinderEngine {
 
   private values(k: LimitKey, w: Weights): Float64Array {
     if (isMinute(k)) return this.minutes[k];
+    if (isDistance(k)) return this.meters[k];
     if (k === "min") return this.final(w);
     return this.comps[COMPONENT_KEYS.indexOf(COMPONENT_OF[k])];
   }
@@ -209,8 +219,8 @@ export class FinderEngine {
     const conds = this.conditions(rules, w);
     const raions = new Set(this.raions.flatMap((r, i) => (rules.raions.includes(r.id) ? [i] : [])));
     const estimates = new Set(this.input.estimateLevels);
-    const fail = new Uint16Array(this.n);
-    const none = new Uint16Array(this.n);
+    const fail = new Uint32Array(this.n);
+    const none = new Uint32Array(this.n);
     conds.forEach(({ key, limit, values }, b) => {
       const bit = 1 << b;
       for (let i = 0; i < this.n; i += 1) {
@@ -221,7 +231,7 @@ export class FinderEngine {
         } else {
           const v = values![i];
           if (Number.isNaN(v)) none[i] |= bit;
-          else if (isMinute(key) ? v > limit : Math.round(v) < limit) fail[i] |= bit;
+          else if (!passes(key, v, limit)) fail[i] |= bit;
         }
       }
     });
@@ -368,8 +378,8 @@ export class FinderEngine {
     };
   }
 
-  private relax(conds: Condition[], fail: Uint16Array, none: Uint16Array): Relax | null {
-    const { minutes, relax_score: drop } = this.input.config;
+  private relax(conds: Condition[], fail: Uint32Array, none: Uint32Array): Relax | null {
+    const { minutes, distances, relax_score: drop } = this.input.config;
     const options = (softer: (c: Condition) => number | null): Relax[] =>
       conds.map((c, b) => {
         const bit = 1 << b;
@@ -378,7 +388,7 @@ export class FinderEngine {
         for (let i = 0; i < this.n; i += 1) {
           if ((fail[i] | none[i]) !== bit) continue;
           if (to === null) opens += 1;
-          else if (!none[i] && (isMinute(c.key) ? c.values![i] <= to : Math.round(c.values![i]) >= to)) opens += 1;
+          else if (!none[i] && passes(c.key, c.values![i], to)) opens += 1;
         }
         return { key: c.key, from: c.values ? c.limit : null, to, opens };
       });
@@ -387,6 +397,8 @@ export class FinderEngine {
       options((c) => {
         if (!c.values) return null;
         if (isMinute(c.key)) return minutes.find((m) => m > c.limit) ?? null;
+        if (c.key === "sea") return distances.sea.find((m) => m > c.limit) ?? null;
+        if (c.key === "industry") return distances.industry.findLast((m) => m < c.limit) ?? null;
         return c.limit - drop >= SCORE_STEP ? c.limit - drop : null;
       }),
     );

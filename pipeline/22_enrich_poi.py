@@ -183,8 +183,10 @@ def overture_points(clip) -> gpd.GeoDataFrame:
 
 
 def atp_points(clip) -> gpd.GeoDataFrame:
-    rows = []
-    for line in (SRC / "atp.geojsonl").read_text().splitlines():
+    rows, src = [], SRC / "atp.geojsonl"
+    if not src.exists():
+        return gpd.GeoDataFrame({k: [] for k in ("cat", "name", "id", "amenity", "shop", "spider")}, geometry=[], crs=4326)
+    for line in src.read_text().splitlines():
         f = json.loads(line)
         p = f["properties"]
         if p.get("end_date") or not f.get("geometry"):
@@ -230,6 +232,7 @@ class Merged:
     def __init__(self, cat: str, regions):
         self.cat, self.region_of = cat, regions
         self.base = gpd.read_parquet(RAW / "poi" / f"{cat}.parquet")
+        self.base = self.base[self.base["element"].ne("enriched")].reset_index(drop=True)
         dd = CFG["overture"]["dedup"]
         self.r = dd["radius_m_by_category"].get(cat, dd["radius_m"])
         self.geoms = list(self.base.to_crs(UTM).geometry)

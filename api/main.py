@@ -17,7 +17,7 @@ from api.models import (CompareResponse, Component, DataFile, FeatureCollection,
 from api.places import meters
 from api.store import AGG_RES, COMPONENTS, LEVELS, WEIGHT_MAX, WEIGHT_MIN, Store, log
 
-ATTRIBUTION = ("© OpenStreetMap contributors (ODbL); © Overture Maps Foundation (places CDLA-Permissive-2.0, Apache-2.0, CC0-1.0; buildings ODbL: OpenStreetMap, Microsoft); Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)")
+ATTRIBUTION = ("© OpenStreetMap contributors (ODbL); © Overture Maps Foundation (places CDLA-Permissive-2.0, Apache-2.0, CC0-1.0; buildings ODbL: OpenStreetMap, Microsoft); opendata.az (CC0, CC-BY); Copernicus DEM GLO-90; Copernicus Sentinel-2; USGS Landsat; geoBoundaries (CC BY-SA 3.0)")
 MAX_FEATURES = 20000
 API_VERSION = "0.3.0"
 COMMIT_ENV = ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA", "VERCEL_GIT_COMMIT_SHA", "GIT_COMMIT")

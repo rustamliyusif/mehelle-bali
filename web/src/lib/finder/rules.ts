@@ -1,8 +1,10 @@
-export const MINUTE_KEYS = ["metro", "bus", "school", "kindergarten", "market", "pharmacy", "clinic", "park"] as const;
+export const MINUTE_KEYS = ["metro", "bus", "school", "kindergarten", "market", "pharmacy", "clinic", "park", "university", "hospital"] as const;
+export const DISTANCE_KEYS = ["sea", "industry"] as const;
 export const SCORE_KEYS = ["quiet", "green", "heat", "min"] as const;
 export type MinuteKey = (typeof MINUTE_KEYS)[number];
 export type ScoreKey = (typeof SCORE_KEYS)[number];
-export type LimitKey = MinuteKey | ScoreKey;
+export type DistanceKey = (typeof DISTANCE_KEYS)[number];
+export type LimitKey = MinuteKey | DistanceKey | ScoreKey;
 export type ConditionKey = LimitKey | "raion" | "est";
 export type Limits = Partial<Record<LimitKey, number>>;
 
@@ -25,17 +27,32 @@ export interface FinderConfig {
   small_cells: number;
   top: number;
   relax_score: number;
+  distances: Record<DistanceKey, number[]>;
   profiles: FinderProfile[];
 }
 
 export const NO_RULES: Rules = { limits: {}, raions: [], hideEstimates: false };
-export const LIMIT_KEYS: readonly LimitKey[] = [...MINUTE_KEYS, ...SCORE_KEYS];
+export const LIMIT_KEYS: readonly LimitKey[] = [...MINUTE_KEYS, ...DISTANCE_KEYS, ...SCORE_KEYS];
 export const SCORE_STEP = 5;
 const PARAM = "uygun";
 const RAION = /^[a-z]{2,20}$/;
 
 export function isMinute(k: ConditionKey): k is MinuteKey {
   return (MINUTE_KEYS as readonly string[]).includes(k);
+}
+
+export function isDistance(k: ConditionKey): k is DistanceKey {
+  return (DISTANCE_KEYS as readonly string[]).includes(k);
+}
+
+export function atMost(k: ConditionKey): boolean {
+  return isMinute(k) || k === "sea";
+}
+
+function allowed(k: LimitKey, v: number, config: FinderConfig): boolean {
+  if (isMinute(k)) return config.minutes.includes(v);
+  if (isDistance(k)) return config.distances[k].includes(v);
+  return v > 0 && v <= 100 && v % SCORE_STEP === 0;
 }
 
 export function hasRules(r: Rules): boolean {
@@ -53,15 +70,15 @@ export function sameLimits(a: Limits, b: Limits): boolean {
   return LIMIT_KEYS.every((k) => a[k] === b[k]);
 }
 
-export function rulesFromParams(params: URLSearchParams, minutes: number[]): Rules {
+export function rulesFromParams(params: URLSearchParams, config: FinderConfig): Rules {
   const out: Rules = { limits: {}, raions: [], hideEstimates: false };
   for (const part of (params.get(PARAM) ?? "").slice(0, 400).split(",")) {
     const [key, value = ""] = part.split(":");
     if (key === "raion") out.raions = [...new Set(value.split(".").filter((v) => RAION.test(v)))].sort();
     else if (key === "est") out.hideEstimates = value === "0";
-    else if ((LIMIT_KEYS as string[]).includes(key) && /^\d{1,3}$/.test(value)) {
+    else if ((LIMIT_KEYS as string[]).includes(key) && /^\d{1,4}$/.test(value)) {
       const v = Number(value);
-      if (isMinute(key as LimitKey) ? minutes.includes(v) : v > 0 && v <= 100 && v % SCORE_STEP === 0) out.limits[key as LimitKey] = v;
+      if (allowed(key as LimitKey, v, config)) out.limits[key as LimitKey] = v;
     }
   }
   return out;

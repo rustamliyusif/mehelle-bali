@@ -15,7 +15,7 @@ const ms = [];
 const out = req.sets.map(({ rules, weights }) => {
   const p = new URLSearchParams();
   rulesToParams(rules, p);
-  const parsed = rulesFromParams(new URLSearchParams(p.toString()), manifest.finderConfig.minutes);
+  const parsed = rulesFromParams(new URLSearchParams(p.toString()), manifest.finderConfig);
   const t = performance.now();
   const r = engine.run(parsed, weights);
   ms.push(performance.now() - t);

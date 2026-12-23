@@ -10,6 +10,7 @@ import { cssNumber, cssVar, ESRI_ATTRIBUTION, MAP_STYLES, OSM_ATTRIBUTION, parse
 import { cellKey } from "@/lib/finder/cellKey";
 import { FINE_ZOOM } from "@/lib/hexCache";
 import { imageryTileUrl, type Basemap } from "@/lib/basemap";
+import { layerBin, LAYERS, type LayerKey, type LayerValues } from "@/lib/layers";
 import type { ResolvedTheme } from "@/lib/theme";
 import { COMPONENT_LABELS } from "@/lib/weights";
 
@@ -80,6 +81,11 @@ export interface FlyTarget {
 const DIM_OPACITY = 0.07;
 const HEX_LAYERS = ["hex-fill", "hex-hatch", "hex-outline", "hex-hover"] as const;
 
+export interface Tint {
+  key: LayerKey;
+  values: LayerValues;
+}
+
 interface Props {
   theme: ResolvedTheme;
   basemap: Basemap;
@@ -88,6 +94,7 @@ interface Props {
   selected: GeoJSON.Polygon | null;
   markers: MapMarker[];
   highlight: Set<number> | null;
+  tint: Tint | null;
   flyTo: FlyTarget | null;
   onBoundsChange: (bbox: [number, number, number, number], zoom: number) => void;
   onMapClick: (p: LatLon) => void;
@@ -115,13 +122,20 @@ function hatchImage(): { width: number; height: number; data: Uint8Array } {
 
 const LOCAL_NAME = ["coalesce", ["get", "name:az"], ["get", "name"]] as unknown as maplibregl.ExpressionSpecification;
 
-function withColors(fc: HexFeatureCollection | null, highlight: Set<number> | null): GeoJSON.FeatureCollection {
+function tinted(tint: Tint, id: string): { color: string; layer: string } {
+  const v = tint.values.get(id);
+  if (v === undefined) return { color: scoreColor(null), layer: "data yoxdur" };
+  const bin = layerBin(tint.key, v);
+  return { color: bin.color, layer: bin.label };
+}
+
+function withColors(fc: HexFeatureCollection | null, highlight: Set<number> | null, tint: Tint | null): GeoJSON.FeatureCollection {
   const src = fc ?? EMPTY;
   return {
     type: "FeatureCollection",
     features: src.features.map((f) => ({
       ...f,
-      properties: { ...f.properties, color: scoreColor(f.properties.final_score), dim: highlight !== null && !highlight.has(cellKey(f.properties.h3_id)) },
+      properties: { ...f.properties, low: !tint && f.properties.reliability === "low", ...(tint ? tinted(tint, f.properties.h3_id) : { color: scoreColor(f.properties.final_score) }), dim: highlight !== null && !highlight.has(cellKey(f.properties.h3_id)) },
     })),
   };
 }
@@ -179,12 +193,12 @@ function labelsOnTop(map: MLMap): boolean {
   return firstLabel > lastHex;
 }
 
-function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean, base: Basemap, highlight: Set<number> | null) {
+function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected: GeoJSON.Polygon | null, show: boolean, base: Basemap, highlight: Set<number> | null, tint: Tint | null) {
   const sat = base === "sat";
   localizeLabels(map);
   if (sat) installImagery(map);
   if (!map.hasImage("hatch")) map.addImage("hatch", hatchImage());
-  map.addSource("hexes", { type: "geojson", data: withColors(hexes, highlight), promoteId: "h3_id" });
+  map.addSource("hexes", { type: "geojson", data: withColors(hexes, highlight, tint), promoteId: "h3_id" });
   map.addSource("selected", { type: "geojson", data: selectedData(selected) });
   const before = liftLabels(map, sat);
   const fillOpacity = sat ? cssNumber("--map-sat-hex-opacity", 0.45) : cssNumber("--map-hex-opacity", 0.62);
@@ -204,9 +218,9 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
           ["linear"],
           ["zoom"],
           13,
-          ["case", ["get", "dim"], DIM_OPACITY, ["==", ["get", "reliability"], "low"], lowOpacity, fillOpacity],
+          ["case", ["get", "dim"], DIM_OPACITY, ["get", "low"], lowOpacity, fillOpacity],
           16,
-          ["case", ["get", "dim"], DIM_OPACITY * 0.6, ["==", ["get", "reliability"], "low"], lowOpacity * 0.6, fillOpacity * 0.6],
+          ["case", ["get", "dim"], DIM_OPACITY * 0.6, ["get", "low"], lowOpacity * 0.6, fillOpacity * 0.6],
         ],
       },
     },
@@ -217,7 +231,7 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
       id: "hex-hatch",
       type: "fill",
       source: "hexes",
-      filter: ["all", ["==", ["get", "reliability"], "low"], ["!", ["get", "dim"]]],
+      filter: ["all", ["get", "low"], ["!", ["get", "dim"]]],
       paint: { "fill-pattern": "hatch", "fill-opacity": cssNumber("--map-hatch-opacity", 0.55) },
     },
     before,
@@ -270,7 +284,7 @@ function installLayers(map: MLMap, hexes: HexFeatureCollection | null, selected:
   );
 }
 
-export default function MapView({ theme, basemap, hexes, showHexes, selected, markers, highlight, flyTo, onBoundsChange, onMapClick, onLocate, onUnsupported, locating }: Props) {
+export default function MapView({ theme, basemap, hexes, showHexes, selected, markers, highlight, tint, flyTo, onBoundsChange, onMapClick, onLocate, onUnsupported, locating }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const readyRef = useRef(false);
@@ -280,6 +294,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
   const hexRef = useRef(hexes);
   const selRef = useRef(selected);
   const litRef = useRef(highlight);
+  const tintRef = useRef(tint);
   const showRef = useRef(showHexes);
   const themeRef = useRef(theme);
   const baseRef = useRef(basemap);
@@ -335,7 +350,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
     };
 
     map.on("style.load", () => {
-      installLayers(map, hexRef.current, selRef.current, showRef.current, baseRef.current, litRef.current);
+      installLayers(map, hexRef.current, selRef.current, showRef.current, baseRef.current, litRef.current, tintRef.current);
       containerRef.current?.setAttribute("data-hex-visibility", String(map.getLayoutProperty("hex-fill", "visibility")));
       containerRef.current?.setAttribute("data-theme", themeRef.current);
       containerRef.current?.setAttribute("data-labels-on-top", labelsOnTop(map) ? "1" : "0");
@@ -380,7 +395,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
       }
       const tip = tipRef.current;
       if (!tip) return;
-      const p = f.properties as { final_score?: number; best?: string; worst?: string; reliability?: string };
+      const p = f.properties as { final_score?: number; best?: string; worst?: string; reliability?: string; layer?: string };
       const score = typeof p.final_score === "number" ? Math.round(p.final_score) : null;
       const label = (k?: string) => (k && k in COMPONENT_LABELS ? COMPONENT_LABELS[k as keyof typeof COMPONENT_LABELS] : null);
       const best = label(p.best);
@@ -389,6 +404,12 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
       tip.querySelector("[data-tip=best]")!.textContent = best ?? "—";
       tip.querySelector("[data-tip=worst]")!.textContent = worst ?? "—";
       (tip.querySelector("[data-tip=est]") as HTMLElement).hidden = p.reliability !== "low";
+      const row = tip.querySelector("[data-tip=layer-row]") as HTMLElement;
+      row.hidden = !p.layer || !tintRef.current;
+      if (p.layer && tintRef.current) {
+        row.querySelector("[data-tip=layer-name]")!.textContent = LAYERS[tintRef.current.key].label;
+        row.querySelector("[data-tip=layer]")!.textContent = p.layer;
+      }
       tip.hidden = false;
       const w = tip.offsetWidth;
       const h = tip.offsetHeight;
@@ -427,13 +448,15 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
   useEffect(() => {
     hexRef.current = hexes;
     litRef.current = highlight;
+    tintRef.current = tint;
+    containerRef.current?.setAttribute("data-tint", tint?.key ?? "");
     containerRef.current?.setAttribute("data-dimmed", String(highlight ? (hexes?.features ?? []).filter((f) => !highlight.has(cellKey(f.properties.h3_id))).length : 0));
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData(withColors(hexes, highlight));
+    (map.getSource("hexes") as GeoJSONSource | undefined)?.setData(withColors(hexes, highlight, tint));
     if (hexes?.resolution) containerRef.current?.setAttribute("data-hex-res", String(hexes.resolution));
     containerRef.current?.setAttribute("data-hex-count", String(hexes?.count ?? 0));
-  }, [hexes, highlight]);
+  }, [hexes, highlight, tint]);
 
   useEffect(() => {
     selRef.current = selected;
@@ -541,6 +564,9 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
         <div className="flex items-baseline justify-between gap-3">
           <span className="text-fg-muted">Bal</span>
           <span className="tnum text-base font-bold" data-tip="score" />
+        </div>
+        <div data-tip="layer-row" hidden>
+          <span className="text-fg-muted" data-tip="layer-name" />: <span className="tnum font-medium" data-tip="layer" />
         </div>
         <div className="mt-1 flex justify-between gap-3">
           <span className="text-fg-muted">Ən güclü</span>
