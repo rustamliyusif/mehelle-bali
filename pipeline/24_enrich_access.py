@@ -116,6 +116,9 @@ class Table:
         if key not in self.objs:
             access.RAW = view
             gdf, _ = access.objects_for(cat)
+            if cat == "metro":
+                gdf = access.metro.drop_unreachable(gdf, self.net["xy"])
+                gdf = gdf[gdf["status"].eq("used")]
             objs, snaps = access.source_nodes(gdf, self.net["xy"], self.tree)
             self.objs[key] = {o: sorted(int(self.net["snap"][i]) for i in ns) for o, ns in objs.items() if snaps[o] <= access.MAX_POI_SNAP_M}
         return self.objs[key]

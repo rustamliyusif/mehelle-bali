@@ -19,6 +19,10 @@ on:
         description: "docs/18: əvvəlki bala görə dəyişikliklər və səbəbləri (+~8 dəq)"
         type: boolean
         default: false
+      metro_report:
+        description: "docs/20: metro girişləri və əvvəlki bala görə fərq"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 1 * *"
 
@@ -241,6 +245,10 @@ jobs:
           pipeline/measure.sh 24_enrich_access
           pipeline/measure.sh 26_enrich_simulate
           pipeline/measure.sh 28_change_report
+
+      - name: 20 metro report
+        if: inputs.metro_report
+        run: uv run python pipeline/32_metro_report.py "$RUNNER_TEMP/prev"
 
       - name: Tests
         run: pipeline/measure.sh pytest

@@ -17,7 +17,7 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
   switch (k) {
     case "transport":
       return {
-        measures: "Ən yaxın metro stansiyasına və avtobus dayanacağına piyada vaxt.",
+        measures: "Ən yaxın metro girişinə və avtobus dayanacağına piyada vaxt.",
         how: `Vaxt OSM piyada şəbəkəsi üzrə hesablanır. Bal = 100·e^(−t/τ), τ: metro ${t.metro} dəq, avtobus ${t.bus_stop} dəq. Avtobus balı ${c.bus_factor} əmsalı ilə vurulur, ikisindən yüksəyi götürülür.`,
       };
     case "education":

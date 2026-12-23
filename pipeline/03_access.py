@@ -17,6 +17,7 @@ from scipy.sparse.csgraph import connected_components, dijkstra
 from shapely.geometry import Point
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import metro
 import terrain
 from gridlib import RES, load_grid
 
@@ -223,13 +224,11 @@ def objects_for(cat: str):
         notes["too_small"] = int((area < PARK_MIN_M2).sum())
         gdf = gdf[area >= PARK_MIN_M2]
     if cat == "metro":
-        name = gdf.get("name", pd.Series(index=gdf.index, dtype=object)).fillna("")
-        constr = gdf["construction"].notna() if "construction" in gdf else pd.Series(False, index=gdf.index)
-        entrance = name.str.contains("çıxış", case=False)
-        notes["construction"] = int(constr.sum())
-        notes["entrance_mistag"] = int(entrance.sum())
-        gdf = gdf[~constr & ~entrance].copy()
-        gdf["obj"] = gdf["name"].fillna(gdf["id"].astype(str))
+        ways = metro.is_exit(gdf)
+        notes["construction"] = int((metro.shut(gdf) & ~ways).sum())
+        notes["entrance_mistag"] = int(ways.sum())
+        gdf = metro.link(gdf, gpd.read_parquet(RAW / "metro_entrance.parquet"))
+        gdf["obj"] = gdf["station"]
     else:
         gdf, dup = drop_points_in_polygons(gdf)
         notes["point_in_polygon_dup"] = dup
@@ -326,6 +325,10 @@ def main():
     for cat in CATS:
         print(f"{cat} ...", flush=True)
         gdf, notes = objects_for(cat)
+        if cat == "metro":
+            gdf = metro.drop_unreachable(gdf, xy)
+            stops = gdf.drop(columns="obj").to_crs(4326)
+            gdf = gdf[gdf["status"].eq("used")]
         objs, snaps = source_nodes(gdf, xy, tree)
         objs = {o: sorted(int(snap_idx[i]) for i in ns) for o, ns in objs.items()}
         far = [o for o, s in snaps.items() if s > MAX_POI_SNAP_M]
@@ -368,10 +371,11 @@ def main():
         res.to_parquet(os.environ["MB_ACCESS_OUT"], index=False)
         return
     res.to_parquet(OUT / "03_access.parquet", index=False, compression="zstd")
-    write_doc(meta, grid, res, cat_stats, filt, how, A.shape[0], A.nnz // 2, net_km)
+    stops.to_parquet(OUT / "metro_points.parquet", index=False)
+    write_doc(meta, grid, res, stops, cat_stats, filt, how, A.shape[0], A.nnz // 2, net_km)
 
 
-def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
+def write_doc(meta, grid, res, stops, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L = ["# 03 — Piyada əlçatanlığı (multi-source Dijkstra)\n"]
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
     L.append(f"- OSM mənbəyi: {meta['source']['name']} ({meta['source'].get('data_timestamp') or meta['fetched_at']})")
@@ -393,7 +397,13 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
              "Belə node yoxdursa, daxili nöqtəyə ən yaxın node götürülür. Bu, böyük parkların girişini təqribən verir.")
     L.append("   - Eyni kateqoriyalı poliqonun içindəki nöqtə dublikat sayılıb çıxarılır.")
     L.append(f"   - Şəbəkədən {MAX_POI_SNAP_M} m-dən uzaq olan obyektlər istifadə olunmur.")
-    L.append("   - Metroda `construction=*` olanlar və \"çıxış\" adlı səhv işarələnmiş giriş çıxarılıb. Eyni adlı stansiyalar (məsələn, Memar Əcəmi) bir obyekt sayılır.")
+    lost = stops[stops["kind"].eq("entrance") & stops["status"].ne("used")]
+    n_in = int((stops["kind"].eq("entrance") & stops["status"].eq("used")).sum())
+    lone = sorted(set(stops.loc[stops["kind"].eq("center") & stops["status"].eq("used"), "station"]))
+    L.append(f"   - Metroya vaxt stansiyanın işləyən girişlərindən hesablanır (`pipeline/metro.py`): {n_in} giriş, {stops['station'][stops['status'].eq('used')].nunique()} stansiya. "
+             f"Bağlı, tikilən və ya işləməyən stansiyaya aid {len(lost)} giriş çıxarılıb ({', '.join(f'n{r.id} {r.station}' for r in lost.itertuples()) or 'yoxdur'}). "
+             f"Girişi olmayan stansiyada mərkəz nöqtəsi qalır ({', '.join(lone) or 'belə stansiya yoxdur'}). Siyahı: `data/processed/metro_points.parquet`.")
+    L.append("   - Tikilən stansiyalar çıxarılıb. Eyni adlı stansiyalar (məsələn, Memar Əcəmi) bir obyekt sayılır.")
     L.append(f"4. **Ən yaxın obyekt:** hər kateqoriya üçün bütün mənbə node-larından bir multi-source Dijkstra (`scipy.sparse.csgraph.dijkstra`, `min_only=True`, limit {NEAREST_LIMIT_MIN} dəq). "
              "Hexagon mərkəzi ən yaxın node-a bağlanır və nəticəyə mərkəzdən o node-a qədər düz xətt üzrə yol vaxtı (`snap_m / 80`) əlavə olunur. "
              f"{NEAREST_LIMIT_MIN} dəqiqədən uzaq olanlar `NaN` yazılır.")
@@ -451,7 +461,7 @@ def write_doc(meta, grid, res, cat_stats, filt, how, n_nodes, n_edges, net_km):
     L.append("\n## 4. Məhdudiyyətlər\n")
     L.append("- OSM-də `sidewalk` demək olar ki, yoxdur (99.8% boş). Şəbəkə yol oxları üzərində qurulub, səki və yeraltı keçidlər ayrıca modelləşdirilməyib.")
     L.append("- Obyektin node-a bağlanma məsafəsi vaxta əlavə olunmur, yalnız hexagon tərəfindəki bağlanma məsafəsi əlavə olunur. Şəbəkədən uzaq obyektlərdə vaxt bir qədər az çıxa bilər.")
-    L.append("- Metro stansiyası nöqtəsi platformanın mərkəzidir, girişlər istifadə olunmayıb. Ona görə real vaxt bir neçə dəqiqə fərqlənə bilər.")
+    L.append("- Metroya vaxt girişə qədərdir. Girişdən platformaya enmə vaxtı əlavə olunmayıb.")
     L.append("- Ən yaxın metronun adı (`metro_name`) Dijkstra-nın sələf massivindən tapılır: hexagonun node-una ən qısa yolun başladığı stansiya. Bir node-a bir neçə stansiya bağlanıbsa, adlar ` / ` ilə birləşdirilir.")
     L.append(f"- `park` kateqoriyasına kiçik həyət bağçaları da daxildir (01-data-audit). `park_large` yalnız sahəsi ≥{CONFIG['park']['min_area_ha']} ha olan poliqonları saxlayır, bal 4-cü mərhələdə buna görə hesablanır.")
     (DOCS / "03-access.md").write_text("\n".join(L) + "\n")

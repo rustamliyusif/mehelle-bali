@@ -31,6 +31,20 @@ residential:
 park:
   min_area_ha: 0.5
 
+metro:
+  entrance_max_m: 400
+  entrance_snap_m: 100
+  closed_tags:
+    construction: ["yes", station, subway_entrance]
+    disused: ["yes"]
+    abandoned: ["yes"]
+    demolished: ["yes"]
+    access: ["no", private]
+    opening_hours: [closed, "off"]
+  entrance_station:
+    5161154452: Həzi Aslanov
+  detour: {straight_m: 150, route_m: 500, max_cells: 30}
+
 scores:
   decay_tau_min:
     metro: 12

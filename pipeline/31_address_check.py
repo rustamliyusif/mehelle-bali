@@ -21,7 +21,6 @@ A = W.access
 UTM = 32639
 NAMES = ["Gənclik", "Koroğlu", "Xırdalan"]
 KEYS = ["transport", "education", "daily", "green", "noise", "heat"]
-ENTRANCE_M = 400
 
 
 def xy_of(lat, lon):
@@ -35,20 +34,12 @@ def final(S: dict) -> float:
     return float(blend(s, np.where(np.isnan(s), 0, w), CFG["final"]["weakest"])[0])
 
 
-def transport(metro: float, bus: float) -> float:
-    sc = CFG["scores"]
-    f = lambda t, k: 0.0 if not np.isfinite(t) else 100 * np.exp(-t / sc["decay_tau_min"][k])
-    return max(f(metro, "metro"), f(bus, "bus_stop") * sc["transport"]["bus_factor"])
-
-
 def main():
     meta = json.loads((A.RAW / "meta.json").read_text())
     grid = load_grid()
     net = W.walk_net(meta, gpd.read_file(A.RAW / "boundary.gpkg").to_crs(4326).union_all())
     M, _ = W.slope_matrix(net, CFG["slope"]["dem"])
     tree = cKDTree(net["xy"])
-    allp = gpd.GeoSeries(gpd.points_from_xy(net["lon"], net["lat"]), crs=4326).to_crs(UTM)
-    full = cKDTree(np.c_[allp.x, allp.y])
     val = pd.read_csv(ROOT / "data/processed/09_validation.csv").set_index("name")
     fin = pd.read_parquet(ROOT / "data/processed/06_final.parquet").set_index("h3_id")
     acc = pd.read_parquet(ROOT / "data/processed/03_access.parquet").set_index("h3_id")
@@ -58,6 +49,9 @@ def main():
     cats = {}
     for c in A.CATS:
         g, _ = A.objects_for(c)
+        if c == "metro":
+            g = A.metro.drop_unreachable(g, net["xy"])
+            g = g[g["status"].eq("used")]
         objs, snaps = A.source_nodes(g, net["xy"], tree)
         cats[c] = (g, {o: sorted(int(net["snap"][i]) for i in ns) for o, ns in objs.items() if snaps[o] <= A.MAX_POI_SNAP_M}, snaps)
 
@@ -94,66 +88,6 @@ def main():
                 line.append(f"{r.get('name') or '(adsız)'} [{o}, {r.get('source') or 'osm'}] {t[o]:.1f} dəq, düz xətt {m:.0f} m")
             fly = g.distance(Point(hx)).nsmallest(3)
             print(f"{cat}: saxlanan {stored} | " + " ; ".join(line) + " | düz xətlə: " + "; ".join(f"{g.loc[j, 'obj']} {q:.0f} m" for j, q in fly.items()))
-
-    print("\n# Metro girişləri")
-    ent = gpd.read_parquet(A.RAW / "metro_entrance.parquet").to_crs(UTM)
-    if "construction" in ent:
-        ent = ent[ent["construction"].isna()]
-    g, objs, snaps = cats["metro"]
-    st = g.drop_duplicates("obj").set_index("obj")
-    pos = np.c_[ent.geometry.centroid.x, ent.geometry.centroid.y]
-    near_any, _ = full.query(pos)
-    near_snap, si = tree.query(pos)
-    ds = np.array([[p.distance(q) for q in st.geometry.centroid] for p in ent.geometry])
-    own = ds.argmin(axis=1)
-    ok = ds.min(axis=1) <= ENTRANCE_M
-    print(f"giriş {len(ent)}, stansiyaya ≤{ENTRANCE_M} m {int(ok.sum())}; piyada şəbəkəsinin nöqtəsidir (<1 m) {int((near_any < 1).sum())}, ≤10 m {int((near_any <= 10).sum())}, >25 m {int((near_any > 25).sum())}")
-    centers = gpd.GeoSeries(gpd.points_from_xy(grid.lon, grid.lat), crs=4326).to_crs(UTM)
-    hd, hi = tree.query(np.c_[centers.x, centers.y])
-    hn = net["snap"][hi]
-    now = dijkstra(M, directed=False, indices=sorted({n for ns in objs.values() for n in ns}), min_only=True, limit=60)[hn] + hd / A.M_PER_MIN
-    alt_src = {}
-    rows = []
-    for k, o in enumerate(st.index):
-        mine = np.nonzero(ok & (own == k))[0]
-        nodes = sorted({int(net["snap"][si[j]]) for j in mine if near_snap[j] <= 100})
-        alt_src[o] = nodes or objs.get(o, [])
-        cell = cells_at([st.to_crs(4326).geometry.iloc[k].y], [st.to_crs(4326).geometry.iloc[k].x])[0]
-        r = {"stansiya": o, "id": st["id"].iloc[k], "giriş": len(mine), "stansiya→şəbəkə m": round(snaps[o], 1)}
-        if objs.get(o) and nodes:
-            t = dijkstra(M, directed=False, indices=objs[o][0], limit=60)[nodes]
-            r |= {"stansiya node→girişlər dəq": f"{t.min():.1f}–{t.max():.1f}"}
-        r["hex"] = cell
-        rows.append(r)
-    alt = dijkstra(M, directed=False, indices=sorted({n for ns in alt_src.values() for n in ns}), min_only=True, limit=60)[hn] + hd / A.M_PER_MIN
-    idx = pd.Series(np.arange(len(grid)), index=grid["h3_id"])
-    for r in rows:
-        if r["hex"] in idx:
-            q = idx[r["hex"]]
-            r |= {"indi dəq": round(now[q], 1), "girişlə dəq": round(alt[q], 1)}
-    print(pd.DataFrame(rows).to_csv(index=False, sep="|"))
-
-    res = fin["is_residential"].reindex(grid["h3_id"]).fillna(False).to_numpy()
-    both = res & np.isfinite(now) & np.isfinite(alt)
-    diff = (now - alt)[both]
-    print(f"yaşayış hexagonları (60 dəq içində, {both.sum()}): girişlə ≥2 dəq yaxın {int((diff >= 2).sum())}, ≥5 dəq {int((diff >= 5).sum())}, uzaq ≥2 {int((diff <= -2).sum())}")
-    F, delta = fin.reindex(grid["h3_id"]), []
-    T0 = np.array([transport(m, b) for m, b in zip(now[res], acc["bus_stop_min"].reindex(grid["h3_id"])[res].fillna(np.inf))])
-    T1 = np.array([transport(m, b) for m, b in zip(alt[res], acc["bus_stop_min"].reindex(grid["h3_id"])[res].fillna(np.inf))])
-    s = F.loc[res, [f"{k}_score" for k in KEYS]].to_numpy(float)
-    w = np.tile([float(CFG["final"]["weights"][k]) for k in KEYS], (len(s), 1))
-    w[np.isnan(s)] = 0
-    s1 = s.copy()
-    s1[:, 0] = s[:, 0] + T1 - T0
-    delta = blend(s1, w, CFG["final"]["weakest"]) - blend(s, w, CFG["final"]["weakest"])
-    print(f"fərziyyə, bal dəyişməyib: girişlərlə yekun bal >1 artan {int((delta > 1).sum())}, >5 artan {int((delta > 5).sum())}, >1 azalan {int((delta < -1).sum())}; maks {delta.max():.1f}")
-    pos_res = pd.Series(np.arange(res.sum()), index=grid["h3_id"][res])
-    for name in list(val.index):
-        h = val.loc[name, "h3_id"]
-        if h in pos_res:
-            q = pos_res[h]
-            if abs(delta[q]) >= 0.1:
-                print(f"  {name}: metro {now[idx[h]]:.1f} → {alt[idx[h]]:.1f} dəq, nəqliyyat {s[q,0]:.1f} → {s1[q,0]:.1f}, yekun {fin.final_score[h]} → {fin.final_score[h] + delta[q]:.1f}")
 
     print("\n# Koroğlu marşrutu")
     o = "Koroğlu"
