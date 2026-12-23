@@ -1,6 +1,6 @@
 # 04 — Komponent balları
 
-- Hesablama tarixi (UTC): 2026-12-23T15:49:57+00:00
+- Hesablama tarixi (UTC): 2026-12-23T18:42:19+00:00
 - Giriş: `data/processed/h3_grid.parquet`, `data/processed/03_access.parquet`, `data/raw/*.parquet`
 - Hədlər: `pipeline/config.yaml`
 - Çıxış: `data/processed/04_scores.parquet` (`h3_id` ilə birləşir)
@@ -74,7 +74,7 @@ Yaşayış hexagonu: 48,232. Son beş sütun hər bal aralığına düşən hexa
 
 | Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Nəqliyyat | 15.9 | 0 | 0 | 7 | 26 | 48 | 13.4 | 0.0 | 69% | 16% | 10% | 4% | 0% |
+| Nəqliyyat | 16.1 | 0 | 0 | 7 | 26 | 48 | 13.4 | 0.0 | 69% | 16% | 10% | 5% | 0% |
 | Təhsil | 23.2 | 1 | 2 | 16 | 38 | 61 | 2.0 | 0.0 | 56% | 21% | 13% | 9% | 2% |
 | Gündəlik ehtiyac | 26.4 | 2 | 7 | 21 | 41 | 61 | 1.5 | 0.0 | 48% | 26% | 16% | 9% | 1% |
 | Yaşıllıq (park) | 21.3 | 0 | 2 | 11 | 32 | 60 | 2.6 | 0.0 | 63% | 17% | 10% | 6% | 4% |
@@ -84,7 +84,7 @@ Yaşayış hexagonu: 48,232. Son beş sütun hər bal aralığına düşən hexa
 
 | Komponent | Orta | p10 | p25 | Median | p75 | p90 | =0 % | =100 % | 0–20 | 20–40 | 40–60 | 60–80 | 80–100 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Metro | 3.8 | 0 | 0 | 0 | 0 | 13 | 80.0 | 0.0 | 92% | 5% | 2% | 1% | 0% |
+| Metro | 4.4 | 0 | 0 | 0 | 0 | 16 | 79.8 | 0.0 | 91% | 5% | 3% | 1% | 0% |
 | Avtobus | 19.2 | 0 | 1 | 8 | 31 | 58 | 12.6 | 0.0 | 66% | 15% | 10% | 6% | 3% |
 | Məktəb | 26.9 | 1 | 3 | 22 | 46 | 67 | 1.8 | 0.0 | 46% | 24% | 16% | 11% | 3% |
 | Bağça | 19.5 | 0 | 1 | 5 | 34 | 59 | 8.6 | 0.0 | 60% | 19% | 11% | 7% | 2% |
@@ -96,18 +96,18 @@ Yaşayış hexagonu: 48,232. Son beş sütun hər bal aralığına düşən hexa
 
 | Rayon | Hexagon | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy |
 |---|---:|---:|---:|---:|---:|---:|
-| Binəqədi rayonu | 4,009 | 21 | 24 | 32 | 8 | 96 |
-| Nizami rayonu | 998 | 42 | 50 | 44 | 38 | 86 |
-| Nərimanov rayonu | 1,076 | 42 | 59 | 53 | 40 | 82 |
-| Nəsimi rayonu | 610 | 53 | 73 | 71 | 56 | 77 |
+| Binəqədi rayonu | 4,009 | 22 | 24 | 32 | 8 | 96 |
+| Nizami rayonu | 998 | 46 | 50 | 44 | 38 | 86 |
+| Nərimanov rayonu | 1,076 | 43 | 59 | 53 | 40 | 82 |
+| Nəsimi rayonu | 610 | 54 | 73 | 71 | 56 | 77 |
 | Pirallahı rayonu | 786 | 0 | 1 | 4 | 22 | 100 |
 | Qaradağ rayonu | 3,101 | 6 | 13 | 12 | 4 | 95 |
 | Sabunçu rayonu | 10,207 | 4 | 12 | 17 | 11 | 100 |
 | Suraxanı rayonu | 3,957 | 12 | 22 | 29 | 10 | 100 |
 | Səbail rayonu | 1,442 | 21 | 22 | 22 | 26 | 97 |
-| Xətai rayonu | 1,628 | 42 | 44 | 42 | 41 | 91 |
+| Xətai rayonu | 1,628 | 43 | 44 | 42 | 41 | 91 |
 | Xəzər rayonu | 9,825 | 1 | 6 | 15 | 13 | 100 |
-| Yasamal rayonu | 871 | 49 | 61 | 63 | 41 | 80 |
+| Yasamal rayonu | 871 | 50 | 61 | 63 | 41 | 80 |
 | *Abşeron rayonu (bütün)* | 6,868 | 7 | 17 | 21 | 4 | 100 |
 | *Bakı (bütün)* | 41,364 | 7 | 15 | 21 | 13 | 99 |
 
@@ -117,9 +117,9 @@ Metro stansiyası və ya qəsəbənin OSM `place` nöqtəsinin düşdüyü hexag
 
 | Yer | Koordinat | h3_id | Yaşayış | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq (park) | Səs-küy | İzah |
 |---|---|---|---|---:|---:|---:|---:|---:|---|
-| 28 May m/st | 40.3799, 49.8486 | `8a2ce581892ffff` | bəli | 94 | 66 | 72 | 66 | 61 | metro 1 dəq, avtobus 1 dəq, park ≥0.5 ha 3 dəq, magistral/rels 93 m |
-| Nəriman Nərimanov m/st | 40.4028, 49.8706 | `8a2ce580a52ffff` | bəli | 87 | 73 | 82 | 89 | 96 | metro 2 dəq, avtobus 2 dəq, park ≥0.5 ha 1 dəq, magistral/rels 327 m |
-| Əhmədli m/st | 40.3856, 49.9539 | `8a2ce58e3c5ffff` | bəli | 74 | 74 | 64 | 77 | 33 | metro 4 dəq, avtobus 4 dəq, park ≥0.5 ha 2 dəq, magistral/rels 39 m |
+| 28 May m/st | 40.3799, 49.8486 | `8a2ce581892ffff` | bəli | 98 | 66 | 72 | 66 | 61 | metro 0 dəq, avtobus 1 dəq, park ≥0.5 ha 3 dəq, magistral/rels 93 m |
+| Nəriman Nərimanov m/st | 40.4028, 49.8706 | `8a2ce580a52ffff` | bəli | 90 | 73 | 82 | 89 | 96 | metro 1 dəq, avtobus 2 dəq, park ≥0.5 ha 1 dəq, magistral/rels 327 m |
+| Əhmədli m/st | 40.3856, 49.9539 | `8a2ce58e3c5ffff` | bəli | 86 | 74 | 64 | 77 | 33 | metro 2 dəq, avtobus 4 dəq, park ≥0.5 ha 2 dəq, magistral/rels 39 m |
 | Binəqədi qəs. | 40.4679, 49.8280 | `8a2ce582b857fff` | bəli | 75 | 64 | 71 | 32 | 100 | metro 60+ dəq, avtobus 0 dəq, park ≥0.5 ha 9 dəq, magistral/rels 776 m |
 | Mərdəkan qəs. | 40.4936, 50.1495 | `8a2ce5baaca7fff` | bəli | 7 | 64 | 55 | 42 | 98 | metro 60+ dəq, avtobus 14 dəq, park ≥0.5 ha 7 dəq, magistral/rels 409 m |
 | Masazır qəs. | 40.4719, 49.7552 | `8a2ce5821b0ffff` | bəli | 4 | 58 | 45 | 4 | 100 | metro 60+ dəq, avtobus 19 dəq, park ≥0.5 ha 27 dəq, magistral/rels 1130 m |
