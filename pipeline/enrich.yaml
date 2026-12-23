@@ -27,6 +27,8 @@ dem:
   primary: https://copernicus-dem-90m.s3.amazonaws.com/Copernicus_DSM_COG_30_{t}_DEM/Copernicus_DSM_COG_30_{t}_DEM.tif
   tiles: [N39_00_E048_00, N39_00_E049_00, N39_00_E050_00, N40_00_E048_00, N40_00_E049_00, N40_00_E050_00]
   check: https://elevation-tiles-prod.s3.amazonaws.com/skadi/{d}/{t}.hgt.gz
+  srtm_sigma_px: 1.5
+  max_slope: 0.5
 worldcover:
   url: https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{t}_Map.tif
   tiles: [N39E048]

@@ -222,9 +222,9 @@ def main():
             merged[k], stats[k] = combine(layers[k], extra[extra["cat"] == k].reset_index(drop=True))
         else:
             stats[k] = {"osm": len(layers[k])}
-    (SRC / "layer_poi").mkdir(exist_ok=True)
+    (SRC / "layers" / "poi").mkdir(parents=True, exist_ok=True)
     for k, g in merged.items():
-        g.to_parquet(SRC / "layer_poi" / f"{k}.parquet")
+        g.to_parquet(SRC / "layers" / "poi" / f"{k}.parquet")
     print(json.dumps(stats), flush=True)
 
     out = grid[["h3_id"]].join(distances(grid, layers))

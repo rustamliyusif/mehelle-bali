@@ -37,11 +37,16 @@ jobs:
       - name: Fayl quruluşu
         run: |
           uv run --locked python -c "import sys; sys.path.insert(0,'pipeline'); import importlib; importlib.import_module('01_fetch_osm').load_boundary()"
-          uv run --locked python pipeline/21_enrich_fetch.py opendata alltheplaces ghsl worldpop wind
-      - uses: actions/upload-artifact@v7
-        with:
-          name: enrich-raw
-          path: |
-            data/raw/enrich
-            !data/raw/enrich/atp.zip
-          retention-days: 1
+          uv run --locked python pipeline/21_enrich_fetch.py opendata alltheplaces wind
+          uv run --locked python pipeline/22_enrich_official.py
+          uv run --locked python -c "
+          import rasterio
+          from rasterio.windows import from_bounds
+          for h in (10, 50):
+              with rasterio.open(f'data/raw/enrich/wind/ws{h}.tif') as s:
+                  w = from_bounds(48.8, 39.6, 50.7, 40.7, s.transform).round_offsets().round_lengths()
+                  p = s.profile | {'height': w.height, 'width': w.width, 'transform': s.window_transform(w), 'compress': 'deflate'}
+                  with rasterio.open(f'data/raw/enrich/official/ws{h}.tif', 'w', **p) as o: o.write(s.read(window=w))
+          "
+          cp data/raw/enrich/opendata/*.geojson data/raw/enrich/atp.geojsonl data/raw/enrich/fetch.json data/raw/enrich/official/ || true
+          tar -C data/raw/enrich/official -cJf /tmp/o.txz . && ls -l /tmp/o.txz && echo B64BEGIN && base64 -w 4000 /tmp/o.txz | sed 's/^/B64:/' && echo B64END
