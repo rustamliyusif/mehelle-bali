@@ -1,6 +1,6 @@
 # 24 — Qeyri-yaşayış hexagonları
 
-Gizlətmə: aktiv. Mənbə: OSM (Baku.osm.pbf, 2026-12-19, kənar ərazilər Overpass API) və Overture binaları; bal 2026-12-23. Skriptlər: `pipeline/nonres.py`, `pipeline/39_nonresidential.py`.
+Gizlətmə yalnız sınaqda aktivdir (`commit=false`, Actions 51439997221), canlı saytda sönülüdür. Mənbə: OSM (azerbaijan-latest.osm.pbf, 2026-12-23) və Overture binaları; bal 2026-12-23. Skriptlər: `pipeline/nonres.py`, `pipeline/39_nonresidential.py`.
 
 ## Qayda
 
@@ -40,29 +40,29 @@ Bal sütunları gizlətmədən əvvəlki baldır.
 
 | Qrup | Hexagon | Pay | Median bal | Etibarlılığı aşağı |
 |---|---:|---:|---:|---:|
-| yaşayış | 42,112 | 87.3% | 25.5 | 35% |
-| qeyri-müəyyən | 4,937 | 10.2% | 22.5 | 37% |
+| yaşayış | 42,111 | 87.3% | 25.5 | 35% |
+| qeyri-müəyyən | 4,938 | 10.2% | 22.5 | 37% |
 | qeyri-yaşayış | 1,183 | 2.5% | 21.6 | 23% |
 
 | Qrup | Səbəb | Hexagon |
 |---|---|---:|
 | yaşayış | landuse=residential və növü yazılmayan binalar | 29,702 |
-| yaşayış | növü yazılmayan binalar, qeyri-yaşayış əlaməti yoxdur | 4,624 |
+| yaşayış | növü yazılmayan binalar, qeyri-yaşayış əlaməti yoxdur | 4,623 |
 | yaşayış | bina yoxdur, amma landuse=residential sahənin çoxudur | 3,150 |
 | yaşayış | obyektdən kənarda 4+ mərtəbəli bina var | 2,285 |
 | yaşayış | yaşayış növlü bina var | 1,833 |
 | qeyri-müəyyən | sahənin çoxu obyektdir, amma növü yazılmayan bina var | 1,602 |
 | qeyri-yaşayış | sahənin çoxu obyektdir, yaşayış binası sübutu yoxdur | 1,182 |
-| qeyri-müəyyən | sahənin 25–50%-i obyektdir, kənarında bina yoxdur | 956 |
+| qeyri-müəyyən | sahənin 25–50%-i obyektdir, kənarında bina yoxdur | 957 |
 | qeyri-müəyyən | bina yoxdur, landuse=residential sahənin yarısından azdır | 685 |
 | qeyri-müəyyən | yalnız çox kiçik tikililər | 535 |
 | yaşayış | qarışıq: obyekt sahənin çoxudur, kənarında 3+ bina var | 518 |
-| qeyri-müəyyən | park, istirahət yeri və ya tarlada ev və ya villa ola biləcək bina var | 349 |
-| qeyri-müəyyən | hexagonun qalan hissəsi landuse=residential sahəsidir | 280 |
-| qeyri-müəyyən | obyektin adı yaşayış yeri adına oxşayır (bağ, qəsəbə, kənd, massiv, yaşayış) | 140 |
+| qeyri-müəyyən | park, istirahət yeri və ya tarlada ev və ya villa ola biləcək bina var | 348 |
+| qeyri-müəyyən | hexagonun qalan hissəsi landuse=residential sahəsidir | 279 |
+| qeyri-müəyyən | obyektin adı yaşayış yeri adına oxşayır (bağ, qəsəbə, kənd, massiv, yaşayış) | 141 |
 | qeyri-müəyyən | tikinti sahəsi: yeni yaşayış binası ola bilər | 125 |
 | qeyri-müəyyən | bütün binalar qeyri-yaşayış növlüdür | 121 |
-| qeyri-müəyyən | yerin adı yaşayış yeri adıdır, obyekt isə park, istirahət yeri və ya tarladır | 114 |
+| qeyri-müəyyən | yerin adı yaşayış yeri adıdır, obyekt isə park, istirahət yeri və ya tarladır | 115 |
 | qeyri-müəyyən | əl ilə düzəliş | 30 |
 | qeyri-yaşayış | əl ilə düzəliş | 1 |
 
@@ -72,19 +72,19 @@ Hexagonda ən çox yer tutan obyekt növü.
 
 | Növ | Qeyri-yaşayış | Qeyri-müəyyən | Yaşayış |
 |---|---:|---:|---:|
-| sənaye | 335 | 1,026 | 3,101 |
+| sənaye | 335 | 1,026 | 3,102 |
 | ticarət | 254 | 110 | 597 |
 | kənd təsərrüfatı | 126 | 948 | 1,594 |
 | məktəb, bağça, universitet | 120 | 143 | 1,301 |
-| park, meşə, su | 88 | 1,186 | 3,693 |
+| park, meşə, su | 88 | 1,186 | 3,694 |
 | dövlət, həbsxana, ibadət | 49 | 56 | 279 |
 | qəbiristanlıq | 47 | 101 | 490 |
 | aeroport | 46 | 18 | 65 |
 | xəstəxana | 42 | 74 | 321 |
 | nəqliyyat (vağzal, stansiya, depo) | 27 | 41 | 95 |
-| dayanacaq və qaraj | 24 | 88 | 1,001 |
+| dayanacaq və qaraj | 24 | 89 | 1,000 |
 | hərbi | 22 | 70 | 168 |
-| idman və əyləncə | 3 | 210 | 302 |
+| idman və əyləncə | 3 | 210 | 300 |
 | tikinti və boş sahə | 0 | 199 | 303 |
 
 ## Əl ilə düzəlişlər
@@ -127,7 +127,7 @@ Fayl: `pipeline/nonres_manual.csv`. Avtomatik qrupdan üstündür.
 
 ## 20 nəzarət ünvanı
 
-Gizlənən: Xırdalan. Qruplar: yaşayış 15, qeyri-müəyyən 4, qeyri-yaşayış 1.
+Gizlənən: Xırdalan. Qruplar: yaşayış 14, qeyri-müəyyən 5, qeyri-yaşayış 1.
 
 | Ünvan | Qrup |
 |---|---|
@@ -144,13 +144,17 @@ Gizlənən: Xırdalan. Qruplar: yaşayış 15, qeyri-müəyyən 4, qeyri-yaşay�
 | Həzi Aslanov | yaşayış |
 | Neftçilər | yaşayış |
 | Qara Qarayev | qeyri-müəyyən |
-| Koroğlu | yaşayış |
+| Koroğlu | qeyri-müəyyən |
 | Bakmil | qeyri-müəyyən |
 | Binəqədi qəsəbəsi | yaşayış |
 | Sulutəpə | yaşayış |
 | Biləcəri | yaşayış |
 | Masazır | yaşayış |
 | Xırdalan | qeyri-yaşayış |
+
+## Axtarışda gizlənən yerə düşən nəticələr
+
+Yaşayış yeri və metro adları: 4-cü mikrorayon, Qala, Xırdalan, Ələt. OSM-də bu adların nöqtəsi parkın, məktəbin və ya qəbiristanlığın içindədir. Ünvan: 33, küçə: 22, obyekt: 445.
 
 ## Təsir
 
