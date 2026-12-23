@@ -573,6 +573,18 @@ async function mobileTitle(browser, errors) {
   await ctx.close();
 }
 
+async function fallbackBeside(page, what) {
+  const m = await page.evaluate(() => {
+    const box = (id) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+    const left = box("weights-panel")?.right ?? 0;
+    const right = box("card-panel").left;
+    const parts = [...document.querySelector('[data-testid="map-fallback-body"]').querySelectorAll("p, button, svg")].map((n) => n.getBoundingClientRect());
+    return { left, right, min: Math.min(...parts.map((r) => r.left)), max: Math.max(...parts.map((r) => r.right)) };
+  });
+  const off = Math.abs((m.min + m.max) / 2 - (m.left + m.right) / 2);
+  assert(m.min >= m.left && m.max <= m.right && off <= 12, `WebGL yoxdur: izah boş sahənin ortasındadır (${what}, fərq ${Math.round(off)} px)`);
+}
+
 async function noWebgl(_browser, errors) {
   const nb = await chromium.launch({ args: ["--disable-3d-apis"] });
   await withoutBackend(nb);
@@ -591,12 +603,22 @@ async function noWebgl(_browser, errors) {
       await page.keyboard.press("Enter");
       await page.waitForSelector('[data-testid="final-score"]');
       assert(Number(await page.textContent('[data-testid="final-score"]')) > 0, `WebGL yoxdur (${tag}): axtarış və bal kartı işləyir`);
+      if (!opts.isMobile) await fallbackBeside(page, "bal kartı");
       await page.click('[data-testid="toggle-compare"]');
       await page.fill("#search-input", "28 may");
       await page.waitForFunction(() => document.querySelector('[data-testid="search-result"]')?.textContent.includes("28 May"));
       await page.keyboard.press("Enter");
       await page.waitForSelector('[data-testid="compare-col-B"]');
       assert(Number(await page.locator('[data-testid="compare-row-final"] td').nth(1).locator(".tnum").textContent()) > 0, `WebGL yoxdur (${tag}): müqayisə işləyir`);
+      if (!opts.isMobile) {
+        await fallbackBeside(page, "müqayisə");
+        await page.click('[data-testid="toggle-weights"]');
+        await page.waitForSelector('[data-testid="weights-panel"]');
+        await fallbackBeside(page, "müqayisə və çəkilər");
+        await page.click('[data-testid="toggle-weights"]');
+        await page.setViewportSize({ width: 768, height: 800 });
+        await fallbackBeside(page, "müqayisə, 768 px");
+      }
       await ctx.close();
     }
   } finally {
@@ -691,6 +713,37 @@ async function serviceWorker(browser, errors) {
   }
 }
 
+async function serviceWorkerRejected(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  await ctx.addInitScript(() => {
+    window.__rejections = [];
+    window.addEventListener("unhandledrejection", (e) => window.__rejections.push(String(e.reason)));
+  });
+  let attempts = 0;
+  await ctx.route("**/sw.js", (r) => {
+    if (r.request().headers()["service-worker"] !== "script") return r.continue();
+    attempts += 1;
+    return r.abort();
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(BASE);
+  await page.waitForFunction(() => !!localStorage.getItem("mehelle-bali:sw-failed"), null, { timeout: 15000 });
+  const first = attempts;
+  assert(first > 0 && (await page.evaluate(() => window.__rejections.length)) === 0, "service worker: sw.js açılır, register uğursuzdur, xəta tutulur");
+  await page.reload();
+  await mapIdle(page);
+  await page.waitForTimeout(1500);
+  assert(attempts === first, "service worker: uğursuz qeydiyyat növbəti açılışda təkrarlanmır");
+  await page.fill("#search-input", "nərimanov");
+  await page.waitForSelector('[data-testid="search-result"]');
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('[data-testid="final-score"]');
+  assert((await page.evaluate(() => window.__rejections.length)) === 0, "service worker: qeydiyyatsız xəritə, axtarış və bal kartı işləyir");
+  await ctx.close();
+}
+
 async function weightsShareDownload(browser, errors) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 800 }, permissions: ["clipboard-read", "clipboard-write"], acceptDownloads: true });
   await ctx.addInitScript(ONBOARDED);
@@ -752,7 +805,7 @@ async function screenshots(browser) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [search, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

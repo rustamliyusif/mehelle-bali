@@ -603,7 +603,13 @@ function MapApp({ info }: { info: Info }) {
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-bg">
       {mapFailure ? (
-        <MapFallback reason={mapFailure} onLocate={locate} locating={locating} />
+        <MapFallback
+          reason={mapFailure}
+          onLocate={locate}
+          locating={locating}
+          leftOpen={weightsOpen || savedOpen}
+          right={!panelOpen ? "none" : compareMode ? "compare" : "card"}
+        />
       ) : mapEnabled ? (
       <MapBoundary onError={onMapCrash}>
       <MapView

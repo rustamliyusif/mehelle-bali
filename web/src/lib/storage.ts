@@ -5,6 +5,7 @@ export const STORAGE = {
   recent: "mehelle-bali:recent-searches",
   saved: "mehelle-bali:saved",
   basemap: "mehelle-bali:basemap",
+  swFailed: "mehelle-bali:sw-failed",
 } as const;
 
 export function readJson<T>(key: string, fallback: T): T {

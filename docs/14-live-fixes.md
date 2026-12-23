@@ -14,6 +14,11 @@
 
 Tünd temada və peykdə yazılar böyük hərflərlə idi və "i" hərfi səhv çevrilirdi ("ÇINGIZ"). İndi adlar olduğu kimi yazılır.
 
+## Əlavə düzəlişlər
+
+- **WebGL olmayanda izah bloku:** bal kartı, müqayisə və ya sol panel açıq olanda blok qalan boş sahənin ortasında durur. Boş sahə 176 px-dən dardırsa, blok gizlənir.
+- **Service worker qeydiyyatı:** bəzi daxili brauzerlərdə `/sw.js` açılır, amma `register` uğursuz olur. Xəta tutulur, sayt qeydiyyatsız işləyir və həmin brauzerdə cəhd 7 gün təkrarlanmır.
+
 ## Lighthouse (mobil, canlı sayt, 5 ölçmə)
 
 Performance 96–99, Accessibility, Best Practices və SEO 100.
@@ -22,7 +27,7 @@ Lighthouse ilk girişi ölçür və 3 saniyəlik fasilədən əvvəl bitir, ona 
 
 ## Testlər
 
-`web/e2e/main-flow.cjs`: `narrowSearch` (768, 1024, 1280 px), `mobileTitle` (375 px), `noWebgl` (WebGL söndürülmüş brauzer), `errorPage`, `firstVisit`, `mapLabels`, `aboutPage`, `serviceWorker`, `weightsShareDownload` (çəkilər paneli, paylaşma linki, PNG yükləmə).
+`web/e2e/main-flow.cjs`: `narrowSearch` (768, 1024, 1280 px), `mobileTitle` (375 px), `noWebgl` (WebGL söndürülmüş brauzer), `errorPage`, `firstVisit`, `mapLabels`, `aboutPage`, `serviceWorker`, `serviceWorkerRejected`, `weightsShareDownload` (çəkilər paneli, paylaşma linki, PNG yükləmə).
 
 ## Şəkillər
 
