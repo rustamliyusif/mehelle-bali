@@ -34,7 +34,7 @@ def compare(old: pd.DataFrame, new: pd.DataFrame) -> dict:
         push[:, j] = final(s) - base
     main = np.abs(push).argmax(axis=1) if len(big) else np.array([], int)
     return {"compared": len(both), "lost": len(a.index.difference(b.index)), "new": len(b.index.difference(a.index)), "big": big, "main": pd.Series([list(COLS)[j] for j in main], index=big.index, dtype=object),
-            "old": a, "now": b, "moved": len(big) > GUARD["max_cells"]}
+            "old": a, "now": b, "total": (total := len(big) + len(a.index.symmetric_difference(b.index))), "moved": total > GUARD["max_cells"]}
 
 
 def text(value) -> str:
@@ -44,8 +44,13 @@ def text(value) -> str:
 def report(r: dict, approved: bool) -> str:
     big, a, b = r["big"], r["old"], r["now"]
     state = "hədd daxilindədir" if not r["moved"] else "hədd aşılıb, əl ilə təsdiqlənib" if approved else "HƏDD AŞILIB, commit edilmir"
-    L = ["## Dəyişiklik qoruması", "", f"**{state}**: {len(big):,} hexagonun balı {GUARD['points']}-dən çox dəyişir (hədd {GUARD['max_cells']}).", "",
-         f"Müqayisə: {r['compared']:,} yaşayış hexagonu. Balı itən {r['lost']:,}, yeni bal alan {r['new']:,} (həddə sayılmır).", ""]
+    L = ["## Dəyişiklik qoruması", "", f"**{state}**: cəmi {r['total']:,} hexagon (hədd {GUARD['max_cells']}).", "",
+         "| Dəyişiklik | Hexagon |", "|---|---:|", f"| Balı {GUARD['points']}-dən çox dəyişən | {len(big):,} |", f"| Balı itən | {r['lost']:,} |", f"| Yeni bal alan | {r['new']:,} |", "",
+         f"Müqayisə: {r['compared']:,} yaşayış hexagonu.", ""]
+    for title, ids, d in (("Balı itən", a.index.difference(b.index), a), ("Yeni bal alan", b.index.difference(a.index), b)):
+        if len(ids):
+            where = d.loc[ids, "raion"].fillna("Abşeron rayonu").value_counts()
+            L += [f"{title}, rayonlar: " + ", ".join(f"{k} {v:,}" for k, v in where.items()) + f". Nümunə: {', '.join(ids[:5])}", ""]
     if len(big):
         L += ["### Səbəb: ən çox təsir edən komponent", "", "| Komponent | Artan | Azalan |", "|---|---:|---:|"]
         L += [f"| {k} | {(big[r['main'] == k] > 0).sum():,} | {(big[r['main'] == k] < 0).sum():,} |" for k in r["main"].value_counts().index]
@@ -74,7 +79,7 @@ def main() -> int:
             f.write("\n" + out)
     stop = r["moved"] and not approved and os.environ.get("MB_WILL_COMMIT") == "true"
     if stop:
-        print(f"::error title=Dəyişiklik qoruması::{len(r['big'])} hexagonun balı {GUARD['points']}-dən çox dəyişir, commit dayandırıldı", flush=True)
+        print(f"::error title=Dəyişiklik qoruması::{r['total']} hexagon: {len(r['big'])} balı {GUARD['points']}-dən çox dəyişir, {r['lost']} balı itir, {r['new']} yeni bal alır. Commit dayandırıldı", flush=True)
     return int(stop)
 
 

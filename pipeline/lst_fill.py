@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import geopandas as gpd
+import h3
 import numpy as np
 import odc.stac
 import pandas as pd
@@ -102,6 +103,34 @@ def compute(grid: gpd.GeoDataFrame, need: np.ndarray, homes: np.ndarray, items: 
             "seconds": round(time.time() - t0)}
     print(json.dumps(info), flush=True)
     return out, info
+
+
+def neighbour_pairs(ids) -> tuple[np.ndarray, np.ndarray]:
+    pos = {c: i for i, c in enumerate(ids)}
+    pairs = [(i, j) for c, i in pos.items() for n in h3.grid_disk(c, 1) if (j := pos.get(n)) is not None and i < j]
+    return tuple(np.array(pairs, dtype=int).reshape(-1, 2).T)
+
+
+def edge(ids, gap: np.ndarray) -> np.ndarray:
+    pos = {c: i for i, c in enumerate(ids)}
+    out = np.zeros(len(pos), dtype=bool)
+    for i in np.flatnonzero(gap):
+        for n in h3.grid_disk(ids[i], 1):
+            if n in pos:
+                out[pos[n]] = True
+    return out & ~gap
+
+
+def border_check(ids, lst: np.ndarray, filled: np.ndarray, homes: np.ndarray) -> dict:
+    a, b = neighbour_pairs(np.asarray(ids)[homes])
+    v, f = lst[homes], filled[homes]
+    ok = ~np.isnan(v[a]) & ~np.isnan(v[b])
+    a, b = a[ok], b[ok]
+    d, cross = v[a] - v[b], f[a] != f[b]
+    signed = np.where(f[a], d, -d)[cross]
+    mean = lambda x: round(float(x.mean()), 2) if len(x) else None
+    return {"border_pairs": int(cross.sum()), "border_c": mean(np.abs(d[cross])), "usual_c": mean(np.abs(d[~f[a] & ~f[b]])), "filled_c": mean(np.abs(d[f[a] & f[b]])), "signed_c": mean(signed),
+            "signed_median_c": round(float(np.median(signed)), 2) if len(signed) else None}
 
 
 def cached(path: Path, key: str, build) -> tuple[pd.DataFrame, dict]:

@@ -87,7 +87,7 @@ function HeatEstimateBadge() {
       }
       testId="heat-estimate"
     >
-      <p>Bu ərazidə Landsat-ın hazır temperatur məhsulu boşdur. Dəyər eyni şəkillərin istilik siqnalından hesablanıb.</p>
+      <p>Bu ərazidə Landsat-ın hazır temperatur məhsulu boşdur və ya boşluğun kənarında etibarsızdır. Dəyər eyni şəkillərin istilik siqnalından hesablanıb.</p>
       <p>Rəsmi datası olan yerlərdə bu üsul orta hesabla 0,4 °C fərqlənir.</p>
     </InfoPopover>
   );

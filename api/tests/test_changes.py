@@ -82,3 +82,15 @@ def test_estimated_heat_is_labelled():
     assert est["is_residential"].all() and est["heat_score"].notna().all()
     marked = df["explanation_text"].str.contains(r"°C \(təxmini\)", na=False)
     assert (marked[df["is_residential"]] == df.loc[df["is_residential"], "heat_estimated"]).all()
+
+
+def test_heat_edge_and_border_check():
+    lst_fill = import_module("lst_fill")
+    ids = np.array(h3.grid_disk(h3.latlng_to_cell(*HERE, 10), 3))
+    gap = ids == ids[0]
+    side = lst_fill.edge(ids, gap)
+    assert set(ids[side]) == set(h3.grid_disk(ids[0], 1)) - {ids[0]}
+    v = np.where(gap | side, 41.0, 40.0)
+    v[-1] = np.nan
+    c = lst_fill.border_check(ids, v, gap | side, np.ones(len(ids), dtype=bool))
+    assert c["border_pairs"] == 18 and c["border_c"] == 1.0 and c["signed_c"] == 1.0 and c["usual_c"] == 0.0 and c["filled_c"] == 0.0

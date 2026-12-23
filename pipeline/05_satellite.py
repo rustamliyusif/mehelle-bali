@@ -320,9 +320,14 @@ def fill_lst(grid: gpd.GeoDataFrame, out: pd.DataFrame, key: str) -> tuple[pd.Da
     SATDIR.mkdir(parents=True, exist_ok=True)
     f, info = lst_fill.cached(SATDIR / "hex.fill.parquet", key, build)
     v = f.set_index("h3_id")["fill"].reindex(out["h3_id"]).to_numpy()
-    out["lst_filled"] = gap & ~np.isnan(v)
+    side = lst_fill.edge(out["h3_id"].to_numpy(), gap & ~np.isnan(v))
+    out["lst_filled"] = (gap | side) & ~np.isnan(v)
+    homes = out["is_residential"].to_numpy()
+    info = {**info, "edge": int((side & out["lst_filled"]).sum()), "edge_homes": int((side & homes & out["lst_filled"]).sum())}
     out["lst_c_mean"] = np.where(out["lst_filled"], v, out["lst_c_mean"])
-    print(f"LST doldurulub: {int(out['lst_filled'].sum())} hexagon, yaşayış {int((out['lst_filled'] & out['is_residential']).sum())}", flush=True)
+    print(f"LST doldurulub: {int(out['lst_filled'].sum())} hexagon, yaşayış {int((out['lst_filled'] & homes).sum())}, ondan kənar zolaq {info['edge']}, yaşayış {info['edge_homes']}", flush=True)
+    info["check"] = lst_fill.border_check(out["h3_id"].to_numpy(), out["lst_c_mean"].to_numpy(), out["lst_filled"].to_numpy(), homes)
+    print("LST sərhədi: " + json.dumps(info["check"]), flush=True)
     return out, info
 
 
@@ -371,6 +376,8 @@ def write_doc(grid, out, nm, lm, fill=None):
                  f"temperatur eyni Landsat səhnələrinin termal radiansından (`ST_TRAD`, `ST_ATRAN`, `ST_URAD`, `ST_DRAD`) hesablanıb ({fill['dates']} tarixin medianı). Emissivlik NDVI və qırmızı bantdan təxmin edilir: "
                  "reqressiya rəsmi emissivliyin olduğu piksellərdə qurulur. "
                  f"Yoxlama: rəsmi LST-si olan {fill['check_cells']:,} yaşayış hexagonunda (qurulmada iştirak etməyən zolaqlarla) orta fərq {fill['mae_c']} °C, 95%-də {fill['p95_c']} °C-dən azdır; {fill['bias_c']} °C sistematik fərq çıxılıb. "
+                 f"Boşluğa bitişik bir halqada ({fill['edge']:,} hexagon, yaşayış {fill['edge_homes']:,}) rəsmi dəyər də etibarsızdır (docs/23-heat-check.md), ona görə o zolaq da eyni üsulla hesablanır. "
+                 f"Sərhəddə qonşu yaşayış hexagonlarının fərqi {fill['check']['border_c']} °C (işarəli {fill['check']['signed_c']:+} °C), rəsmi datanın içində {fill['check']['usual_c']} °C-dir. "
                  "Belə hexagonlar `lst_filled=true` ilə işarələnir və saytda istilik \"təxmini\" yazılır.\n")
     miss = out[out["lst_c_mean"].isna()]
     if len(miss) and not fill:

@@ -45,12 +45,20 @@ def test_guard_report_names_the_cause(monkeypatch, tmp_path):
     assert "HƏDD AŞILIB" in s and "| Nəqliyyat | 150 | 0 |" in s and "approve_changes" in s and "Nəqliyyat 50→80" in s
 
 
-def test_guard_ignores_small_and_counts_lost():
-    old, new = frame(), frame()
-    new["final_score"] += 5.0
-    new.loc[:9, "is_residential"] = False
+def test_guard_ignores_small_but_counts_lost_and_new():
+    old, new = frame(changed=0), frame(changed=60)
+    old.loc[290:, "is_residential"] = False
+    new.loc[100:129, "is_residential"] = False
     r = guard.compare(old, new)
-    assert len(r["big"]) == 0 and r["lost"] == 10
+    assert (len(r["big"]), r["lost"], r["new"], r["total"], r["moved"]) == (60, 30, 10, 100, False)
+    new.loc[130, "final_score"] = None
+    r = guard.compare(old, new)
+    assert (r["lost"], r["total"], r["moved"]) == (31, 101, True)
+    out = guard.report(r, False)
+    assert "HƏDD AŞILIB" in out and "| Balı itən | 31 |" in out and "Yeni bal alan, rayonlar: Abşeron rayonu 10" in out
+    small = frame()
+    small["final_score"] += 5.0
+    assert guard.compare(frame(), small)["total"] == 0
 
 
 def test_overture_release_retries_then_uses_last_known(monkeypatch):

@@ -43,7 +43,7 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
     case "heat":
       return {
         measures: "Yay aylarında ətrafın (~200 m) səth temperaturu (Landsat 8/9, iyun–avqust).",
-        how: `Son iki yayın medianı hexagon və qonşuları üzrə ortalanır ki, bal bir isti damı yox, ətrafı göstərsin. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.${c.methods?.includes("heat_fill") ? " Rəsmi temperatur məhsulu boş olan yerdə dəyər eyni şəkillərin istilik siqnalından təxmin edilir." : ""}`,
+        how: `Son iki yayın medianı hexagon və qonşuları üzrə ortalanır ki, bal bir isti damı yox, ətrafı göstərsin. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.${c.methods?.includes("heat_fill") ? " Rəsmi temperatur məhsulu boş olan yerdə və boşluğun kənarında dəyər eyni şəkillərin istilik siqnalından təxmin edilir." : ""}`,
       };
   }
 }
