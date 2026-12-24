@@ -19,7 +19,7 @@ class Location(BaseModel):
 
 class PlaceInfo(BaseModel):
     title: str = Field(description="Klik nöqtəsinin adı: bina/POI, ünvan, küçə, məhəllə və ya rayon")
-    subtitle: str | None = Field(None, description="məhəllə/qəsəbə · rayon · Bakı")
+    subtitle: str | None = Field(None, description="məhəllə/qəsəbə · rayon · region")
     kind: Literal["metro", "poi", "building", "complex", "address", "street", "place", "raion"]
     distance_m: int | None = Field(None, description="Obyektə məsafə, m (sahə obyektlərində kənarına qədər)")
 
