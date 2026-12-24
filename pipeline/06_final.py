@@ -139,7 +139,7 @@ def facts(r) -> dict:
         "pharmacies": int(r[f"pharmacy_n{ed_w}"]),
         "clinic": minutes(r["clinic_min"]),
         "park": minutes(r["park_large_min"]),
-        "ndvi": f"{r['ndvi_ring']:.2f}" if pd.notna(r["ndvi_ring"]) else None,
+        "ndvi": f"{round(r['ndvi_ring'], 2) + 0.0:.2f}" if pd.notna(r["ndvi_ring"]) else None,
         "noise": noise if pd.notna(noise) else None,
         "noise_m": int(round(r[f"noise_{noise}_m"], -1)) if pd.notna(noise) else None,
         "lst": f"{r['lst_c_ring']:.1f}" if pd.notna(r["lst_c_ring"]) else None,

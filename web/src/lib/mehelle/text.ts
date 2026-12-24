@@ -1,5 +1,5 @@
 import { locative } from "../az.ts";
-import { AIR_TEXT, NO_METRO_TEXT, SUMQAYIT_SLUG } from "../region.ts";
+import { AIR_TEXT, BUS_GAP_TEXT, NO_METRO_TEXT, NOT_IN_SCORE, SUMQAYIT_SLUG } from "../region.ts";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "../weights.ts";
 
 export interface Averages {
@@ -31,6 +31,8 @@ export interface Unit extends Averages {
   metro: { share: number; name: string; min?: number; mean?: number; km?: number };
   bus?: { share: number; mean?: number };
   industry?: { median_m: number; within_km: number };
+  train?: { name: string; km: number };
+  bus_gap?: boolean;
   parts: [Part, Part] | null;
   center: [number, number];
   neighbours: string[];
@@ -123,11 +125,16 @@ export function industryText(u: Unit): string | null {
   if (!u.industry) return null;
   const { median_m: m, within_km: near } = u.industry;
   const far = m < 100 ? "100 m-dən azdır" : m < 1000 ? `${m} metrdir` : `${decimal(m / 1000)} kilometrdir`;
-  return `Ən yaxın sənaye zonasına düz xətlə məsafənin medianı ${far}${near >= 0.01 ? `, hexagonların ${percent(near)}-i 1 kilometrdən yaxındadır` : ""}. OpenStreetMap-də sənaye kimi işarələnən ərazilərə anbar və ofislər də düşür. ${AIR_TEXT} Bu məlumat bala daxil deyil.`;
+  return `Ən yaxın sənaye zonasına düz xətlə məsafənin medianı ${far}${near >= 0.01 ? `, hexagonların ${percent(near)}-i 1 kilometrdən yaxındadır` : ""}. OpenStreetMap-də sənaye kimi işarələnən ərazilərə anbar və ofislər də düşür. ${AIR_TEXT} ${NOT_IN_SCORE}`;
+}
+
+export function trainText(u: Unit): string | null {
+  if (!u.train) return null;
+  return `Ən yaxın qatar stansiyası: ${u.train.name}, ərazinin mərkəzindən düz xətlə ${decimal(u.train.km)} km. ${NOT_IN_SCORE}`;
 }
 
 export function metroText(u: Unit): string {
-  if (u.bus) return `${NO_METRO_TEXT}. ${busText(u)}`;
+  if (u.bus) return `${NO_METRO_TEXT}. ${busText(u)}${u.bus_gap ? ` ${BUS_GAP_TEXT}` : ""}`;
   const m = u.metro;
   if (m.min === undefined || m.mean === undefined) {
     return `Metroya 60 dəqiqə ərzində piyada çatmaq olmur. Ən yaxın stansiya: ${m.name}, ərazinin mərkəzindən düz xətlə ${decimal(m.km ?? 0)} km.`;
@@ -176,8 +183,8 @@ export function reliabilityText(u: Unit): string {
 export function heatText(u: Unit): string | null {
   if (u.heat_est) return `İstilik hexagonların ${percent(u.heat_est)}-ində təxminidir: orada Landsat temperatur məhsulu boşdur və ya boşluğun kənarında etibarsızdır, dəyər eyni şəkillərin istilik siqnalından hesablanıb.`;
   if (!u.heat_gap) return null;
-  if (u.components[COMPONENT_KEYS.indexOf("heat")] === null) return "İstilik datası bu ərazidə yoxdur, onun çəkisi qalan komponentlərə paylanıb.";
-  return `İstilik datası olmayan hexagonların payı ${percent(u.heat_gap)}, orta bal qalan hexagonlardan hesablanıb.`;
+  if (u.components[COMPONENT_KEYS.indexOf("heat")] === null) return "İstilik datası bu ərazidə yoxdur, onun çəkisi qalan komponentlərə paylanıb. Başqa ərazilərlə müqayisə tam bərabər deyil.";
+  return `İstilik datası olmayan hexagonların payı ${percent(u.heat_gap)}, onun orta balı qalan hexagonlardan hesablanıb. Başqa ərazilərlə müqayisə tam bərabər deyil.`;
 }
 
 export function title(u: Unit, raion: string): string {

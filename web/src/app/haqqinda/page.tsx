@@ -64,6 +64,7 @@ const LIMITS = [
     ? [
         `${NO_METRO_TEXT}. Avtobus əmsalı Bakıdakı ilə eynidir, ona görə Sumqayıtda nəqliyyat balı 80-dən yuxarı ola bilmir.`,
         `${AIR_TEXT} Sumqayıt ünvanlarında ən yaxın sənaye zonasına məsafə yalnız məlumat üçün göstərilir və bala daxil deyil.`,
+        "Sumqayıtda ən yaxın qatar stansiyası da yalnız məlumatdır. İstilik datası Sumqayıtın təxminən yarısında yoxdur: orada bal qalan komponentlərdən hesablanır və müqayisə tam bərabər deyil.",
       ]
     : []),
   "Bal açıq mənbələrdə (OpenStreetMap, Overture Maps, opendata.az) olanı ölçür: heç birində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",

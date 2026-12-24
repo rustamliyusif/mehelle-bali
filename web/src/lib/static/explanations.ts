@@ -17,6 +17,9 @@ export interface Facts {
   lst: number | null;
   lstEst?: number;
   industry?: number | null;
+  train?: number | null;
+  trainName?: number;
+  busGap?: number;
 }
 
 const OVER_HOUR = 61;

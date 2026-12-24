@@ -326,6 +326,7 @@ jobs:
       - name: 26 Sumqayıt report
         if: inputs.sumqayit == '1'
         run: |
+          set -o pipefail
           uv run python pipeline/41_sumqayit_report.py "$RUNNER_TEMP/prev" | tee "$RUNNER_TEMP/sumqayit.md"
           cat "$RUNNER_TEMP/sumqayit.md" >> "$GITHUB_STEP_SUMMARY"
 

@@ -76,6 +76,12 @@ def groups(ids: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return parent, pos, np.lexsort((pos, parent))
 
 
+def bus_gap(store: Store) -> set[str]:
+    units, cells = pd.read_parquet(store.data_dir / "places.parquet"), pd.read_parquet(store.data_dir / "place_cells.parquet")
+    names = units.index[units["label"].str.split(" (", regex=False).str[0].isin(F.CFG["places"]["bus_gap"])]
+    return set(cells.loc[cells["place"].isin(names), "h3_id"])
+
+
 def hex_facts(store: Store) -> list[dict | None]:
     df = pd.read_parquet(store.data_dir / "03_access.parquet")
     df = df.merge(pd.read_parquet(store.data_dir / "04_scores.parquet"), on="h3_id")
@@ -84,7 +90,9 @@ def hex_facts(store: Store) -> list[dict | None]:
         s5["lst_filled"] = False
     df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "lst_filled"]], on="h3_id")
     df = df.merge(pd.read_parquet(store.data_dir / "h3_grid.parquet", columns=["h3_id", "region"]), on="h3_id")
-    df = df.merge(pd.read_parquet(store.data_dir / "14_layers.parquet", columns=["h3_id", "industrial_m"]), on="h3_id", how="left").set_index("h3_id")
+    lay = pd.read_parquet(store.data_dir / "14_layers.parquet")
+    df = df.merge(lay[[k for k in ("h3_id", "industrial_m", "train_m", "train_name") if k in lay]], on="h3_id", how="left").set_index("h3_id")
+    gap = bus_gap(store)
     want = [h3.int_to_str(int(x)) for x in store.ids]
     df = df.reindex(want).reset_index()
     out: list[dict | None] = [None] * len(want)
@@ -93,7 +101,13 @@ def hex_facts(store: Store) -> list[dict | None]:
         text = F.explain(r)
         if text != store.explanations(i):
             raise SystemExit(f"{r['h3_id']}: izah 06_final ilə uyğun deyil: {text} != {store.explanations(i)}")
-        out[i] = F.facts(r) | {"industry": int(r["industrial_m"] // 100 * 100) if r["region"] == F.NO_METRO else None}
+        own = r["region"] == F.NO_METRO
+        out[i] = F.facts(r) | {
+            "industry": int(r["industrial_m"] // 100 * 100) if own else None,
+            "train": int(round(r["train_m"], -2)) if own else None,
+            "train_name": r["train_name"] if own else None,
+            "bus_gap": own and r["h3_id"] in gap,
+        }
     return out
 
 
@@ -101,6 +115,7 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
     f = [facts[i] for i in rows]
     names = sorted({x["metro_name"] for x in f if x["metro_name"]})
     noise = sorted({x["noise"] for x in f if x["noise"]})
+    trains = sorted({x["train_name"] for x in f if x["train_name"]})
     num = lambda k: [NONE if x[k] is None else x[k] for x in f]
     fixed = lambda k, m: [None if x[k] is None else round(float(x[k]) * m) for x in f]
     return {
@@ -108,6 +123,7 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
         "level": store.level[rows].tolist(),
         "s": columns(store.S[rows], 10),
         "metroNames": names,
+        **({"trainNames": trains} if trains else {}),
         "noiseKinds": [F.NOISE_AZ.get(k, k) for k in noise],
         "facts": {
             "metro": num("metro"),
@@ -118,6 +134,8 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
             "noiseM": num("noise_m"),
             "lst": fixed("lst", 10),
             **({"industry": num("industry")} if any(x["industry"] is not None for x in f) else {}),
+            **({"train": num("train"), "trainName": [trains.index(x["train_name"]) if x["train_name"] else NONE for x in f]} if trains else {}),
+            **({"busGap": [int(x["bus_gap"]) for x in f]} if any(x["bus_gap"] for x in f) else {}),
             **({"lstEst": [int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
         },
     }
@@ -128,7 +146,7 @@ def nonres(store: Store, facts: list) -> dict:
     rows = order[store.nonres[order]]
     c = chunk(store, facts, rows, pos[rows])
     ids, count = np.unique(parent[rows], return_counts=True)
-    return {"groups": [h3.int_to_str(int(x)) for x in ids], "count": count.tolist(), "pos": pos[rows].tolist(), "metroNames": c["metroNames"], "noiseKinds": c["noiseKinds"], "facts": c["facts"]}
+    return {"groups": [h3.int_to_str(int(x)) for x in ids], "count": count.tolist(), "pos": pos[rows].tolist(), "metroNames": c["metroNames"], **({"trainNames": c["trainNames"]} if "trainNames" in c else {}), "noiseKinds": c["noiseKinds"], "facts": c["facts"]}
 
 
 def bounds(store: Store, rows: np.ndarray) -> list[float]:

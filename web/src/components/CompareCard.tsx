@@ -104,6 +104,7 @@ export default function CompareCard({
       </div>
     );
   }
+  const noHeat = data.flatMap((d, i) => (d?.components?.some((c) => c.key === "heat" && !c.available) ? [CMP_TAGS[i]] : []));
   const noMetro = data.flatMap((d, i) => (d?.explanations?.includes(NO_METRO_TEXT) ? [CMP_TAGS[i]] : []));
   const rows: (ComponentKey | "final")[] = ["final", ...COMPONENT_KEYS];
   const scored = data.map((d, i) => ({ d, i })).filter((x) => x.d && x.d.is_residential);
@@ -184,6 +185,11 @@ export default function CompareCard({
       {noMetro.length > 0 && (
         <p className="text-xs text-fg-muted" data-testid="compare-no-metro">
           {noMetro.join(", ")}: {NO_METRO_TEXT}.
+        </p>
+      )}
+      {noHeat.length > 0 && (
+        <p className="text-xs text-fg-muted" data-testid="compare-no-heat">
+          {noHeat.join(", ")}: istilik datası yoxdur, müqayisə tam bərabər deyil.
         </p>
       )}
       {data.some((d) => d && !d.is_residential) && (

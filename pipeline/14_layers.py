@@ -48,6 +48,11 @@ def main():
     for k in SITE["walk"]:
         out[f"{k}_min"] = table.column(key, SRC / "layers", k, [], None)[f"{k}_min"].to_numpy()
 
+    own = grid["region"].eq("Sumqayıt")
+    if own.any():
+        near = import_module("train").nearest(grid.loc[own, ["lat", "lon"]], layers.RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1])
+        out = out.join(near)
+
     share, _ = layers.Zones(grid).mean(sorted((SRC / "canopy").glob("*.tif")), layers.at_least(EC["canopy"]["tree_m"]))
     k = ring_k(CFG["satellite"]["scores"]["smooth_km2"], cell_km2(grid))
     out["tree_pct"] = np.round(100 * ring_mean(share, grid["h3_id"].tolist(), k), 1)

@@ -9,7 +9,7 @@ import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weigh
 import { pct, useConfig } from "@/lib/config";
 import { componentInfo, summarize } from "@/lib/explain";
 import { AREAS } from "@/lib/coverage";
-import { AIR_TEXT } from "@/lib/region";
+import { AIR_TEXT, BUS_GAP_TEXT, HEAT_GAP_TEXT, NOT_IN_SCORE } from "@/lib/region";
 import { useSaved } from "@/lib/saved";
 import StateMessage, { networkMessage } from "./StateMessage";
 import { ScoreCardSkeleton, Skeleton } from "./Skeleton";
@@ -184,7 +184,16 @@ function IndustryNote({ m }: { m?: number }) {
   if (m === undefined) return null;
   return (
     <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-pretty text-fg-muted" data-testid="industry-note">
-      Ən yaxın sənaye zonası: {m < 100 ? "100 m-dən yaxın" : `~${distance(m)}`} (düz xətlə). {AIR_TEXT} Bu məlumat bala daxil deyil.
+      Ən yaxın sənaye zonası: {m < 100 ? "100 m-dən yaxın" : `~${distance(m)}`} (düz xətlə). {AIR_TEXT} {NOT_IN_SCORE}
+    </p>
+  );
+}
+
+function TrainNote({ train }: { train: ScoreResponse["train"] }) {
+  if (!train) return null;
+  return (
+    <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-pretty text-fg-muted" data-testid="train-note">
+      Ən yaxın qatar stansiyası: {train.name}, {train.m < 100 ? "100 m-dən yaxın" : `~${distance(train.m)}`} (düz xətlə). {NOT_IN_SCORE}
     </p>
   );
 }
@@ -440,9 +449,17 @@ export default function ScoreCard({
         </ul>
       )}
       {data.is_residential && <WeakestLine data={data} />}
+      {data.bus_gap && (
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-pretty text-fg" data-testid="bus-gap">
+          {BUS_GAP_TEXT}
+        </p>
+      )}
+      <TrainNote train={data.train} />
       <IndustryNote m={data.industry_m} />
       {data.missing_components && data.missing_components.length > 0 && (
-        <p className="text-xs text-fg-muted">Data olmayan komponentlərin çəkisi qalanlara mütənasib paylanıb: {data.missing_components.join(", ")}.</p>
+        <p className="text-xs text-fg-muted" data-testid="missing-note">
+          Data olmayan komponentlərin çəkisi qalanlara mütənasib paylanıb: {data.missing_components.join(", ")}.{data.components?.some((c) => c.key === "heat" && !c.available) && ` ${HEAT_GAP_TEXT}`}
+        </p>
       )}
       {actions && (
         <div className="flex flex-wrap gap-2" data-testid="card-actions">

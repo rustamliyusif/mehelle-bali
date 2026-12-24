@@ -43,6 +43,7 @@ interface AggFile {
 
 interface FactsFile {
   metroNames: string[];
+  trainNames?: string[];
   noiseKinds: string[];
   facts: Record<string, (number | null)[]> & Record<"metroName" | "noise", number[]>;
 }
@@ -314,9 +315,15 @@ export class Dataset {
     return { ...plain, metroName: name < 0 ? null : file.metroNames[name], noise: noise < 0 ? null : file.noiseKinds[noise] };
   }
 
-  private industry(file: FactsFile, i: number): { industry_m?: number } {
-    const m = file.facts.industry?.[i] ?? -1;
-    return m < 0 ? {} : { industry_m: m };
+  private extra(file: FactsFile, i: number): Pick<ScoreResponse, "industry_m" | "train" | "bus_gap"> {
+    const f = file.facts;
+    const m = f.industry?.[i] ?? -1;
+    const train = f.trainName?.[i] ?? -1;
+    return {
+      ...(m < 0 ? {} : { industry_m: m }),
+      ...(train < 0 ? {} : { train: { name: file.trainNames![train], m: f.train![i] as number } }),
+      ...(f.busGap?.[i] ? { bus_gap: true } : {}),
+    };
   }
 
   explanations(file: FactsFile, i: number): string[] {
@@ -339,7 +346,7 @@ export class Dataset {
         is_residential: false,
         nonres: true,
         explanations: this.explanations(nonres.file, nonres.i),
-        ...this.industry(nonres.file, nonres.i),
+        ...this.extra(nonres.file, nonres.i),
         sources: this.manifest.info.sources,
         computed_at: this.manifest.info.computed_at,
         message: "Bura yaşayış ərazisi deyil, bal verilmir",
@@ -372,7 +379,7 @@ export class Dataset {
       components,
       missing_components: components.filter((c) => !c.available).map((c) => c.label),
       explanations: this.explanations(hit.chunk.file, hit.i),
-      ...this.industry(hit.chunk.file, hit.i),
+      ...this.extra(hit.chunk.file, hit.i),
       weights: weightsPct(w),
       sources: this.manifest.info.sources,
       computed_at: this.manifest.info.computed_at,

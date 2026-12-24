@@ -319,6 +319,11 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
         container: containerRef.current,
         style: styleUrl(themeRef.current, baseRef.current),
         ...START,
+        ...(START.bounds && {
+          fitBoundsOptions: {
+            padding: window.matchMedia("(max-width: 767px)").matches ? { top: 270, bottom: 40, left: 16, right: 16 } : { top: 130, bottom: 50, left: 30, right: 30 },
+          },
+        }),
         minZoom: 9,
         maxZoom: 17,
         attributionControl: false,

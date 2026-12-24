@@ -1079,6 +1079,22 @@ async function sumqayit(browser, errors) {
     const og = await page.request.get(new URL(new URL(await page.getAttribute('meta[property="og:image"]', "content")).pathname, BASE).href);
     assert(og.ok() && og.headers()["content-type"] === "image/png", `sumqayıt: ${slug} OG şəkli açılır`);
   }
+  const hz = pages.find((u) => u.slug === "haci-zeynalabdin");
+  await page.goto(`${BASE}/?lat=${hz.center[0]}&lon=${hz.center[1]}`);
+  await page.waitForSelector('[data-testid="bus-gap"]', { timeout: 30000 });
+  const text = await page.textContent('[data-testid="score-card"]');
+  assert(text.includes("Avtobus datası natamam ola bilər"), "sumqayıt: Hacı Zeynalabdində avtobus datası qeydi var");
+  assert(/Ən yaxın qatar stansiyası: .+düz xətlə.+bala daxil deyil/.test(await page.textContent('[data-testid="train-note"]')), "sumqayıt: qatar stansiyası yalnız məlumatdır");
+  assert(text.includes("Səth temperaturu: data yoxdur") && text.includes("müqayisə tam bərabər deyil"), "sumqayıt: istilik olmayanda müqayisə qeydi var");
+  assert((await page.textContent('[data-testid="place-subtitle"]')).includes("Sumqayıt"), "sumqayıt: Hacı Zeynalabdin Sumqayıtdadır");
+  await page.goto(`${BASE}/?lat=${center[0]}&lon=${center[1]}`);
+  await page.waitForSelector('[data-testid="train-note"]', { timeout: 30000 });
+  assert((await page.locator('[data-testid="bus-gap"]').count()) === 0, "sumqayıt: avtobus qeydi başqa yerdə yoxdur");
+  await page.goto(`${BASE}/?lat=40.379862&lon=49.848636`);
+  await page.waitForSelector('[data-testid="score-card"][aria-busy="false"]', { timeout: 30000 });
+  assert((await page.locator('[data-testid="train-note"], [data-testid="industry-note"]').count()) === 0, "sumqayıt: Bakı kartında qatar və sənaye qeydi yoxdur");
+  await page.goto(`${BASE}/mehelle/haci-zeynalabdin`);
+  assert((await page.textContent("main")).includes("Avtobus datası natamam ola bilər") && (await page.locator('[data-testid="mehelle-train"]').count()) === 1, "sumqayıt: səhifədə avtobus və qatar qeydi var");
   for (const q of ["sumqayit", "Сумгаит", "sumgait"]) {
     const { results } = await (await page.request.get(`${BASE}/api/search?q=${encodeURIComponent(q)}`)).json();
     assert(results[0].label === "Sumqayıt" && results[0].region === "Sumqayıt", `sumqayıt: «${q}» yazılışı şəhəri tapır`);

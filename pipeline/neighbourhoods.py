@@ -98,7 +98,9 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
     area = units["label"].iloc[:n_raion].tolist()
     city = ~np.isin(raion, [area.index(x) for x in (ABSHERON, CITY) if x in area])
     own_city = raion == area.index(CITY) if CITY in area else np.zeros(len(rows), dtype=bool)
-    industry = pd.read_parquet(store.data_dir / "14_layers.parquet", columns=["h3_id", "industrial_m"]).set_index("h3_id")["industrial_m"].loc[ids].to_numpy(float)
+    lay = pd.read_parquet(store.data_dir / "14_layers.parquet").set_index("h3_id").loc[ids]
+    industry = lay["industrial_m"].to_numpy(float)
+    train = lambda k: {"train": {"name": lay["train_name"].iloc[k], "km": one(lay["train_m"].iloc[k] / 1000)}}
     slug = units["slug"].tolist()
 
     def stats(m: np.ndarray) -> dict:
@@ -115,7 +117,7 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
             **({"heat_est": round(float(store.heat_est[rows][m].mean()), 3)} if store.heat_est[rows][m].any() else {}),
             "levels": {k: round(float((level[m] == j).mean()), 3) for j, k in enumerate(LEVELS)},
             "metro": metro(a.iloc[m], lat[mid], lon[mid], stations),
-            **({"bus": bus(a["bus_stop_min"].to_numpy(float)[m]), "industry": near_industry(industry[m])} if u["raion"] == CITY else {}),
+            **({"bus": bus(a["bus_stop_min"].to_numpy(float)[m]), "industry": near_industry(industry[m]), **train(mid), **({"bus_gap": True} if u["label"].split(" (")[0] in PC["bus_gap"] else {})} if u["raion"] == CITY else {}),
             "parts": parts(store, store.ids[rows][m].tolist(), final[m], lat[m], lon[m]),
             "center": [round(float(lat[mid]), 6), round(float(lon[mid]), 6)], "neighbours": [slug[j] for j in near[i]],
         })

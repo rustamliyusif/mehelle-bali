@@ -4,9 +4,7 @@ from importlib import import_module
 from pathlib import Path
 
 import geopandas as gpd
-import h3
 import numpy as np
-import osmium
 import pandas as pd
 from scipy.sparse.csgraph import dijkstra
 
@@ -15,14 +13,15 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pipeline"))
 from api.store import COMPONENTS, Store, blend_parts  # noqa: E402
 from gridlib import CFG, UTM, load_grid  # noqa: E402
+from train import LINES, stations  # noqa: E402
 
 fetch = import_module("01_fetch_osm")
 OUT = ROOT / "data" / "processed"
 RAW = ROOT / "data" / "raw"
 CITY = "Sumqayıt"
 FAR_M = 3000
-LINES = ("BPS", "BXS")
-STATION_M = 600
+ALLOWED = (3200, 0.5)
+BIG = 5
 TRAIN = {"metro kimi (τ metro, əmsal 1.0)": 1.0, "avtobus kimi (τ metro, əmsal 0.8)": 0.8}
 POINTS = [
     ("Şəhər mərkəzi, 14-cü məhəllə", 40.59364, 49.67626),
@@ -90,6 +89,74 @@ def changed(old: pd.DataFrame, new: pd.DataFrame) -> None:
             ", ".join(f"{c[:-6]} {o.at[i, c]:.1f}→{n.at[i, c]:.1f}" for c in cols if comp.at[i, c]), f"{o.at[i, 'is_residential']}→{n.at[i, 'is_residential']}", f"{o.at[i, 'reliability']}→{n.at[i, 'reliability']}"] for i in top])
 
 
+def causes(prev: Path) -> None:
+    print("## 5 baldan çox dəyişənlər\n")
+    names = ["h3_id", "region", "is_residential", "place", "final_score", *(f"{k}_score" for k in COMPONENTS)]
+    o, n = (pd.read_parquet(p / "06_final.parquet", columns=names).set_index("h3_id") for p in (prev, OUT))
+    n = n.loc[o.index]
+    both = o["is_residential"] & n["is_residential"]
+    d = (n["final_score"] - o["final_score"])[both]
+    big = d[d.abs().gt(BIG)]
+    dist = pd.Series(outside_m(pd.read_parquet(OUT / "h3_grid.parquet").set_index("h3_id").loc[big.index]), index=big.index)
+    print(f"- |fərq| > {BIG}: {len(big)} ({int(big.gt(0).sum())} artıb, {int(big.lt(0).sum())} azalıb), ən uzağı Sumqayıtdan {dist.max():.0f} m")
+    print(f"- Region: {n.loc[big.index, 'region'].value_counts().to_dict()}\n")
+    cols = ["bus_stop_min", "school_min", "kindergarten_min", "market_min", "pharmacy_min", "clinic_min", "school_n15", "market_n15"]
+    a, b = (pd.read_parquet(p / "03_access.parquet").set_index("h3_id") for p in (prev, OUT))
+    cols = [c for c in cols if c in a]
+    top = big.abs().sort_values(ascending=False).index[:5]
+    table(["H3", "Bal", *cols], [[i, f"{o.at[i, 'final_score']}→{n.at[i, 'final_score']}", *(f"{a.at[i, c]:.0f}→{b.at[i, c]:.0f}" for c in cols)] for i in top])
+    units, cells = pd.read_parquet(OUT / "places.parquet"), pd.read_parquet(OUT / "place_cells.parquet").set_index("h3_id")["place"]
+    m = o.index[o["region"].ne(n["region"]) & o["is_residential"]]
+    who = cells.reindex(m).map(units["label"]).fillna("səhifəsi olmayan yer, ən yaxını " + n.loc[m, "place"])
+    print("## Regionu dəyişən yaşayış hexagonları\n")
+    table(["Əvvəlki region", "Yer", "Say"], [[*k, v] for k, v in pd.Series(1, index=m).groupby([o.loc[m, "region"], who]).sum().sort_values(ascending=False).items()])
+
+
+def heat(d: pd.DataFrame) -> None:
+    print("## İstiliksiz bal\n")
+    w = np.array([CFG["final"]["weights"][k] for k in COMPONENTS], float)
+    j = list(COMPONENTS).index("heat")
+    rows = []
+    for r, g in d[d["is_residential"] & d["heat_score"].notna()].groupby("region"):
+        S = g[[f"{k}_score" for k in COMPONENTS]].to_numpy(float, copy=True)
+        S[:, j] = np.nan
+        x = np.round(blend_parts(S, np.where(np.isnan(S), 0, w), CFG["final"]["weakest"])[1], 1) - g["final_score"].to_numpy()
+        rows.append([r, len(g), f"{np.median(x):+.1f}", f"{np.median(np.abs(x)):.1f}", f"{x.min():+.1f} / {x.max():+.1f}", f"{100 * np.mean(np.abs(x) > BIG):.1f}"])
+    table(["Region", "İstiliyi olan yaşayış hexagonu", "Fərqin medianı (istiliksiz − indiki)", "|Fərq| medianı", "Min / maks.", f"|fərq| > {BIG}, %"], rows)
+
+
+def stops() -> None:
+    print("## Hacı Zeynalabdində dayanacaq\n")
+    units, cells = pd.read_parquet(OUT / "places.parquet"), pd.read_parquet(OUT / "place_cells.parquet")
+    own = set(cells.loc[cells["place"].isin(units.index[units["label"].isin(CFG["places"]["bus_gap"])]), "h3_id"])
+    grid = load_grid()
+    area = grid[grid["h3_id"].isin(own)].to_crs(UTM).union_all()
+    for name, path in [("OSM", RAW / "bus_stop.parquet"), ("OSM + Overture (birləşmiş)", RAW / "poi" / "bus_stop.parquet"), ("Overture xam", RAW / "overture" / "places.parquet")]:
+        if not path.exists():
+            continue
+        g = gpd.read_parquet(path)
+        g = g[g["cat"].eq("bus_stop")] if "cat" in g else g
+        m = g.to_crs(UTM).distance(area)
+        print(f"- {name}: ərazidə {int(m.eq(0).sum())}, 500 m-də {int(m.le(500).sum())}, ən yaxını {m.min():.0f} m")
+    print(flush=True)
+
+
+def verdict(old: pd.DataFrame, new: pd.DataFrame) -> bool:
+    print("## Dayanma şərtləri\n")
+    r = new[new["is_residential"]]
+    low = 100 * r.loc[r["region"].eq(CITY), "reliability"].eq("low").mean()
+    o, n = old.set_index("h3_id"), new.set_index("h3_id")
+    n = n.loc[o.index]
+    gap = (n["final_score"] - o["final_score"]).abs()
+    m = gap.gt(0.049) & o["is_residential"] & n["is_residential"]
+    dist = pd.Series(outside_m(n), index=n.index)
+    far = m & dist.gt(FAR_M)
+    bad = far & ~(dist.le(ALLOWED[0]) & gap.le(ALLOWED[1] + 1e-9))
+    single = new["h3_id"].is_unique and new["region"].notna().all()
+    print(f"- low {low:.1f}%; 3 km-dən uzaqda dəyişən {int(far.sum())}, icazədən kənar {int(bad.sum())}; hər hexagon bir regionda: {single}\n", flush=True)
+    return low <= 50 and not bad.any() and single
+
+
 def validation(prev: Path) -> None:
     print("## 20 validasiya ünvanı\n")
     m = pd.read_csv(prev / "09_validation.csv").merge(pd.read_csv(OUT / "09_validation.csv"), on="name", how="outer", suffixes=("_o", "_n"))
@@ -135,24 +202,6 @@ def pages() -> None:
     table(["Slug", "Ad", "Bal", "Min–maks.", "Avtobus", "Sənaye"], [[u["slug"], u["label"], u["score"], f"{u['min']}–{u['max']}", u.get("bus"), u.get("industry")] for u in own])
 
 
-def stations(pbf: Path) -> pd.DataFrame:
-    stops, nodes = set(), {}
-    for o in osmium.FileProcessor(str(pbf)).with_filter(osmium.filter.KeyFilter("railway", "route", "public_transport")):
-        if o.is_relation() and o.tags.get("route") == "train" and o.tags.get("ref") in LINES:
-            stops |= {m.ref for m in o.members if m.type == "n"}
-        elif o.is_node():
-            nodes[o.id] = (o.lat, o.lon, o.tags.get("name:az") or o.tags.get("name"), o.tags.get("railway"), o.tags.get("station"))
-    named = [v for v in nodes.values() if v[3] in ("station", "halt") and v[4] not in ("subway", "funicular") and v[2] and not v[2].startswith("№")]
-    out = {}
-    for s in stops & nodes.keys():
-        lat, lon = nodes[s][:2]
-        far = [(h3.great_circle_distance((lat, lon), v[:2], unit="m"), v) for v in named]
-        d, near = min(far, key=lambda t: t[0])
-        name = near[2] if d <= STATION_M else nodes[s][2] or f"n{s}"
-        out.setdefault(name, []).append((lat, lon))
-    return pd.DataFrame([{"name": k, "lat": a, "lon": o} for k, v in out.items() for a, o in v])
-
-
 def train(d: pd.DataFrame, meta: dict) -> None:
     print("## Qatar simulyasiyası (tətbiq edilmir)\n")
     walk = import_module("24_enrich_access")
@@ -195,12 +244,17 @@ def main():
     new, old = pd.read_parquet(OUT / "06_final.parquet"), pd.read_parquet(prev / "06_final.parquet")
     regions(new)
     changed(old, new)
+    causes(prev)
     validation(prev)
     if CITY in set(new["region"]):
         points(Store(), new)
         samples(new)
+        heat(new)
+        stops()
         pages()
         train(new, meta)
+        if not verdict(old, new):
+            raise SystemExit("Dayanma şərti pozulub")
 
 
 if __name__ == "__main__":

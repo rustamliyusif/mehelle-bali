@@ -57,6 +57,8 @@ export interface ScoreResponse {
   aggregated_from?: number;
   snap_m?: number;
   industry_m?: number;
+  train?: { name: string; m: number };
+  bus_gap?: boolean;
   mehelle?: MehelleLink;
   area?: AreaScore;
   place_pending?: boolean;

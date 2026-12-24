@@ -75,15 +75,17 @@ def test_metro_rule_is_off_only_for_the_city_alone():
 def test_page_texts_name_the_average():
     mean = {"score": 30, "components": [30] * 6, "schools": 2, "markets": 3, "cells": 10}
     unit = {**mean, "score": 41, "slug": "corat", "label": "Corat", "kind": "place", "raion": "sumqayit", "min": 20, "max": 60, "metro": {"share": 0, "name": "X", "km": 20},
-            "bus": {"share": 1, "mean": 4.2}, "industry": {"median_m": 1400, "within_km": 0.3}}
+            "bus": {"share": 1, "mean": 4.2}, "industry": {"median_m": 1400, "within_km": 0.3},
+            "train": {"name": "Sumqayıt", "km": 2.3}, "bus_gap": True}
     file = {"city": mean, "sumqayit": {**mean, "score": 38}, "notable": 8}
     town = {**unit, "slug": "sumqayit", "label": CITY, "kind": "raion"}
     code = (f"import * as t from './src/lib/mehelle/text.ts'; const [u, c, f] = {json.dumps([unit, town, file])}; "
-            "console.log(JSON.stringify([t.intro(u, f), t.intro(c, f), t.metroText(u), t.industryText(u), t.description(u, f)]))")
-    place, whole, metro, industry, seo = node(code)
+            "console.log(JSON.stringify([t.intro(u, f), t.intro(c, f), t.metroText(u), t.industryText(u), t.description(u, f), t.trainText(u)]))")
+    place, whole, metro, industry, seo, train = node(code)
     assert place.startswith("Coratda orta") and "Sumqayıt ortasından 3 bal yüksəkdir" in place and "Bakı ortası 30 baldır" in place
     assert whole.startswith("Sumqayıtda orta") and "Bakı ortasından 11 bal yüksəkdir" in whole
     assert metro.startswith(NO_METRO) and "4 dəqiqə" in metro
+    assert "natamam ola bilər" in metro and train == "Ən yaxın qatar stansiyası: Sumqayıt, ərazinin mərkəzindən düz xətlə 2,3 km. Bu məlumat bala daxil deyil."
     assert "1,4 kilometrdir" in industry and "Hava keyfiyyəti ölçülmür" in industry and "bala daxil deyil" in industry
     assert "Metro X" not in seo and "Sumqayıt ortası 38" in seo
 
@@ -133,9 +135,30 @@ def test_pages(pages):
     assert items["sumqayit"]["label"] == CITY and items["sumqayit"]["kind"] == "raion"
     own = [u for u in pages["items"] if u["raion"] == "sumqayit" and u["kind"] == "place"]
     assert len(own) >= 5 and any(u["label"].startswith("Corat") for u in own)
-    assert all(u["bus"] and u["industry"] for u in [items["sumqayit"], *own])
+    assert all(u["bus"] and u["industry"] and u["train"]["name"] for u in [items["sumqayit"], *own])
     assert pages["sumqayit"]["cells"] == items["sumqayit"]["cells"]
     assert len({u["label"] for u in pages["items"]}) == len(items)
+
+
+@city_only
+def test_bus_gap_is_shown_only_where_it_is_known(pages):
+    assert [u["slug"] for u in pages["items"] if u.get("bus_gap")] == ["haci-zeynalabdin"]
+
+
+@city_only
+def test_train_is_information_only(city):
+    lay = pd.read_parquet(DATA / "14_layers.parquet").set_index("h3_id")
+    assert lay.loc[city["h3_id"], ["train_m", "train_name"]].notna().all().all()
+    assert not city["explanation_text"].str.contains("qatar").any()
+
+
+@city_only
+def test_settlements_are_in_the_right_region(final):
+    units = pd.read_parquet(DATA / "places.parquet")
+    cells = pd.read_parquet(DATA / "place_cells.parquet").merge(final[["h3_id", "region"]], on="h3_id")
+    where = {k: set(cells.loc[cells["place"].isin(units.index[units["label"].str.split(" (", regex=False).str[0].eq(k)]), "region"]) for k in ("Corat", "Köhnə Corat", "Corat bağları", "Hacı Zeynalabdin", "Ceyranbatan")}
+    assert where["Ceyranbatan"] == {"Abşeron rayonu"}
+    assert all(CITY in where[k] for k in where if k != "Ceyranbatan" and where[k])
 
 
 def test_files_are_small():
