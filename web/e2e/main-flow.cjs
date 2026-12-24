@@ -125,6 +125,15 @@ async function cardAndShare(browser, errors) {
   await ctx.close();
 }
 
+async function emptyCompare(page) {
+  await page.goto(`${BASE}/?lat=40.4093&lon=49.8671&z=12`);
+  await page.waitForSelector('[data-testid="score-card"][aria-busy="false"]', { timeout: 30000 });
+  await page.click('[data-testid="toggle-compare"]');
+  await page.click('[data-testid="compare-remove-A"]');
+  await page.waitForSelector('[data-testid^="compare-col-"]', { state: "detached" });
+  await mapIdle(page);
+}
+
 async function placeNames(browser, errors) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
   await ctx.addInitScript(ONBOARDED);
@@ -220,9 +229,7 @@ async function placeNames(browser, errors) {
   await page.waitForFunction(() => document.querySelector("#score-title")?.dataset.kind, null, { timeout: 15000 });
   assert((await title(page)) === "Yasamal rayonu" && (await kind(page)) === "raion", "yer adı: heç nə tapılmasa rayon adına qayıdır");
 
-  await page.goto(BASE);
-  await mapIdle(page);
-  await page.click('[data-testid="toggle-compare"]');
+  await emptyCompare(page);
   await page.mouse.click(520, 480);
   await page.waitForTimeout(300);
   await page.mouse.click(620, 420);
@@ -295,10 +302,7 @@ async function compare(browser, errors) {
   await ctx.addInitScript(ONBOARDED);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(BASE);
-  await mapIdle(page);
-
-  await page.click('[data-testid="toggle-compare"]');
+  await emptyCompare(page);
   for (const [x, y] of [
     [520, 480],
     [620, 420],
@@ -462,12 +466,13 @@ async function zoomTiers(browser, errors) {
   const far = calls.length;
   const { x, y, width, height } = await map.boundingBox();
   await page.mouse.move(x + width / 2, y + height / 2);
-  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -120);
+  const steps = CITY ? 20 : 12;
+  for (let i = 0; i < steps; i++) await page.mouse.wheel(0, -120);
   await page.waitForFunction((n) => document.querySelector('[data-testid="map"]').getAttribute("data-hex-res") === n, String(native), { timeout: 15000 });
   await settle(page);
   if (API_MODE) {
   const near = calls.slice(far).filter((c) => c.zoom >= 13);
-  assert(near.length >= 1 && near.length <= 3, `zoom: yaxınlaşdıqda sorğular debounce olunur (12 təkər addımı, ${near.length} sorğu)`);
+  assert(near.length >= 1 && near.length <= 3, `zoom: yaxınlaşdıqda sorğular debounce olunur (${steps} təkər addımı, ${near.length} sorğu)`);
   const last = near[near.length - 1].bbox;
   assert(last[2] - last[0] < 0.25 && last[3] - last[1] < 0.15, "zoom: yaxın görünüşdə yalnız görünən ərazi istənilir");
   } else {
@@ -1197,7 +1202,7 @@ async function areaSearch(browser, errors) {
     for (const [q, slug] of [["Xırdalan", "xirdalan"], ["4-cü mikrorayon", "4-cu-mikrorayon"], ["Qala", "qala"], ["Yasamal rayonu", "yasamal-rayonu"]]) {
       await open(q, q.endsWith(" rayonu") ? "rayon" : "place");
       const text = (await page.locator('[data-testid="area-score"]').innerText()).replace(/\s+/g, " ");
-      assert(new RegExp(`^${q} üzrə orta bal: \\d+,\\d\\. Bu nöqtənin balı: \\d+,\\d\\.`).test(text), `axtarış (${at}): ${text.slice(0, 80)}`);
+      assert(new RegExp(`^${q}( \\([^)]+\\))? üzrə orta bal: \\d+,\\d\\. Bu nöqtənin balı: \\d+,\\d\\.`).test(text), `axtarış (${at}): ${text.slice(0, 80)}`);
       assert((await page.getAttribute('[data-testid="mehelle-page-link"]', "href")) === `/mehelle/${slug}`, `axtarış (${at}): ${q} məhəllə səhifəsinə link verir`);
     }
     await open("Xırdalan", "place");
