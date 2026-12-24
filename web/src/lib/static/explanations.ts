@@ -14,9 +14,12 @@ export interface Facts {
   noiseM: number;
   lst: number | null;
   lstEst?: number;
+  industry?: number | null;
 }
 
 const OVER_HOUR = 61;
+const NO_METRO = -2;
+export const NO_METRO_TEXT = "Sumqayıtda metro yoxdur, bal avtobus dayanacağına görə hesablanır";
 
 function minutes(m: number): string {
   return m >= OVER_HOUR ? "60+ dəq" : `${m} dəq`;
@@ -24,7 +27,8 @@ function minutes(m: number): string {
 
 export function explanationLines(f: Facts, windowMin: number, parkHa: number): string[] {
   const out: string[] = [];
-  if (f.metro < 0) out.push("Metroya piyada 60 dəqiqədən çox");
+  if (f.metro === NO_METRO) out.push(NO_METRO_TEXT);
+  else if (f.metro < 0) out.push("Metroya piyada 60 dəqiqədən çox");
   else out.push(f.metroName ? `${f.metroName} metrosuna ${minutes(f.metro)} piyada` : `Metroya ${minutes(f.metro)} piyada`);
   out.push(`Avtobus dayanacağına ${minutes(f.bus)}`);
   out.push(`${windowMin} dəqiqədə ${f.schools} məktəb, ${f.kindergartens} bağça; ən yaxın məktəb ${minutes(f.school)}`);

@@ -1,4 +1,5 @@
 import type { LatLon, SearchResult } from "../api.ts";
+import { SUMQAYIT } from "../region.ts";
 import { blend, round1 } from "../static/scoring.ts";
 import { dataset } from "./dataset.ts";
 import { once, serverJson } from "./files.ts";
@@ -20,6 +21,8 @@ interface SearchFile {
 const CANDIDATES = 300;
 const MIN_SCORE = 60;
 const MAX_SAME_LABEL = 3;
+const CITY_WORDS = new Set(["sumqayit", "sumgait", "sumqait", "sumgayit"]);
+const CITY_BONUS = 20;
 
 const load = once(async () => {
   const f = await serverJson<SearchFile>("search.json");
@@ -30,6 +33,23 @@ type Index = Awaited<ReturnType<typeof load>>;
 
 function text(d: Dictionary, i: number): string | null {
   return d.code[i] < 0 ? null : d.values[d.code[i]];
+}
+
+function matches(x: Index, term: string, city: boolean): [number, number][] {
+  const c = x.columns;
+  const query = tokenize(term);
+  const scores = x.tokens.map((t) => wRatio(query, t));
+  const hits: { i: number; score: number }[] = [];
+  c.norm.code.forEach((n, i) => {
+    if (scores[n] >= MIN_SCORE && (!city || text(c.region, i) === SUMQAYIT)) hits.push({ i, score: scores[n] });
+  });
+  return hits
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, CANDIDATES)
+    .map(({ i, score }) => {
+      const norm = text(c.norm, i)!;
+      return [i, score + (norm === term ? 15 : norm.startsWith(term) || norm.split(" ").some((t) => t.startsWith(term)) ? 8 : 0)];
+    });
 }
 
 function rank(x: Index, q: string): { i: number; rank: number }[] {
@@ -44,20 +64,16 @@ function rank(x: Index, q: string): { i: number; rank: number }[] {
       break;
     }
   }
-  const query = tokenize(term);
-  const scores = x.tokens.map((t) => wRatio(query, t));
-  const hits: { i: number; score: number }[] = [];
-  c.norm.code.forEach((n, i) => {
-    if (scores[n] >= MIN_SCORE) hits.push({ i, score: scores[n] });
-  });
-  hits.sort((a, b) => b.score - a.score || a.i - b.i);
-  return hits
-    .slice(0, CANDIDATES)
-    .map(({ i, score }) => {
-      const norm = text(c.norm, i)!;
-      const bonus = norm === term ? 15 : norm.startsWith(term) || norm.split(" ").some((t) => t.startsWith(term)) ? 8 : 0;
+  const best = new Map(matches(x, term, false));
+  const rest = term
+    .split(" ")
+    .filter((t) => !CITY_WORDS.has(t))
+    .join(" ");
+  if (rest && rest !== term) for (const [i, base] of matches(x, rest, true)) best.set(i, Math.max(best.get(i) ?? 0, base + CITY_BONUS));
+  return [...best]
+    .map(([i, base]) => {
       const place = text(c.kind, i) === "place" && text(c.subtype, i) !== "rayon";
-      const value = score + bonus + c.prio[i] * sc.prio_weight - Math.min(c.center_km[i] * sc.km_penalty, sc.max_km_penalty);
+      const value = base + c.prio[i] * sc.prio_weight - Math.min(c.center_km[i] * sc.km_penalty, sc.max_km_penalty);
       return { i, rank: placeHint ? value + sc.place_hint_bonus * (place ? 1 : 0) : value };
     })
     .sort((a, b) => b.rank - a.rank || c.length_m[b.i] - c.length_m[a.i]);
@@ -72,12 +88,13 @@ function select(x: Index, ranked: { i: number }[], limit: number): number[] {
   for (const { i } of ranked) {
     const label = text(c.label, i)!;
     const name = `${label}|${text(c.kind, i)}`;
+    const group = `${name}|${text(c.region, i) === SUMQAYIT}`;
     if (text(c.subtype, i) === "transport" && metro.has(normalize(label))) continue;
     const key = `${name}|${c.lat[i].toFixed(3)}|${c.lon[i].toFixed(3)}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    same.set(name, (same.get(name) ?? 0) + 1);
-    if (same.get(name)! > MAX_SAME_LABEL) continue;
+    same.set(group, (same.get(group) ?? 0) + 1);
+    if (same.get(group)! > MAX_SAME_LABEL) continue;
     out.push(i);
     if (out.length === limit) break;
   }

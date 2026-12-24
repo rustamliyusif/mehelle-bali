@@ -112,8 +112,13 @@ def main():
     grid["lon"] = [p[1] for p in centers]
     cpts = gpd.GeoDataFrame(geometry=gpd.points_from_xy(grid.lon, grid.lat), crs=4326)
 
-    j = gpd.sjoin(cpts, boundary[["area", "geometry"]], predicate="within")
+    areas = fetch.region_polygons(boundary)
+    j = gpd.sjoin(cpts, areas[["area", "geometry"]], predicate="within")
     grid["region"] = j.groupby(level=0)["area"].first().reindex(grid.index)
+    lost = grid["region"].isna()
+    if lost.any():
+        near = gpd.sjoin_nearest(cpts[lost].to_crs(UTM), areas[["area", "geometry"]].to_crs(UTM))
+        grid.loc[lost, "region"] = near.groupby(level=0)["area"].first()
 
     raions, raions_in_pbf = osm_raions(meta)
     grid["raion"] = None
@@ -146,7 +151,7 @@ def main():
     L.append("## 1. Əhatə olunan ərazi\n")
     L.append("| Ərazi | Sərhəd sahəsi, km² | Data ilə əhatə, km² | Əhatə % | Hexagon | Hexagon sahəsi, km² |")
     L.append("|---|---:|---:|---:|---:|---:|")
-    for _, r in boundary.iterrows():
+    for _, r in areas.iterrows():
         cov = r.geometry if extent is None else r.geometry.intersection(extent)
         g = grid[grid["region"] == r["area"]]
         total, c_km2 = km2(r.geometry), km2(cov)

@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import geopandas as gpd
@@ -40,7 +41,7 @@ def main():
 
     out = grid[["h3_id"]].join(layers.distances(grid, osm, SITE["distance"]))
     meta = json.loads((layers.RAW / "meta.json").read_text())
-    net = walk.walk_net(meta, gpd.read_file(layers.RAW / "boundary.gpkg").to_crs(4326).union_all())
+    net = walk.walk_net(meta, import_module("01_fetch_osm").coverage(gpd.read_file(layers.RAW / "boundary.gpkg").to_crs(4326)))
     key = CFG["slope"]["dem"] if CFG["slope"]["enabled"] else "flat"
     walk.NET[key] = walk.slope_matrix(net, key)[0] if key != "flat" else net["A"]
     table = walk.Table(net, grid)

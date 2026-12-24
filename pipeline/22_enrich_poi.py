@@ -33,10 +33,12 @@ def load(name: str, alias: str):
 
 ov = load("01b_overture", "ov")
 CATS = list(CFG["overture"]["categories"])
+CITY = load("01_fetch_osm", "fetch").with_sumqayit()
+CITIES = ("Bakı", "Sumqayıt")
 NUMBER = re.compile(r"\b(\d{1,3})\b")
 HOUSE = re.compile(r"(\d{1,4}\s?[a-zəçğıöşü]?(?:\s?/\s?\d+)?)\s*$", re.I)
 SETTLEMENT = re.compile(r"([\w'-]+(?:\s[\w'-]+)?)\s*(?:qəsəbəsi|qəsəbə|qəs|qesebesi|qes|kəndi|kənd|kend|ş\.?q)\b", re.I)
-NOISE = re.compile(r"\baz\s?-?\d{4}\b|\bbakı\b|\bbaki\b|\bşəhəri\b|\bşəhər\b|\bşəh\b|\brayonu\b|\brayon\b|\bray\b|\babşeron\b", re.I)
+NOISE = re.compile(r"\baz\s?-?\d{4}\b|\bbakı\b|\bbaki\b|\bşəhəri\b|\bşəhər\b|\bşəh\b|\brayonu\b|\brayon\b|\bray\b|\babşeron\b|\bsumqay[ıi]t\b", re.I)
 STREET_WORDS = re.compile(r"\b(kucesi|kuce|kuc|kus|prospekti|prospekt|pr|dongesi|ev|bina|mehelle|massivi|str|street|avenue|ave)\b")
 
 
@@ -54,9 +56,21 @@ def house_key(s: str) -> str:
     return re.sub(r"\s+", "", ov.fold(s))
 
 
+def first_index() -> pd.DataFrame:
+    search = load("07_search_index", "search_index")
+    meta = json.loads((RAW / "meta.json").read_text())
+    streets, addrs, *_ = search.collect(RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1])
+    g = gpd.GeoDataFrame(addrs + search.cluster_streets(streets), geometry="geometry", crs=4326)
+    g = g[g.within(load("01_fetch_osm", "fetch").sumqayit().geometry["label"])]
+    return pd.DataFrame({"kind": g["kind"], "label": g["label"], "lat": g.geometry.y, "lon": g.geometry.x, "length_m": g["length_m"], "region": "Sumqayıt", "raion": None})
+
+
 class Geocoder:
     def __init__(self):
         d = pd.read_parquet(ROOT / "data" / "processed" / "search_index.parquet")
+        if CITY and not d["region"].eq("Sumqayıt").any():
+            d = pd.concat([d, first_index()], ignore_index=True)
+        d["city"] = d["region"].eq("Sumqayıt")
         a = d[d["kind"] == "address"].copy()
         cut = a["label"].str.extract(r"^(.*?)[\s,]+(\d+\s?\w?(?:\s?/\s?\d+\w?)?)$")
         a["street"], a["house"] = cut[0].fillna("").map(street_key), cut[1].fillna("").map(house_key)
@@ -67,7 +81,7 @@ class Geocoder:
         p = d[d["kind"] == "place"]
         self.places = {ov.fold(x): (la, lo) for x, la, lo in zip(p["label"], p["lat"], p["lon"])}
 
-    def find(self, address: str, raion: str | None) -> dict | None:
+    def find(self, address: str, raion: str | None, city: bool = False) -> dict | None:
         text = NOISE.sub(" ", address)
         place = None
         for m in SETTLEMENT.finditer(text):
@@ -88,7 +102,7 @@ class Geocoder:
         for level, table in (("house", self.houses), ("street", self.streets)):
             if level == "house" and not house:
                 continue
-            t = table
+            t = table[table["city"] == city]
             if raion:
                 t = t[t["raion"].fillna("").str.startswith(raion) | t["raion"].isna()]
             if place:
@@ -121,13 +135,13 @@ def raion_name(v) -> str | None:
 def official_lists() -> pd.DataFrame:
     rows = []
 
-    def add(slug, i, cat, name, address=None, raion=None, keep=None):
+    def add(slug, i, cat, name, address=None, raion=None, keep=None, region=None):
         d = pd.read_csv(OFF / f"{slug}__{i}.csv", dtype=str).fillna("")
         if keep is not None:
             d = d[keep(d)]
         for _, r in d.iterrows():
             rows.append({"dataset": slug, "cat": cat, "name": r[name].strip(), "address": r[address].strip() if address else "", "raion": raion_name(r[raion]) if raion else None,
-                         "region": "Abşeron" if "Abşeron" in " ".join(r) else "Bakı"})
+                         "region": region or ("Abşeron" if "Abşeron" in " ".join(r) else "Bakı")})
 
     ours = lambda c: lambda d: d[c].str.contains("Bakı Şəhəri|Abşeron", regex=True) & ~d["Rayon"].isin(["Sumqayıt", "Xızı"])
     add("mektebeqeder-dovlet-tehsil-muessiseleri", 0, "kindergarten", "Müəssisənin adı", "Ünvan", "Rayon", ours("Tabeçilik"))
@@ -138,8 +152,15 @@ def official_lists() -> pd.DataFrame:
     city = lambda c: lambda d: d[c].str.contains(r"Bakı|Abşeron|Xırdalan", regex=True)
     add("tebib-tabeli-tibb-muessiseleri", 0, "clinic", "Tibb Müəsisəsi", "Ünvan", None, city("Ünvan"))
     add("itsda-ile-muqavile-olan-ozel-tibb-muessiseleri", 0, "clinic", "Müqaviləli tibb müəsisəsi", "Ünvan", None, city("Ünvan"))
+    if CITY:
+        ours = lambda c: lambda d: d[c].str.contains("Sumqayıt")
+        add("mektebeqeder-dovlet-tehsil-muessiseleri", 0, "kindergarten", "Müəssisənin adı", "Ünvan", None, ours("Rayon"), "Sumqayıt")
+        add("mektebeqeder-ozel-tm", 0, "kindergarten", "Müəssisənin adı", "Ünvan", None, ours("Rayon"), "Sumqayıt")
+        add("reqemsal-mekteb-layihesine-qosulan-mekteb-siyahisi", 0, "school", "Məktəbin adı", None, None, ours("Rayon"), "Sumqayıt")
+        add("tebib-tabeli-tibb-muessiseleri", 0, "clinic", "Tibb Müəsisəsi", "Ünvan", None, ours("Ünvan"), "Sumqayıt")
+        add("itsda-ile-muqavile-olan-ozel-tibb-muessiseleri", 0, "clinic", "Müqaviləli tibb müəsisəsi", "Ünvan", None, ours("Ünvan"), "Sumqayıt")
     net = pd.read_csv(OFF / "azerbaycan-tehsil-sebekesine-qosulan-tehsil-muessiselerinin-siyahisi__0.csv", dtype=str).fillna("")
-    net = net[net["Region"].isin(["Bakı", "Abşeron"])]
+    net = net[net["Region"].isin(["Bakı", "Abşeron", *(["Sumqayıt"] if CITY else [])])]
     for n, r in zip(net["Təhsil müəssisəsi"], net["Region"]):
         cat = "kindergarten" if re.search("bağça|baxça", n) else "school" if re.search("məktəb|lisey|gimnaziya", n) else None
         if cat:
@@ -247,8 +268,8 @@ class Merged:
             pts = self.base.geometry.representative_point()
             for i, reg in enumerate(self.region_of(pts.y, pts.x)):
                 n = key_of(cat, self.raw[i])
-                if n and reg == "Bakı":
-                    self.numbers.setdefault(n, []).append(i)
+                if n and reg in CITIES:
+                    self.numbers.setdefault((reg, n), []).append(i)
 
     def match(self, p, name) -> int | None:
         nn = ov.norm_name(name)
@@ -259,9 +280,9 @@ class Merged:
 
     def same_number(self, p, name, region) -> tuple[int, float] | None:
         n = key_of(self.cat, name)
-        if region != "Bakı" or not n or n not in self.numbers:
+        if region not in CITIES or not n or (region, n) not in self.numbers:
             return None
-        j = min(self.numbers[n], key=lambda k: self.geoms[k].distance(p))
+        j = min(self.numbers[region, n], key=lambda k: self.geoms[k].distance(p))
         return j, self.geoms[j].distance(p)
 
     def offer(self, p, name, region, row: dict) -> str:
@@ -274,8 +295,8 @@ class Merged:
         self.raw.append(name)
         self.src.append(row["source"])
         n = key_of(self.cat, name)
-        if n and region == "Bakı":
-            self.numbers.setdefault(n, []).append(len(self.geoms) - 1)
+        if n and region in CITIES:
+            self.numbers.setdefault((region, n), []).append(len(self.geoms) - 1)
         self.added.append({**row, "name": name, "geometry": p})
         return "added"
 
@@ -290,9 +311,9 @@ class Merged:
         return g
 
 
-def medical_numbers() -> set:
+def medical_numbers(where: str) -> set:
     d = pd.read_csv(OFF / "tibb-muessiseleri-ve-alt-muessiseler__0.csv", dtype=str).fillna("")
-    d = d[d.iloc[:, 1].str.contains("Bakı|Sabunçu|Binəqədi|Nərimanov|Xəzər|Suraxanı|Qaradağ")]
+    d = d[d.iloc[:, 1].str.contains(where)]
     return {k for k in d.iloc[:, 0].map(medical_key) if k}
 
 
@@ -302,7 +323,7 @@ def confirmed(cat: str, name: str, region: str, numbers: dict) -> bool:
 
 
 def main():
-    clip = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326).union_all()
+    clip = gpd.read_file(RAW / "coverage.gpkg").to_crs(4326).union_all()
     shapely.prepare(clip)
     grid = load_grid()
     reg = dict(zip(grid["h3_id"], grid["region"]))
@@ -316,7 +337,7 @@ def main():
     numbers = {k: set(v) for k, v in lists.dropna(subset=["number"]).groupby(["cat", "region"])["number"]}
     refs = {}
     for c in PC["numbered"]:
-        have = set(m[c].numbers)
+        have = {n for g, n in m[c].numbers if g == "Bakı"}
         want = numbers[(c, "Bakı")]
         refs[c] = {"official_numbers": len(want), "in_base": len(want & have), "missing_before": sorted(want - have, key=int)}
 
@@ -341,7 +362,7 @@ def main():
 
     raion = dict(zip(grid["h3_id"], grid["raion"]))
     where = {(r["cat"], r["number"]): r["raion"] for _, r in lists.iterrows() if r["number"] and r["raion"] and r["region"] == "Bakı"}
-    medical = medical_numbers()
+    medical = {"Bakı": medical_numbers("Bakı|Sabunçu|Binəqədi|Nərimanov|Xəzər|Suraxanı|Qaradağ"), "Sumqayıt": medical_numbers("Sumqayıt")}
 
     def eco_rule(r, rg):
         if r["cat"] not in PC["eco_use"]:
@@ -351,7 +372,7 @@ def main():
         if m[r["cat"]].match(gpd.GeoSeries([r.geometry], crs=4326).to_crs(UTM).iloc[0], r["name"]) is not None:
             return "duplicate"
         if r["cat"] == "clinic":
-            return None if rg == "Bakı" and medical_key(r["name"]) in medical else "unconfirmed"
+            return None if medical_key(r["name"]) in medical.get(rg, set()) else "unconfirmed"
         if not confirmed(r["cat"], r["name"], rg, numbers):
             return "unconfirmed"
         want, have = where.get((r["cat"], number_of(r["name"]))), raion.get(cells_at([r.geometry.y], [r.geometry.x])[0])
@@ -361,7 +382,7 @@ def main():
 
     geo = Geocoder()
     todo = lists[lists["address"].str.len() > 3].reset_index(drop=True)
-    found = [geo.find(a, r) for a, r in zip(todo["address"], [r if isinstance(r, str) else None for r in todo["raion"]])]
+    found = [geo.find(a, r if isinstance(r, str) else None, g == "Sumqayıt") for a, r, g in zip(todo["address"], todo["raion"], todo["region"])]
     todo["precision"] = [f["precision"] if f else "none" for f in found]
     todo["matched"] = [f["matched"] if f else None for f in found]
     todo["id"] = [f"official/{s}/{i}" for i, s in enumerate(todo["dataset"])]
@@ -397,10 +418,15 @@ def main():
     run("overture", o, lambda r, rg: "name_filtered" if not r["name_ok"] else None if strict_ok(r["cat"], r["name"]) else "strict_filtered")
 
     for c in PC["numbered"]:
-        have = set(m[c].numbers)
+        have = {n for g, n in m[c].numbers if g == "Bakı"}
         want = numbers[(c, "Bakı")]
         refs[c] |= {"in_enriched": len(want & have), "missing_after": sorted(want - have, key=int)}
     stats["official_coverage"] = refs
+    if CITY:
+        mine = lists[lists["region"].eq("Sumqayıt")]
+        stats["sumqayit"] = {c: {"official": int(mine["cat"].eq(c).sum()), "official_numbers": len(want := numbers.get((c, "Sumqayıt"), set())),
+                                 "in_enriched": len(want & {n for g, n in m[c].numbers if g == "Sumqayıt"}),
+                                 "missing": sorted(want - {n for g, n in m[c].numbers if g == "Sumqayıt"}, key=int) if c in PC["numbered"] else []} for c in ("school", "kindergarten", "clinic")}
     match = []
     for r in log:
         if r["result"] in ("added", "duplicate", "same_number", "raion_mismatch") and r["cat"] in PC["numbered"] and r["region"] == "Bakı":

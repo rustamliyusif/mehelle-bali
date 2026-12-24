@@ -39,6 +39,9 @@ COMPONENTS = {
     "heat": ("heat_score", "İstilik"),
 }
 MAX_SAME_LABEL = 3
+CITY = "Sumqayıt"
+CITY_WORDS = {"sumqayit", "sumgait", "sumqait", "sumgayit"}
+CITY_BONUS = 20
 DATA_FILES = ("06_final.parquet", "search_index.parquet", "reverse_index.parquet", "regions.geojson")
 log = logging.getLogger("mehelle_bali")
 
@@ -230,6 +233,7 @@ class Store:
         self.search_cols = {**cols, "lat": lat, "lon": lon, "prio": prio, "center_km": np.hypot(dx, dy).round(2),
                             "length_m": np.nan_to_num(c.num("length_m"))}
         self.search_norms = cols["norm"]
+        self.city_norms = {i: n for i, (n, r) in enumerate(zip(cols["norm"], cols["region"])) if r == CITY}
 
     def load_reverse(self, path: Path) -> None:
         c = Columns(path, ("kind", "subtype", "label", "region", "region_src"))
@@ -387,7 +391,7 @@ class Store:
             hood_region = self.places.extra["region"][i]
             src = self.places.extra["region_src"][i]
             extent = self.places.extra["extent_m"][i] or 0.0
-            if hood_region and hood_region != final and hood_region in dist:
+            if hood_region and hood_region != final and hood_region in dist and CITY not in (hood_region, final):
                 within = hood_dist <= extent + band
                 near_border = dist[hood_region] <= band
                 if within and (src == "osm" or near_border):
@@ -442,6 +446,14 @@ class Store:
                         "distance_m": None if dist is None else int(round(dist))}
         return out
 
+    @staticmethod
+    def matches(qn: str, norms) -> list[tuple[int, float]]:
+        out = []
+        for norm, score, i in process.extract(qn, norms, scorer=fuzz.WRatio, limit=300, score_cutoff=60):
+            bonus = 15 if norm == qn else 8 if norm.startswith(qn) or any(t.startswith(qn) for t in norm.split()) else 0
+            out.append((i, score + bonus))
+        return out
+
     def search(self, q: str, limit: int) -> list[dict]:
         qn = normalize(q)
         if not qn:
@@ -451,20 +463,15 @@ class Store:
             if qn.endswith(" " + suffix) and len(qn) > len(suffix) + 2:
                 qn, place_hint = qn[: -len(suffix) - 1].strip(), True
                 break
-        hits = process.extract(qn, self.search_norms, scorer=fuzz.WRatio, limit=300, score_cutoff=60)
-        rows = []
-        for norm, score, i in hits:
-            bonus = 0.0
-            if norm == qn:
-                bonus = 15
-            elif norm.startswith(qn) or any(t.startswith(qn) for t in norm.split()):
-                bonus = 8
-            rows.append((score, bonus, i))
-        if not rows:
+        best = {i: base for i, base in self.matches(qn, self.search_norms)}
+        rest = " ".join(t for t in qn.split() if t not in CITY_WORDS)
+        if rest and rest != qn:
+            for i, base in self.matches(rest, self.city_norms):
+                best[i] = max(best.get(i, 0.0), base + CITY_BONUS)
+        if not best:
             return []
         sc, c = self.search_cfg, self.search_cols
-        idx = np.array([i for _, _, i in rows])
-        base = np.array([a + b for a, b, _ in rows])
+        idx, base = np.array(list(best)), np.array(list(best.values()))
         rank = base + c["prio"][idx] * sc["prio_weight"] - np.minimum(c["center_km"][idx] * sc["km_penalty"], sc["max_km_penalty"])
         if place_hint:
             rank += sc["place_hint_bonus"] * np.array([c["kind"][i] == "place" and c["subtype"][i] != "rayon" for i in idx])
@@ -480,8 +487,9 @@ class Store:
             if key in seen:
                 continue
             seen.add(key)
-            same[label, kind] = same.get((label, kind), 0) + 1
-            if same[label, kind] > MAX_SAME_LABEL:
+            group = (label, kind, c["region"][i] == CITY)
+            same[group] = same.get(group, 0) + 1
+            if same[group] > MAX_SAME_LABEL:
                 continue
             out.append({"label": label, "alt": c["alt"][i], "kind": kind, "subtype": c["subtype"][i], "lat": float(c["lat"][i]), "lon": float(c["lon"][i]),
                         "region": c["region"][i], "raion": c["raion"][i], "near_place": c["near_place"][i], "center_km": float(c["center_km"][i]),

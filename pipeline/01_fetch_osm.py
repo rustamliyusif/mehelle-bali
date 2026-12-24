@@ -10,6 +10,7 @@ import geopandas as gpd
 import osmnx as ox
 import pandas as pd
 import requests
+import yaml
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
@@ -18,6 +19,8 @@ RAW = ROOT / "data" / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
 PBF_DIR = RAW / "pbf"
 GB_DIR = RAW / "geoboundaries"
+CONFIG = ROOT / "pipeline" / "config.yaml"
+SUMQAYIT = ROOT / "pipeline" / "sumqayit.geojson"
 
 OVERPASS_ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
@@ -90,7 +93,34 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def load_boundary() -> tuple[gpd.GeoDataFrame, dict]:
+def with_sumqayit() -> bool:
+    env = os.environ.get("MB_SUMQAYIT", "").strip()
+    return env == "1" if env else bool(yaml.safe_load(CONFIG.read_text())["coverage"]["sumqayit"]["enabled"])
+
+
+def sumqayit() -> gpd.GeoDataFrame:
+    return gpd.read_file(SUMQAYIT).to_crs(4326).set_index("part")
+
+
+def region_polygons(boundary: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    if "Sumqayıt" not in set(boundary["area"]):
+        return boundary[["area", "geometry"]].reset_index(drop=True)
+    g, city = boundary.set_index("area").geometry, sumqayit().geometry["label"]
+    rest = g["Sumqayıt"].difference(city)
+    shapes = {"Bakı": g["Bakı"].difference(city), "Abşeron rayonu": g["Abşeron rayonu"].union(rest).difference(city), "Sumqayıt": city}
+    return gpd.GeoDataFrame({"area": list(shapes)}, geometry=list(shapes.values()), crs=4326)
+
+
+def coverage(boundary: gpd.GeoDataFrame):
+    full = unary_union(boundary.geometry)
+    city = boundary.loc[boundary["area"].eq("Sumqayıt"), "geometry"]
+    if city.empty:
+        return full
+    m = yaml.safe_load(CONFIG.read_text())["coverage"]["sumqayit"]["buffer_m"]
+    return full.union(city.to_crs(32639).buffer(m).to_crs(4326).union_all())
+
+
+def load_boundary(extended: bool | None = None) -> tuple[gpd.GeoDataFrame, dict]:
     GB_DIR.mkdir(parents=True, exist_ok=True)
     for fname, digest in GB_FILES.items():
         dest = GB_DIR / fname
@@ -107,7 +137,10 @@ def load_boundary() -> tuple[gpd.GeoDataFrame, dict]:
         sys.exit("geoBoundaries: Baku/Absheron not found")
     sel["area"] = sel["shapeName"].map(GB_AREAS)
     sel = sel[["area", "shapeName", "shapeID", "geometry"]].to_crs(4326).reset_index(drop=True)
+    if with_sumqayit() if extended is None else extended:
+        sel = pd.concat([sel, gpd.GeoDataFrame({"area": ["Sumqayıt"], "shapeName": ["Sumqayit City"], "shapeID": [""]}, geometry=[sumqayit().geometry["added"]], crs=4326)], ignore_index=True)
     sel.to_file(RAW / "boundary.gpkg", driver="GPKG")
+    gpd.GeoDataFrame(geometry=[coverage(sel)], crs=4326).to_file(RAW / "coverage.gpkg", driver="GPKG")
     info = {"name": "geoBoundaries gbOpen AZE ADM2", "commit": GB_COMMIT, "url": f"{GB_BASE}/geoBoundaries-AZE-ADM2.geojson",
             "boundaryID": gb_meta.get("boundaryID"), "boundaryYear": gb_meta.get("boundaryYear"),
             "boundarySource": gb_meta.get("boundarySource"), "license": gb_meta.get("boundaryLicense"),
@@ -285,7 +318,7 @@ def refresh_local(names: list[str]):
     src = next(s for s in PBF_SOURCES if s["name"] == meta["source"]["name"])
     path = PBF_DIR / src["url"].rsplit("/", 1)[1]
     boundary, _ = load_boundary()
-    study_area = unary_union(boundary.geometry)
+    study_area = coverage(boundary)
     gdfs = parse_pbf(path)
     for name in names:
         gdf = gdfs[name]
@@ -303,7 +336,7 @@ def main():
         refresh_local(sys.argv[2:])
         return
     boundary, gb_info = load_boundary()
-    study_area = unary_union(boundary.geometry)
+    study_area = coverage(boundary)
     area_km2 = float(boundary.to_crs(32639).area.sum() / 1e6)
     notes = []
 

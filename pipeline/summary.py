@@ -9,6 +9,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "processed"
 RAW = ROOT / "data" / "raw"
+MEMORY_GB = 16
 
 
 def stats(df: pd.DataFrame) -> dict:
@@ -16,7 +17,8 @@ def stats(df: pd.DataFrame) -> dict:
     return {"cells": len(df), "residential": len(res),
             "median": float(res["final_score"].median()) if len(res) else float("nan"),
             "low": int((res["reliability"] == "low").sum()),
-            "by_region": res.groupby("region").size().to_dict()}
+            "by_region": res.groupby("region").size().to_dict(),
+            "areas": {r: (len(g), 100 * float(g["reliability"].eq("low").mean()), float(g["final_score"].median())) for r, g in res.groupby("region")}}
 
 
 def resolution(df: pd.DataFrame) -> int:
@@ -27,6 +29,12 @@ def to_parents(df: pd.DataFrame, res: int) -> pd.DataFrame:
     d = df[df["is_residential"]]
     g = d.groupby(d["h3_id"].map(lambda c: h3.cell_to_parent(c, res)))["final_score"].mean()
     return g.rename_axis("h3_id").reset_index().assign(is_residential=True)
+
+
+def memory() -> list[tuple[str, float]]:
+    path = Path(os.environ.get("RUNNER_TEMP", "/nonexistent")) / "rss.md"
+    rows = [x.split("|") for x in path.read_text().splitlines()[2:]] if path.exists() else []
+    return [(r[1].strip(), float(r[2].split()[0])) for r in rows if len(r) > 3]
 
 
 def fmt(v) -> str:
@@ -83,6 +91,13 @@ def main():
         ov = int(s_old["by_region"].get(r, 0)) if s_old else None
         L.append(f"| Yaşayış: {r} | {fmt(ov) if ov is not None else '—'} | {fmt(nv)} | "
                  f"{('+' if nv - ov > 0 else '') + fmt(nv - ov) if ov is not None else '—'} |")
+
+    L += ["", "| Region | Yaşayış hexagonu | low, % | Median bal |", "|---|---:|---:|---:|"]
+    L += [f"| {r} | {fmt(n)} | {low:.1f} | {med:.1f} |" for r, (n, low, med) in s_new["areas"].items()]
+    steps = memory()
+    if steps:
+        top = max(steps, key=lambda x: x[1])
+        L += ["", f"- Yaddaş həddi {MEMORY_GB} GB: ən çox **{top[1]:.2f} GB** ({top[0]}){'' if top[1] < MEMORY_GB else ' ⚠️ HƏDD AŞILIB'}"]
 
     if old is not None:
         ro, rn = resolution(old), resolution(new)

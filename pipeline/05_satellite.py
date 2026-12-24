@@ -20,6 +20,7 @@ import pandas as pd
 import planetary_computer as pc
 import pystac_client
 import rasterio
+import shapely
 import yaml
 from odc.geo.geobox import GeoBox
 from rasterio.features import rasterize
@@ -36,6 +37,7 @@ OUT = ROOT / "data" / "processed"
 DOCS = ROOT / "docs"
 UTM = 32639
 METHOD = "tiles-v2"
+CITY = "Sumqayıt"
 
 CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 SAT = CFG["satellite"]
@@ -82,8 +84,18 @@ def watchdog():
     threading.Thread(target=run, daemon=True).start()
 
 
+def city_cells(grid: gpd.GeoDataFrame) -> np.ndarray:
+    b = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326).set_index("area").geometry
+    return shapely.contains_xy(b[CITY], grid["lon"], grid["lat"]) if CITY in b.index else np.zeros(len(grid), dtype=bool)
+
+
+def borders(city: bool = False) -> gpd.GeoDataFrame:
+    b = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    return b[b["area"].eq(CITY) == city]
+
+
 def raster_key() -> str:
-    boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    boundary = borders()
     cfg = {k: v for k, v in SAT.items() if k != "scores"}
     h = hashlib.sha256(METHOD.encode())
     h.update(b"".join(g.wkb for g in boundary.geometry.normalize()))
@@ -91,8 +103,8 @@ def raster_key() -> str:
     return h.hexdigest()[:20]
 
 
-def cache_key(grid: gpd.GeoDataFrame) -> str:
-    boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+def cache_key(grid: gpd.GeoDataFrame, city: bool = False) -> str:
+    boundary = borders(city)
     cfg = {k: v for k, v in SAT.items() if k != "scores"}
     h = hashlib.sha256()
     h.update(METHOD.encode())
@@ -170,8 +182,8 @@ def lst_tile(items, geobox, asset: str, scale: float, offset: float) -> tuple[np
     return nanmedian(stack), int(ds.sizes["time"])
 
 
-def composite(kind: str, gu: gpd.GeoDataFrame, items, res: float, n: int, fn):
-    tdir = SATDIR / kind
+def composite(kind: str, root: Path, gu: gpd.GeoDataFrame, items, res: float, n: int, fn):
+    tdir = root / kind
     tdir.mkdir(parents=True, exist_ok=True)
     ts = tiles(gu, res)
     used, dates = set(), []
@@ -193,12 +205,12 @@ def composite(kind: str, gu: gpd.GeoDataFrame, items, res: float, n: int, fn):
     return ts, [i for i in items if i.id in used], dates
 
 
-def hex_means(gu: gpd.GeoDataFrame, kind: str, ts):
+def hex_means(gu: gpd.GeoDataFrame, kind: str, root: Path, ts):
     n = len(gu) + 1
     s, c = np.zeros(n), np.zeros(n, dtype="int64")
     sidx = gu.sindex
     for x, y, t in ts:
-        with rasterio.open(SATDIR / kind / f"{x}_{y}.tif") as src:
+        with rasterio.open(root / kind / f"{x}_{y}.tif") as src:
             arr, tr = src.read(1), src.transform
         idx = sidx.query(t, predicate="intersects")
         labels = rasterize(((gu.geometry.iloc[i], i + 1) for i in idx), out_shape=arr.shape,
@@ -211,7 +223,7 @@ def hex_means(gu: gpd.GeoDataFrame, kind: str, ts):
     return mean[1:], c[1:]
 
 
-def compute_hex(grid: gpd.GeoDataFrame):
+def compute_hex(grid: gpd.GeoDataFrame, name: str):
     gu = grid.to_crs(UTM)
     b = grid.total_bounds
     bbox = [float(b[0]) - 0.01, float(b[1]) - 0.01, float(b[2]) + 0.01, float(b[3]) + 0.01]
@@ -219,11 +231,11 @@ def compute_hex(grid: gpd.GeoDataFrame):
 
     print("NDVI composite ...", flush=True)
     s2 = search(nc["collection"], bbox, {"eo:cloud_cover": {"lt": nc["max_cloud"]}})
-    ts, s2_used, s2_dates = composite("ndvi", gu, s2, nc["resolution_m"], nc["max_scenes"], ndvi_tile)
+    ts, s2_used, s2_dates = composite("ndvi", SATDIR / name, gu, s2, nc["resolution_m"], nc["max_scenes"], ndvi_tile)
     baselines = sorted({i.properties.get("s2:processing_baseline", "00.00") for i in s2_used})
     if any(x < "04.00" for x in baselines):
         raise SystemExit(f"mixed processing baselines: {baselines}")
-    ndvi_mean, ndvi_px = hex_means(gu, "ndvi", ts)
+    ndvi_mean, ndvi_px = hex_means(gu, "ndvi", SATDIR / name, ts)
     nm = {"items": len(s2_used), "candidates": len(s2), "tiles_proc": len(ts),
           "dates_max": max(s2_dates, default=0), "dates_min": min(s2_dates, default=0),
           "tiles": sorted({i.properties.get("s2:mgrs_tile") for i in s2_used}), "baselines": baselines,
@@ -233,9 +245,9 @@ def compute_hex(grid: gpd.GeoDataFrame):
     ls = search(lc["collection"], bbox, {"eo:cloud_cover": {"lt": lc["max_cloud"]}, "platform": {"in": lc["platforms"]}})
     band = ls[0].assets[lc["asset"]].extra_fields["raster:bands"][0]
     scale, offset = band["scale"], band["offset"]
-    ts_l, ls_used, ls_dates = composite("lst", gu, ls, lc["resolution_m"], lc["max_scenes"],
+    ts_l, ls_used, ls_dates = composite("lst", SATDIR / name, gu, ls, lc["resolution_m"], lc["max_scenes"],
                                         lambda it, g: lst_tile(it, g, lc["asset"], scale, offset))
-    lst_mean, lst_px = hex_means(gu, "lst", ts_l)
+    lst_mean, lst_px = hex_means(gu, "lst", SATDIR / name, ts_l)
     lm = {"items": len(ls_used), "candidates": len(ls), "tiles_proc": len(ts_l),
           "dates_max": max(ls_dates, default=0), "dates_min": min(ls_dates, default=0),
           "paths": sorted({f"{i.properties.get('landsat:wrs_path')}/{i.properties.get('landsat:wrs_row')}" for i in ls_used}),
@@ -269,39 +281,57 @@ def add_scores(df: pd.DataFrame, k: int | None = None) -> pd.DataFrame:
     return out
 
 
+def layers(grid: gpd.GeoDataFrame, name: str, key: str, force: bool):
+    hex_path, hex_meta = SATDIR / f"{name}.parquet", SATDIR / f"{name}.json"
+    cached = None if force or not hex_meta.exists() else json.loads(hex_meta.read_text())
+    if cached and cached.get("key") == key and hex_path.exists():
+        print(f"satellite cache hit ({name} {key}), computed {cached['computed_at']}", flush=True)
+        return pd.read_parquet(hex_path), cached["ndvi"], cached["lst"]
+    for kind in ("ndvi", "lst"):
+        d = SATDIR / name / kind
+        if d.exists() and (force or (cached or {}).get("raster_key") != raster_key()):
+            for f in d.glob("*.tif"):
+                f.unlink()
+    SATDIR.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    hexdf, ndvi_meta, lst_meta = compute_hex(grid, name)
+    hexdf.to_parquet(hex_path, index=False)
+    hex_meta.write_text(json.dumps({"key": key, "raster_key": raster_key(), "resolution": RES, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                    "seconds": round(time.time() - t0), "peak_rss_gb": round(peak_rss() / 1024 ** 3, 2),
+                                    "ndvi": ndvi_meta, "lst": lst_meta}, indent=2))
+    return hexdf, ndvi_meta, lst_meta
+
+
 def main():
     grid = load_grid()
+    new = city_cells(grid)
+    base, city = grid[~new].reset_index(drop=True), grid[new].reset_index(drop=True)
     if "--cache-key" in sys.argv:
-        print(cache_key(grid))
+        print(cache_key(base))
+        return
+    if "--city-key" in sys.argv:
+        print(cache_key(city, True) if len(city) else "yox")
         return
     watchdog()
     scores = pd.read_parquet(OUT / "04_scores.parquet")
-    key = cache_key(grid)
-    hex_path, hex_meta = SATDIR / "hex.parquet", SATDIR / "hex.json"
     force = os.environ.get("MB_FORCE_SATELLITE") == "1" or "--force" in sys.argv
-    cached = None if force or not hex_meta.exists() else json.loads(hex_meta.read_text())
-    if cached and cached.get("key") == key and hex_path.exists():
-        print(f"satellite cache hit ({key}), computed {cached['computed_at']}", flush=True)
-        hexdf, ndvi_meta, lst_meta = pd.read_parquet(hex_path), cached["ndvi"], cached["lst"]
-    else:
-        for kind in ("ndvi", "lst"):
-            d = SATDIR / kind
-            if d.exists() and (force or (cached or {}).get("raster_key") != raster_key()):
-                for f in d.glob("*.tif"):
-                    f.unlink()
-        SATDIR.mkdir(parents=True, exist_ok=True)
-        t0 = time.time()
-        hexdf, ndvi_meta, lst_meta = compute_hex(grid)
-        hexdf.to_parquet(hex_path, index=False)
-        hex_meta.write_text(json.dumps({"key": key, "raster_key": raster_key(), "resolution": RES, "computed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                        "seconds": round(time.time() - t0), "peak_rss_gb": round(peak_rss() / 1024 ** 3, 2),
-                                        "ndvi": ndvi_meta, "lst": lst_meta}, indent=2))
+    key = cache_key(base)
+    hexdf, ndvi_meta, lst_meta = layers(base, "hex", key, force)
+    parts = [hexdf]
+    if len(city):
+        parts.append(layers(city, "city", cache_key(city, True), force)[0])
     print(f"peak rss {gb(peak_rss())}", flush=True)
-    out = hexdf.merge(scores[["h3_id", "is_residential", "green_score"]].rename(columns={"green_score": "park_score"}), on="h3_id")
-    out["lst_filled"] = False
+    marks = scores[["h3_id", "is_residential", "green_score"]].rename(columns={"green_score": "park_score"})
+    outs = [p.merge(marks, on="h3_id") for p in parts]
     info = None
+    for o in outs:
+        o["lst_filled"] = False
     if changes.on("heat_fill"):
-        out, info = fill_lst(grid, out, key)
+        outs[0], info = fill_lst(base, outs[0], key)
+    out = pd.concat(outs, ignore_index=True)
+    if len(city):
+        c = outs[1]
+        print(f"{CITY}: {len(c)} yeni hexagon, LST yoxdur {int(c['lst_c_mean'].isna().sum())}, yaşayış {int((c['lst_c_mean'].isna() & c['is_residential']).sum())}; NDVI yoxdur {int(c['ndvi_mean'].isna().sum())}", flush=True)
     out.to_parquet(OUT / "05_satellite.parquet", index=False, compression="zstd")
     write_doc(grid, out, ndvi_meta, lst_meta, info)
 

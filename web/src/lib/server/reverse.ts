@@ -1,5 +1,6 @@
 import type { PlaceInfo, PlaceLookup } from "../api.ts";
 import { meters, runAt } from "../static/dataset.ts";
+import { SUMQAYIT } from "../region.ts";
 import { roundEven } from "../static/scoring.ts";
 import { once, serverBytes, serverJson } from "./files.ts";
 import { locateRegion, type Region } from "./regions.ts";
@@ -112,7 +113,7 @@ function locateIn(x: Index, lat: number, lon: number, own: Area): Located {
   }
   let hood = near < 0 ? null : p.label[near];
   const hoodRegion = near < 0 ? null : p.region[near];
-  if (hoodRegion && hoodRegion !== region && dist.has(hoodRegion)) {
+  if (hoodRegion && hoodRegion !== region && dist.has(hoodRegion) && hoodRegion !== SUMQAYIT && region !== SUMQAYIT) {
     const within = nearDist <= (p.extent_m[near] ?? 0) + band;
     if (within && (p.region_src[near] === "osm" || dist.get(hoodRegion)! <= band)) region = hoodRegion;
   }

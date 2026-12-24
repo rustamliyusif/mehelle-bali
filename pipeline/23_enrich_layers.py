@@ -39,7 +39,8 @@ ov = load("01b_overture", "ov")
 
 def area() -> shapely.Geometry:
     b = gpd.read_file(RAW / "boundary.gpkg").to_crs(UTM)
-    return gpd.GeoSeries([b.union_all().buffer(LC["buffer_m"])], crs=UTM).to_crs(4326).iloc[0]
+    cover = gpd.read_file(RAW / "coverage.gpkg").to_crs(UTM).union_all()
+    return gpd.GeoSeries([b.union_all().buffer(LC["buffer_m"]).union(cover)], crs=UTM).to_crs(4326).iloc[0]
 
 
 def kilovolts(v) -> float:

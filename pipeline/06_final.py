@@ -111,6 +111,9 @@ def reliability(grid: gpd.GeoDataFrame, n_buildings: pd.Series, n_buildings_osm:
 
 
 OVER_HOUR = 61
+NO_METRO = "Sumqayıt"
+NO_METRO_CODE = -2
+NO_METRO_TEXT = "Sumqayıtda metro yoxdur, bal avtobus dayanacağına görə hesablanır"
 
 
 def minutes(v: float) -> int:
@@ -126,8 +129,8 @@ def facts(r) -> dict:
     name = r.get("metro_name")
     noise = r.get("noise_source")
     return {
-        "metro": minutes(r["metro_min"]) if pd.notna(r["metro_min"]) else None,
-        "metro_name": name if isinstance(name, str) and name else None,
+        "metro": NO_METRO_CODE if r["region"] == NO_METRO else minutes(r["metro_min"]) if pd.notna(r["metro_min"]) else None,
+        "metro_name": name if isinstance(name, str) and name and r["region"] != NO_METRO else None,
         "bus": minutes(r["bus_stop_min"]),
         "schools": int(r[f"school_n{ed_w}"]),
         "kindergartens": int(r[f"kindergarten_n{ed_w}"]),
@@ -148,7 +151,9 @@ def explain(r) -> list[str]:
     f = facts(r)
     ed_w = CFG["scores"]["count"]["window_min"]
     out = []
-    if f["metro"] is None:
+    if f["metro"] == NO_METRO_CODE:
+        out.append(NO_METRO_TEXT)
+    elif f["metro"] is None:
         out.append("Metroya piyada 60 dəqiqədən çox")
     else:
         out.append(f"{f['metro_name']} metrosuna {fmt_min(f['metro'])} piyada" if f["metro_name"] else f"Metroya {fmt_min(f['metro'])} piyada")
@@ -305,8 +310,8 @@ def write_doc(df: pd.DataFrame, w: pd.Series, km2: float):
              f"median {q[0.5]:.0f}, p75 {q[0.75]:.0f}, p90 {q[0.9]:.0f}.\n")
     L.append("| Rayon | Yaşayış hexagonu | Yekun bal median | p25 | p75 | Təxmini % | " + " | ".join(COMP_LABELS[k] for k in w.index) + " |")
     L.append("|---|---:|---:|---:|---:|---:|" + "---:|" * len(w))
-    groups = list(r[r["raion"].notna()].groupby("raion")) + [(f"*{k} (bütün)*", v) for k, v in r.groupby("region")]
-    for name, g in sorted(groups[:-2], key=lambda x: -x[1]["final_score"].median()) + groups[-2:]:
+    raions = sorted(r[r["raion"].notna()].groupby("raion"), key=lambda x: -x[1]["final_score"].median())
+    for name, g in raions + [(f"*{k} (bütün)*", v) for k, v in r.groupby("region")]:
         L.append(f"| {name} | {len(g):,} | {g['final_score'].median():.0f} | {g['final_score'].quantile(0.25):.0f} | "
                  f"{g['final_score'].quantile(0.75):.0f} | {g['is_estimate'].mean() * 100:.0f} | "
                  + " | ".join(f"{g[COMP_COLS[k]].median():.0f}" for k in w.index) + " |")

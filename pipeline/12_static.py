@@ -82,7 +82,9 @@ def hex_facts(store: Store) -> list[dict | None]:
     s5 = F.sat.add_scores(pd.read_parquet(store.data_dir / "05_satellite.parquet"), F.sat.smooth_k(cell_km2(load_grid())))
     if "lst_filled" not in s5:
         s5["lst_filled"] = False
-    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "lst_filled"]], on="h3_id").set_index("h3_id")
+    df = df.merge(s5[["h3_id", "ndvi_ring", "lst_c_ring", "lst_filled"]], on="h3_id")
+    df = df.merge(pd.read_parquet(store.data_dir / "h3_grid.parquet", columns=["h3_id", "region"]), on="h3_id")
+    df = df.merge(pd.read_parquet(store.data_dir / "14_layers.parquet", columns=["h3_id", "industrial_m"]), on="h3_id", how="left").set_index("h3_id")
     want = [h3.int_to_str(int(x)) for x in store.ids]
     df = df.reindex(want).reset_index()
     out: list[dict | None] = [None] * len(want)
@@ -91,7 +93,7 @@ def hex_facts(store: Store) -> list[dict | None]:
         text = F.explain(r)
         if text != store.explanations(i):
             raise SystemExit(f"{r['h3_id']}: izah 06_final ilə uyğun deyil: {text} != {store.explanations(i)}")
-        out[i] = F.facts(r)
+        out[i] = F.facts(r) | {"industry": int(r["industrial_m"] // 100 * 100) if r["region"] == F.NO_METRO else None}
     return out
 
 
@@ -115,6 +117,7 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
             "noise": [noise.index(x["noise"]) if x["noise"] else NONE for x in f],
             "noiseM": num("noise_m"),
             "lst": fixed("lst", 10),
+            **({"industry": num("industry")} if any(x["industry"] is not None for x in f) else {}),
             **({"lstEst": [int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
         },
     }

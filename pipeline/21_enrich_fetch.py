@@ -50,7 +50,7 @@ def get(url: str, dest: Path, tries: int = 4, refresh: bool = False) -> Path:
 
 
 def bounds() -> tuple[float, float, float, float]:
-    return tuple(gpd.read_file(RAW / "boundary.gpkg").to_crs(4326).total_bounds)
+    return tuple(gpd.read_file(RAW / "coverage.gpkg").to_crs(4326).total_bounds)
 
 
 def opendata():
@@ -115,15 +115,16 @@ def alltheplaces():
 
 def overture():
     dest = OUT / "overture_places.parquet"
-    release = json.loads((RAW / "overture" / "meta.json").read_text())["release"]
+    meta = json.loads((RAW / "overture" / "meta.json").read_text())
+    release = meta["release"] + (f"|{meta['area']}" if "area" in meta else "")
     mark = OUT / "overture_places.release"
     if not dest.exists() or not mark.exists() or mark.read_text() != release:
         import subprocess
         dest.unlink(missing_ok=True)
         b = ",".join(f"{v:.6f}" for v in bounds())
-        subprocess.run([str(Path(sys.executable).with_name("overturemaps")), "download", f"--bbox={b}", "-f", "geoparquet", "--type=place", "-r", release, "-o", str(dest)], check=True, timeout=900, stderr=subprocess.DEVNULL)
+        subprocess.run([str(Path(sys.executable).with_name("overturemaps")), "download", f"--bbox={b}", "-f", "geoparquet", "--type=place", "-r", meta["release"], "-o", str(dest)], check=True, timeout=900, stderr=subprocess.DEVNULL)
         mark.write_text(release)
-    return {"release": release, "bytes": dest.stat().st_size}
+    return {"release": meta["release"], "bytes": dest.stat().st_size}
 
 
 def dem():

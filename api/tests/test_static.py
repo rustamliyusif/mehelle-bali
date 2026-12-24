@@ -140,6 +140,7 @@ def test_points_match_api(client, request_data, static):
         params = {"lat": p["lat"], "lon": p["lon"], **{f"w_{k}": v for k, v in p["weights"].items()}}
         want = client.get("/score", params=params).json()
         want.pop("near_place", None)
+        got.pop("industry_m", None)
         close(want, got, f"{p['lat']},{p['lon']}")
 
 

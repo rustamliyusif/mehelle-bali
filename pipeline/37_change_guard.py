@@ -37,6 +37,10 @@ def compare(old: pd.DataFrame, new: pd.DataFrame) -> dict:
             "old": a, "now": b, "total": (total := len(big) + len(a.index.symmetric_difference(b.index))), "moved": total > GUARD["max_cells"]}
 
 
+def region(d: pd.DataFrame) -> pd.Series:
+    return d["region"] if "region" in d else pd.Series("Abşeron rayonu", index=d.index)
+
+
 def text(value) -> str:
     return "?" if value is None or value != value else str(value)
 
@@ -49,12 +53,12 @@ def report(r: dict, approved: bool) -> str:
          f"Müqayisə: {r['compared']:,} yaşayış hexagonu.", ""]
     for title, ids, d in (("Balı itən", a.index.difference(b.index), a), ("Yeni bal alan", b.index.difference(a.index), b)):
         if len(ids):
-            where = d.loc[ids, "raion"].fillna("Abşeron rayonu").value_counts()
+            where = d.loc[ids, "raion"].fillna(region(d.loc[ids])).value_counts()
             L += [f"{title}, rayonlar: " + ", ".join(f"{k} {v:,}" for k, v in where.items()) + f". Nümunə: {', '.join(ids[:5])}", ""]
     if len(big):
         L += ["### Səbəb: ən çox təsir edən komponent", "", "| Komponent | Artan | Azalan |", "|---|---:|---:|"]
         L += [f"| {k} | {(big[r['main'] == k] > 0).sum():,} | {(big[r['main'] == k] < 0).sum():,} |" for k in r["main"].value_counts().index]
-        where = b.loc[big.index, "raion"].fillna("Abşeron rayonu").value_counts()
+        where = b.loc[big.index, "raion"].fillna(region(b.loc[big.index])).value_counts()
         L += ["", "Rayonlar: " + ", ".join(f"{k} {v:,}" for k, v in where.items()), "", "### Ən böyük dəyişikliklər", "",
               "| Hexagon | Yer | Əvvəl | Sonra | Komponentlər |", "|---|---|---:|---:|---|"]
         for h in big.abs().sort_values(ascending=False).index[:GUARD["examples"]]:

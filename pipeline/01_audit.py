@@ -47,7 +47,7 @@ def main():
 
     data = {c: gpd.read_parquet(RAW / f"{c}.parquet") for c in fetch.CATEGORIES}
     L = []
-    L.append("# 01 — OSM data auditi (Bakı + Abşeron)\n")
+    L.append(f"# 01 — OSM data auditi ({' + '.join(meta['areas'])})\n")
     kind = "Overpass API" if src["kind"] == "overpass" else ".pbf extract"
     L.append(f"- OSM mənbəyi: {kind}, {src['name']} (`{src['url']}`), OSMnx {meta['osmnx']}")
     if src.get("data_timestamp"):

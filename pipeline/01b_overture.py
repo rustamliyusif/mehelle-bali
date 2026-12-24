@@ -30,6 +30,7 @@ CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 OC = CFG["overture"]
 CATS = list(OC["categories"])
 RETRY_S = (5, 15, 30, 60)
+OLD_AREA = "48.8698,39.6773,50.6203,40.6569"
 
 CYR = {"а": "a", "б": "b", "в": "v", "г": "q", "ғ": "ğ", "д": "d", "е": "e", "ә": "ə", "ж": "j", "з": "z", "и": "i",
        "ы": "ı", "ј": "y", "к": "k", "ҝ": "g", "л": "l", "м": "m", "н": "n", "о": "o", "ө": "ö", "п": "p", "р": "r",
@@ -152,6 +153,10 @@ def fetch_buildings(release: str, boundary: gpd.GeoDataFrame) -> gpd.GeoDataFram
     return g
 
 
+def area_key(boundary: gpd.GeoDataFrame) -> str:
+    return ",".join(f"{v:.4f}" for v in boundary.total_bounds)
+
+
 def filter_key() -> str:
     keys = {k: OC[k] for k in ("min_confidence", "exclude_status", "categories")}
     return hashlib.sha256(json.dumps(keys, sort_keys=True).encode()).hexdigest()[:12]
@@ -162,7 +167,7 @@ def download(release: str, boundary: gpd.GeoDataFrame) -> dict:
     meta_path = OV / "meta.json"
     if meta_path.exists() and (OV / "places.parquet").exists() and (OV / "buildings.parquet").exists():
         meta = json.loads(meta_path.read_text())
-        if meta.get("release") == release and meta.get("filter") == filter_key() and os.environ.get("MB_FORCE_OVERTURE") != "1":
+        if meta.get("release") == release and meta.get("filter") == filter_key() and meta.get("area", OLD_AREA) == area_key(boundary) and os.environ.get("MB_FORCE_OVERTURE") != "1":
             print(f"Overture {release}: cached ({meta['fetched_at']})", flush=True)
             return meta
     t0 = time.time()
@@ -174,7 +179,7 @@ def download(release: str, boundary: gpd.GeoDataFrame) -> dict:
     bld = fetch_buildings(release, boundary)
     bld.to_parquet(OV / "buildings.parquet")
     print(f"  buildings: {len(bld):,} inside boundary (bbox {bld.attrs['bbox_total']:,})", flush=True)
-    meta = {"release": release, "filter": filter_key(), "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    meta = {"release": release, "filter": filter_key(), "area": area_key(boundary), "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "seconds": round(time.time() - t0), "places_bbox": int(places.attrs["bbox_total"]), "places_mapped": len(places),
             "buildings_bbox": int(bld.attrs["bbox_total"]), "buildings": len(bld),
             "buildings_by_dataset": {str(k): int(v) for k, v in bld["dataset"].value_counts(dropna=False).items()}}
@@ -286,11 +291,15 @@ def main():
     if "--release" in sys.argv:
         print(latest_release())
         return
+    if "--area" in sys.argv:
+        area = area_key(gpd.read_file(RAW / "coverage.gpkg").to_crs(4326))
+        print("" if area == OLD_AREA else f"-{hashlib.sha256(area.encode()).hexdigest()[:8]}")
+        return
     if not OC["enabled"] or os.environ.get("MB_OVERTURE") == "0":
         disabled()
         print("Overture disabled", flush=True)
         return
-    boundary = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    boundary = gpd.read_file(RAW / "coverage.gpkg").to_crs(4326)
     release = latest_release()
     meta = download(release, boundary)
     places = gpd.read_parquet(OV / "places.parquet")

@@ -57,8 +57,8 @@ def same_means(got: dict, d: pd.DataFrame) -> None:
 
 
 def test_city_is_baku_without_absheron(page, units, cells):
-    absheron = units.index[units["label"].eq("Abşeron rayonu")][0]
-    same_means(page["city"], cells[cells["raion"].ne(absheron)])
+    other = units.index[units["kind"].eq("raion") & units["label"].isin(["Abşeron rayonu", "Sumqayıt"])]
+    same_means(page["city"], cells[~cells["raion"].isin(other)])
 
 
 def test_every_page_matches_the_data(page, units, cells):

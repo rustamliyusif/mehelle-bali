@@ -35,6 +35,14 @@ on:
         description: "Qorumanı keç: 100-dən çox hexagonda bal 5-dən çox dəyişsə, itsə və ya yaransa da commit et"
         type: boolean
         default: false
+      sumqayit:
+        description: "Sumqayıtı əhatəyə qat: 1, 0 (boş: config.yaml)"
+        type: string
+        default: ""
+      data_day:
+        description: "Xam datanı bu günün cache-indən götür, yenisini yükləmə (YYYY-MM-DD)"
+        type: string
+        default: ""
   schedule:
     - cron: "0 3 1 * *"
 
@@ -53,6 +61,7 @@ jobs:
       MB_OSM_SOURCE: pbf
       MB_PBF_REUSE: "1"
       MB_CHANGES: ${{ inputs.changes }}
+      MB_SUMQAYIT: ${{ inputs.sumqayit }}
       PBF_URL: https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf
       PBF_PATH: data/raw/pbf/azerbaijan-latest.osm.pbf
       PYTHONUNBUFFERED: "1"
@@ -87,7 +96,9 @@ jobs:
 
       - name: Cache key
         id: day
-        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+        env:
+          DATA_DAY: ${{ inputs.data_day }}
+        run: echo "day=${DATA_DAY:-$(date -u +%Y-%m-%d)}" >> "$GITHUB_OUTPUT"
 
       - name: Restore OSM extract cache
         uses: actions/cache@v6
@@ -96,7 +107,12 @@ jobs:
           key: osm-pbf-${{ steps.day.outputs.day }}
           restore-keys: osm-pbf-
 
+      - name: Check pinned OSM extract
+        if: ${{ inputs.data_day }}
+        run: ls -l "$PBF_PATH"
+
       - name: Download Geofabrik extract
+        if: ${{ !inputs.data_day }}
         continue-on-error: true
         run: |
           mkdir -p "$(dirname "$PBF_PATH")"
@@ -126,7 +142,9 @@ jobs:
 
       - name: Overture release
         id: ovrel
-        run: echo "release=$(uv run python pipeline/01b_overture.py --release)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "release=$(uv run python pipeline/01b_overture.py --release)" >> "$GITHUB_OUTPUT"
+          echo "area=$(uv run python pipeline/01b_overture.py --area)" >> "$GITHUB_OUTPUT"
 
       - name: Restore Overture cache
         id: ovcache
@@ -137,7 +155,7 @@ jobs:
             data/raw/overture/places.parquet
             data/raw/overture/buildings.parquet
             data/raw/overture/meta.json
-          key: overture-v1-${{ steps.ovrel.outputs.release }}
+          key: overture-v1-${{ steps.ovrel.outputs.release }}${{ steps.ovrel.outputs.area }}
 
       - name: 01b Overture Maps (places, buildings)
         timeout-minutes: 20
@@ -155,7 +173,7 @@ jobs:
             data/raw/overture/places.parquet
             data/raw/overture/buildings.parquet
             data/raw/overture/meta.json
-          key: overture-v1-${{ steps.ovrel.outputs.release }}
+          key: overture-v1-${{ steps.ovrel.outputs.release }}${{ steps.ovrel.outputs.area }}
 
       - name: 02 H3 grid
         run: pipeline/measure.sh 02_h3_grid
@@ -166,7 +184,8 @@ jobs:
           path: |
             data/raw/enrich/dem
             data/raw/enrich/canopy
-          key: enrich-static-v1
+          key: enrich-static-v1${{ steps.ovrel.outputs.area }}
+          restore-keys: enrich-static-v1
 
       - name: Restore official lists
         uses: actions/cache@v6
@@ -181,13 +200,13 @@ jobs:
           path: |
             data/raw/enrich/overture_places.parquet
             data/raw/enrich/overture_places.release
-          key: overture-raw-v1-${{ steps.ovrel.outputs.release }}
+          key: overture-raw-v1-${{ steps.ovrel.outputs.release }}${{ steps.ovrel.outputs.area }}
 
       - name: 21 enrich fetch
         timeout-minutes: 25
         env:
           MB_ENRICH_JOBS: opendata overture dem canopy
-          MB_ENRICH_REFRESH: "1"
+          MB_ENRICH_REFRESH: ${{ inputs.data_day && '0' || '1' }}
         run: pipeline/measure.sh 21_enrich_fetch
 
       - name: 22 official lists
@@ -209,6 +228,7 @@ jobs:
         id: satkey
         run: |
           echo "key=$(uv run python pipeline/05_satellite.py --cache-key)" >> "$GITHUB_OUTPUT"
+          echo "city=$(uv run python pipeline/05_satellite.py --city-key)" >> "$GITHUB_OUTPUT"
           echo "fill=$(uv run python pipeline/changes.py heat_fill -fill1)" >> "$GITHUB_OUTPUT"
 
       - name: Restore satellite cache
@@ -219,6 +239,14 @@ jobs:
           path: data/interim/satellite/hex.*
           key: satellite-${{ steps.satkey.outputs.key }}${{ steps.satkey.outputs.fill }}
           restore-keys: satellite-${{ steps.satkey.outputs.key }}
+
+      - name: Restore Sumqayıt satellite cache
+        id: citycache
+        if: ${{ !inputs.force_satellite && steps.satkey.outputs.city != 'yox' }}
+        uses: actions/cache/restore@v6
+        with:
+          path: data/interim/satellite/city.*
+          key: satellite-city-${{ steps.satkey.outputs.city }}
 
       - name: 05 satellite (Planetary Computer)
         timeout-minutes: 90
@@ -234,6 +262,14 @@ jobs:
         with:
           path: data/interim/satellite/hex.*
           key: satellite-${{ steps.satkey.outputs.key }}${{ steps.satkey.outputs.fill }}
+
+      - name: Save Sumqayıt satellite cache
+        if: ${{ steps.satkey.outputs.city != 'yox' && steps.citycache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: data/interim/satellite/city.*
+          key: satellite-city-${{ steps.satkey.outputs.city }}
 
       - name: 24 non-residential cells
         run: pipeline/measure.sh nonres
@@ -288,6 +324,19 @@ jobs:
 
       - name: 13 res 9 / res 10 report
         run: pipeline/measure.sh 13_res10_report
+
+      - name: Upload results
+        if: ${{ !cancelled() && github.event_name != 'schedule' && !inputs.commit }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: results
+          retention-days: 5
+          path: |
+            data/processed
+            web/public/data
+            web/server-data
+            docs
 
       - name: Summary
         if: always()

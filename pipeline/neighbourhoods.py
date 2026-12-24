@@ -9,6 +9,7 @@ from gridlib import CFG
 
 PC = CFG["places"]
 ABSHERON = "Abşeron rayonu"
+CITY = "Sumqayıt"
 
 
 def one(v, digits: int = 1) -> float | None:
@@ -53,6 +54,15 @@ def metro(a: pd.DataFrame, lat: float, lon: float, stations: pd.DataFrame) -> di
     return out
 
 
+def bus(v: np.ndarray) -> dict:
+    near = v[np.isfinite(v)]
+    return {"share": round(len(near) / len(v), 3), **({"mean": one(near.mean())} if len(near) else {})}
+
+
+def near_industry(v: np.ndarray) -> dict:
+    return {"median_m": int(round(float(np.median(v)), -2)), "within_km": round(float((v <= 1000).mean()), 3)}
+
+
 def neighbours(units: pd.DataFrame, members: dict[int, np.ndarray], lat: np.ndarray, lon: np.ndarray) -> dict[int, list[int]]:
     out = {}
     for i, rows in members.items():
@@ -75,7 +85,7 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
     rows = np.flatnonzero(store.residential)
     ids = [h3.int_to_str(int(x)) for x in store.ids[rows]]
     cells = cells.loc[ids]
-    a = pd.read_parquet(store.data_dir / "03_access.parquet", columns=["h3_id", "metro_name", "metro_min", "school_n15", "market_n15"]).set_index("h3_id").loc[ids]
+    a = pd.read_parquet(store.data_dir / "03_access.parquet", columns=["h3_id", "metro_name", "metro_min", "bus_stop_min", "school_n15", "market_n15"]).set_index("h3_id").loc[ids]
     final = pd.read_parquet(store.data_dir / "06_final.parquet", columns=["h3_id", "final_score"]).set_index("h3_id")["final_score"].loc[ids].to_numpy(float)
     lat, lon, s, level = store.lat[rows], store.lon[rows], store.S[rows], store.level[rows]
     place, raion = cells["place"].to_numpy(), cells["raion"].to_numpy()
@@ -85,7 +95,10 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
     shown = np.flatnonzero(units["page"].to_numpy())
     members = {int(i): np.flatnonzero((raion if i < n_raion else place) == i) for i in shown}
     near = neighbours(units, members, lat, lon)
-    city = raion != units.index[units["label"].eq(ABSHERON)][0]
+    area = units["label"].iloc[:n_raion].tolist()
+    city = ~np.isin(raion, [area.index(x) for x in (ABSHERON, CITY) if x in area])
+    own_city = raion == area.index(CITY) if CITY in area else np.zeros(len(rows), dtype=bool)
+    industry = pd.read_parquet(store.data_dir / "14_layers.parquet", columns=["h3_id", "industrial_m"]).set_index("h3_id")["industrial_m"].loc[ids].to_numpy(float)
     slug = units["slug"].tolist()
 
     def stats(m: np.ndarray) -> dict:
@@ -102,6 +115,7 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
             **({"heat_est": round(float(store.heat_est[rows][m].mean()), 3)} if store.heat_est[rows][m].any() else {}),
             "levels": {k: round(float((level[m] == j).mean()), 3) for j, k in enumerate(LEVELS)},
             "metro": metro(a.iloc[m], lat[mid], lon[mid], stations),
+            **({"bus": bus(a["bus_stop_min"].to_numpy(float)[m]), "industry": near_industry(industry[m])} if u["raion"] == CITY else {}),
             "parts": parts(store, store.ids[rows][m].tolist(), final[m], lat[m], lon[m]),
             "center": [round(float(lat[mid]), 6), round(float(lon[mid]), 6)], "neighbours": [slug[j] for j in near[i]],
         })
@@ -110,5 +124,6 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
     at = {int(i): str(k) for k, i in enumerate(members)}
     own = [at.get(int(p)) or at.get(int(r)) or "." for p, r in zip(place, raion)]
     data = {"computed_at": store.computed_at, "methods": store.methods, "radius_m": PC["point_radius_m"], "notable": PC["notable_diff"], "skipped": int((~units["page"]).sum()),
+            **({"sumqayit": {"cells": int(own_city.sum()), **stats(np.flatnonzero(own_city))}} if own_city.any() else {}),
             "min_cells": PC["min_cells"], "max_low_share": PC["max_low_share"], "city": {"cells": int(city.sum()), **stats(np.flatnonzero(city))}, "items": out}
     return data, own, keys

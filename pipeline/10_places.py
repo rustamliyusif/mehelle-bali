@@ -16,17 +16,21 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 from api.store import LEVELS, Store  # noqa: E402
 from api.text import normalize  # noqa: E402
 import slugs as registry  # noqa: E402
+from importlib import import_module  # noqa: E402
 from gridlib import CFG, UTM  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
+fetch = import_module("01_fetch_osm")
 PC = CFG["places"]
 ABSHERON = "Abşeron rayonu"
+CITY = "Sumqayıt"
 
 
 def collect(pbf: Path) -> gpd.GeoDataFrame:
     fab = WKBFactory()
-    types = set(PC["types"])
+    more = set(PC["city_types"]) if fetch.with_sumqayit() else set()
+    types = set(PC["types"]) | more
     rows = []
 
     def add(tags, geom, osm):
@@ -48,7 +52,10 @@ def collect(pbf: Path) -> gpd.GeoDataFrame:
                 return
 
     H().apply_file(str(pbf), locations=True, idx="flex_mem")
-    return gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
+    g = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
+    if more:
+        g = g[~g["type"].isin(more) | g.representative_point().within(fetch.sumqayit().geometry["label"])].reset_index(drop=True)
+    return g
 
 
 def display(label: str) -> str:
@@ -115,11 +122,21 @@ def settle(cells: gpd.GeoDataFrame, places: gpd.GeoDataFrame) -> tuple[np.ndarra
         places = places[~small].reset_index(drop=True)
 
 
+def area_of(loc: dict) -> str:
+    return CITY if loc["region"] == CITY else loc["raion"] or ABSHERON
+
+
+def twins(units: pd.DataFrame) -> pd.Series:
+    names = units["label"].map(normalize)
+    city = units["raion"].eq(CITY)
+    return city & names.isin(names[~city]) | ~city & names.isin(names[city])
+
+
 def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFrame, list]:
     rows = np.flatnonzero(store.residential)
     lat, lon = store.lat[rows], store.lon[rows]
     cells = gpd.GeoDataFrame(geometry=gpd.points_from_xy(lon, lat), crs=4326).to_crs(UTM)
-    raion = np.array([store.locate(float(a), float(o), store.raion_of(i), store.region_of(i))["raion"] or ABSHERON for a, o, i in zip(lat, lon, rows)])
+    raion = np.array([area_of(store.locate(float(a), float(o), store.raion_of(i), store.region_of(i))) for a, o, i in zip(lat, lon, rows)])
     clip = cells.geometry.union_all().convex_hull.buffer(PC["point_radius_m"])
     code, places = settle(cells, merge(raw, clip))
     main = [pd.Series(raion[code == i]).mode()[0] for i in range(len(places))]
@@ -127,7 +144,7 @@ def build(raw: gpd.GeoDataFrame, store: Store) -> tuple[pd.DataFrame, pd.DataFra
         pd.DataFrame({"label": sorted(set(raion)), "kind": "raion", "type": "raion", "drawn": True}).assign(raion=lambda d: d["label"], osm=lambda d: [[f"raion:{x}"] for x in d["label"]]),
         pd.DataFrame({"label": places["label"], "kind": "place", "type": places["type"], "drawn": places["drawn"], "raion": main, "osm": places["osm"]}),
     ], ignore_index=True)
-    same = units["label"].duplicated(keep=False) & units["kind"].eq("place")
+    same = (units["label"].duplicated(keep=False) | twins(units)) & units["kind"].eq("place")
     units["base"] = units["label"].map(normalize).str.replace(" ", "-")
     units.loc[same, "label"] = [f"{a} ({b})" for a, b in zip(units.loc[same, "label"], units.loc[same, "raion"])]
     low = store.level[rows] == list(LEVELS).index("low")

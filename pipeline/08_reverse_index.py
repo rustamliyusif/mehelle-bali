@@ -2,6 +2,7 @@ import json
 import math
 import re
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import geopandas as gpd
@@ -22,7 +23,9 @@ OUT = ROOT / "data" / "processed"
 UTM = 32639
 CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 RC = CFG["reverse"]
+CITY = import_module("01_fetch_osm").with_sumqayit()
 PLACE_TYPES = set(CFG["final"]["place_types"])
+CITY_AREA = import_module("01_fetch_osm").sumqayit().geometry["label"] if CITY else None
 STREET_HW = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
              "service", "pedestrian", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link",
              "footway"}
@@ -42,6 +45,8 @@ def region_tag(tags) -> str | None:
             return "Abşeron rayonu"
         if re.fullmatch(r"(bak[ıiu])(,.*)?", v.strip()):
             return "Bakı"
+        if CITY and re.fullmatch(r"(sumqay[ıi]t|sumgait|сумгаит)(,.*)?", v.strip()):
+            return "Sumqayıt"
     return None
 
 
@@ -69,6 +74,9 @@ def collect(pbf: Path):
         address(tags, pt)
         label = label_of(tags)
         if not label:
+            return
+        if CITY and tags.get("place") == "city_block" and CITY_AREA.contains(pt):
+            add("place", "neighbourhood", label, geom, region_tag(tags))
             return
         if tags.get("place") in PLACE_TYPES:
             add("place", tags.get("place"), label, geom, region_tag(tags))
@@ -117,7 +125,7 @@ def collect(pbf: Path):
 
 
 def regions() -> gpd.GeoDataFrame:
-    b = gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)
+    b = import_module("01_fetch_osm").region_polygons(gpd.read_file(RAW / "boundary.gpkg").to_crs(4326))
     return b[["area", "geometry"]].rename(columns={"area": "region"}).reset_index(drop=True)
 
 

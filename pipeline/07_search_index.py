@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import geopandas as gpd
@@ -25,6 +26,9 @@ NAME_KEYS = ["name:az", "name", "name:en", "name:ru", "alt_name", "old_name"]
 STREET_HW = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
              "service", "pedestrian", "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link"}
 PLACE_TYPES = {"city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet", "locality", "isolated_dwelling"}
+CITY = "Sumqayıt"
+CITY_ALTS = ["Sumqayıt", "Sumgait", "Sumgayit", "Сумгаит", "Sumqayıt şəhəri"]
+CITY_BLOCK = "city_block"
 POI_KEYS = ["amenity", "shop", "leisure", "tourism", "healthcare", "office", "historic"]
 
 
@@ -165,6 +169,8 @@ def metro_rows() -> list[dict]:
 
 def main():
     meta = json.loads((RAW / "meta.json").read_text())
+    if import_module("01_fetch_osm").with_sumqayit():
+        PLACE_TYPES.add(CITY_BLOCK)
     pbf = RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1]
     streets, addrs, places, pois = collect(pbf)
     rows = cluster_streets(streets) + addrs + places + pois + raion_rows() + metro_rows()
@@ -175,7 +181,9 @@ def main():
     grid = pd.read_parquet(OUT / "06_final.parquet", columns=["h3_id", "region", "raion", "place", "neighbourhood"])
     gdf = gdf.merge(grid.rename(columns={"place": "near_place"}), on="h3_id", how="left")
     gdf["in_coverage"] = gdf["region"].notna()
-    gdf = gdf[gdf["in_coverage"]]
+    gdf = gdf[gdf["in_coverage"] & (gdf["subtype"].ne(CITY_BLOCK) | gdf["region"].eq(CITY))]
+    main_city = gdf["label"].eq(CITY) & gdf["kind"].eq("place") & gdf["region"].eq(CITY)
+    gdf["alts"] = [sorted({*a, *CITY_ALTS}) if m else a for a, m in zip(gdf["alts"], main_city)]
     long = gdf.drop(columns="geometry").explode("alts").rename(columns={"alts": "alt"})
     long = long[long["alt"].notna()]
     long["norm"] = long["alt"].map(normalize)
