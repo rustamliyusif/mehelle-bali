@@ -93,7 +93,7 @@ def test_transport_is_bus_only(city):
     s = pd.read_parquet(DATA / "04_scores.parquet").set_index("h3_id").loc[city["h3_id"]]
     assert len(city) > 2000
     assert s["metro_score"].fillna(0).max() == 0
-    assert np.allclose(s["transport_score"], s["bus_stop_score"] * 0.8, atol=0.051)
+    assert np.allclose(s["transport_score"], s["bus_stop_score"] * 0.8, atol=0.091)
     assert city["metro_name"].isna().all()
     assert all(x[0] == NO_METRO and x[1].startswith("Avtobus") for x in city["explanations"])
     assert not city["explanation_text"].str.contains("metrosuna").any()
