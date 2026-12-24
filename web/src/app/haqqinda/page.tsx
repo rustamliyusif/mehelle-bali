@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import LiveMethod from "@/components/about/LiveMethod";
+import { AREAS, AREAS_OF, HAS_SUMQAYIT } from "@/lib/coverage";
+import { AIR_TEXT, NO_METRO_TEXT } from "@/lib/region";
 import { MEHELLE } from "@/lib/mehelle/data";
 
 const has = (method: string) => MEHELLE.methods?.includes(method) ?? false;
@@ -51,13 +53,19 @@ const SOURCES = [
   ["Sentinel-2 L2A (Copernicus)", "NDVI yaşıllıq indeksi, 10 m", "Copernicus Sentinel data, pulsuz və açıq"],
   ["Landsat 8/9 Collection 2 L2 (USGS)", "Səth temperaturu (LST), 30 m", "İctimai mülkiyyət (USGS)"],
   ["Microsoft Planetary Computer", "Peyk şəkillərinin əldə edilməsi", "Mənbə lisenziyaları qüvvədədir"],
-  ["geoBoundaries gbOpen", "Bakı və Abşeron sərhədi", "CC BY-SA 3.0"],
+  ["geoBoundaries gbOpen", HAS_SUMQAYIT ? "Bakı, Abşeron və Sumqayıt sərhədi (Sumqayıt OpenStreetMap sərhədi ilə tutuşdurulub)" : "Bakı və Abşeron sərhədi", "CC BY-SA 3.0"],
   ["OpenFreeMap / OpenMapTiles", "Fon xəritəsi və kafellər", "© OpenMapTiles, © OpenStreetMap contributors"],
   ["Esri World Imagery", "Peyk fonu (ArcGIS World Imagery tile service)", "Powered by Esri. Source: Esri, Maxar, Earthstar Geographics; Esri istifadə şərtləri"],
 ];
 
 const LIMITS = [
-  "Yalnız Bakı və Abşeron əhatə olunur. Bakıdan kənarda OSM datası zəifdir.",
+  `Yalnız ${AREAS} əhatə olunur. Bakıdan kənarda OSM datası zəifdir.`,
+  ...(HAS_SUMQAYIT
+    ? [
+        `${NO_METRO_TEXT}. Avtobus əmsalı Bakıdakı ilə eynidir, ona görə Sumqayıtda nəqliyyat balı 80-dən yuxarı ola bilmir.`,
+        `${AIR_TEXT} Sumqayıt ünvanlarında ən yaxın sənaye zonasına məsafə yalnız məlumat üçün göstərilir və bala daxil deyil.`,
+      ]
+    : []),
   "Bal açıq mənbələrdə (OpenStreetMap, Overture Maps, opendata.az) olanı ölçür: heç birində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
   has("heat_fill")
@@ -87,14 +95,14 @@ export default function AboutPage() {
           <h1 className="text-3xl font-bold text-fg">Haqqında və metodologiya</h1>
           <p className="text-base text-fg-muted">
             Bakıda mənzil elanları qiyməti, otaq sayını və şəkilləri göstərir, amma «metroya neçə dəqiqədir?», «yaxında məktəb, park varmı?», «küçə
-            səs-küylüdürmü?» suallarına cavab vermir. Məhəllə Balı Bakı və Abşeronun istənilən nöqtəsinə açıq datadan hesablanmış 0–100 arası şəffaf bal
+            səs-küylüdürmü?» suallarına cavab vermir. Məhəllə Balı {AREAS_OF} istənilən nöqtəsinə açıq datadan hesablanmış 0–100 arası şəffaf bal
             verir və hər komponentin necə alındığını izah edir.
           </p>
         </div>
 
         <Section id="how" title="Bal necə hesablanır">
           <ol className="list-decimal space-y-2 pl-5 text-sm text-fg-muted">
-            <li>Bakı və Abşeron H3 hexagonlarına bölünür (ölçüsü aşağıdakı «Hexagon sayı» sətrindədir). Yalnız yaşayış binası olan hexagonlar bal alır.</li>
+            <li>{AREAS} H3 hexagonlarına bölünür (ölçüsü aşağıdakı «Hexagon sayı» sətrindədir). Yalnız yaşayış binası olan hexagonlar bal alır.</li>
             <li>Hər hexagonun mərkəzindən OSM piyada şəbəkəsi üzrə ən yaxın obyektlərə vaxt hesablanır. Düz yolda sürət 4,8 km/saatdır, yoxuş və enişdə Tobler funksiyası ilə azalır.</li>
             <li>Vaxt eksponensial azalma ilə 0–100 bala çevrilir: obyekt nə qədər yaxındırsa, bal o qədər yüksəkdir, amma heç vaxt kəskin sıfırlanmır.</li>
             <li>Komponentlər çəkili ortalama ilə birləşir. Ən zəif komponentlərin kiçik əlavə payı bir pis tərəfin (məsələn, magistral yanında olmaq) balda hiss olunmasını təmin edir.</li>

@@ -1,4 +1,5 @@
 import type { AreaScore, LatLon, MehelleLink, SearchResult } from "../api.ts";
+import { SUMQAYIT_SLUG } from "../region.ts";
 import { meters, runAt } from "../static/dataset.ts";
 import { dataset } from "./dataset.ts";
 import { once, serverJson } from "./files.ts";
@@ -39,7 +40,7 @@ function unitNamed(units: Unit[], label: string, p: LatLon): Unit | undefined {
   return units
     .filter((u) => u.key === key)
     .map((u) => ({ u, d: meters(p.lat, p.lon, u.lat, u.lon) }))
-    .filter(({ u, d }) => d <= SAME_PLACE_M || u.key.endsWith(" rayonu"))
+    .filter(({ u, d }) => d <= SAME_PLACE_M || u.key.endsWith(" rayonu") || u.slug === SUMQAYIT_SLUG)
     .sort((a, b) => a.d - b.d)[0]?.u;
 }
 

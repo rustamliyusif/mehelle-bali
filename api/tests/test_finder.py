@@ -19,6 +19,7 @@ NODE = shutil.which("node")
 CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 FINDER = CFG["finder"]
 COMPONENTS = ["transport", "education", "daily", "green", "noise", "heat"]
+CITY = "sumqayit"
 MINUTES = {"metro": "metro_min", "bus": "bus_stop_min", "school": "school_min", "kindergarten": "kindergarten_min",
            "market": "market_min", "pharmacy": "pharmacy_min", "clinic": "clinic_min", "park": "park_large_min",
            "university": "university_min", "hospital": "hospital_min"}
@@ -64,6 +65,16 @@ def checks(d: pd.DataFrame, rules: dict, weights: dict) -> tuple[pd.DataFrame, p
     return pd.DataFrame(ok), pd.DataFrame(gap)
 
 
+def effective(rules: dict) -> dict:
+    if rules["raions"] != [CITY]:
+        return rules
+    return {**rules, "limits": {k: v for k, v in rules["limits"].items() if k != "metro"}}
+
+
+def pairs(sets: list, got: dict):
+    return [({**q, "rules": effective(q["rules"])}, g) for q, g in zip(sets, got["sets"], strict=True)]
+
+
 @pytest.fixture(scope="module")
 def cells():
     d = pd.read_parquet(DATA / "06_final.parquet", columns=["h3_id", "is_residential", "reliability", *[f"{c}_score" for c in COMPONENTS]])
@@ -90,6 +101,10 @@ def sets(cells):
     out.append({"rules": {"limits": every, "raions": raions[:-1], "hideEstimates": True}, "weights": default})
     out.append({"rules": {"limits": {"sea": 500, "metro": 5, "industry": 2000}, "raions": [], "hideEstimates": False}, "weights": default})
     out.append({"rules": {"limits": {"metro": 5, "quiet": 95, "green": 95, "heat": 90}, "raions": [], "hideEstimates": False}, "weights": default})
+    if CITY in raions:
+        for limits in [*(p["rules"] for p in FINDER["profiles"]), {"metro": 5}, {"metro": 5, "quiet": 95, "green": 95}]:
+            out.append({"rules": {"limits": limits, "raions": [CITY], "hideEstimates": False}, "weights": default})
+        out.append({"rules": {"limits": {"metro": 10, "bus": 5}, "raions": [CITY, "nesimi"], "hideEstimates": False}, "weights": default})
     return out
 
 
@@ -109,7 +124,7 @@ def test_same_hexes(cells, got):
 
 
 def test_matches_and_missing(cells, sets, got):
-    for q, g in zip(sets, got["sets"], strict=True):
+    for q, g in pairs(sets, got):
         ok, gap = checks(cells, q["rules"], q["weights"])
         want = set(cells.index[ok.all(axis=1)])
         assert set(g["ids"]) == want, (q, len(want), len(g["ids"]), cells.loc[sorted(want ^ set(g["ids"]))[:3]].T.to_string())
@@ -118,7 +133,7 @@ def test_matches_and_missing(cells, sets, got):
 
 
 def test_areas_are_connected_and_ranked(cells, sets, got):
-    for q, g in zip(sets, got["sets"], strict=True):
+    for q, g in pairs(sets, got):
         left = set(g["ids"])
         final = blend(cells.loc[g["ids"]], q["weights"]).round(1) if g["ids"] else None
         parts = 0
@@ -142,7 +157,7 @@ def test_areas_are_connected_and_ranked(cells, sets, got):
 
 def test_relax_opens_the_most(cells, sets, got):
     empty = 0
-    for q, g in zip(sets, got["sets"], strict=True):
+    for q, g in pairs(sets, got):
         if g["cells"]:
             assert g["relax"] is None
             continue

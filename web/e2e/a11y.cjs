@@ -2,6 +2,7 @@ const { chromium, devices } = require("playwright");
 
 const BASE = process.env.WEB_URL || "http://localhost:3000";
 const AXE = require.resolve("axe-core/axe.min.js");
+const CITY = require("../server-data/coverage.json").sumqayit;
 const FAIL_ON = new Set((process.env.AXE_FAIL_ON || "critical,serious").split(","));
 
 async function audit(page, name) {
@@ -63,13 +64,21 @@ async function ready(page) {
       await page.goto(BASE + "/?cmp=40.40276,49.84307;40.38969,49.82933");
       await page.waitForSelector("[data-testid=compare-card]");
       await check(page, `${theme}/${label}: müqayisə`);
+      if (CITY) {
+        await page.goto(BASE + "/?lat=40.59364&lon=49.67626");
+        await page.waitForSelector("[data-testid=score-card]");
+        await check(page, `${theme}/${label}: Sumqayıt bal kartı`);
+        await page.goto(BASE + "/?uygun=metro:15,bus:5,raion:sumqayit");
+        await page.waitForSelector('[data-testid=finder][data-ready="1"]');
+        await check(page, `${theme}/${label}: Sumqayıt süzgəci`);
+      }
       await page.goto(BASE + "/haqqinda");
       await page.waitForSelector("[data-testid=live-method]");
       await check(page, `${theme}/${label}: haqqında`);
       await page.goto(BASE + "/mehelle");
       await page.waitForSelector("[data-testid=mehelle-search]");
       await check(page, `${theme}/${label}: məhəllə siyahısı`);
-      for (const slug of ["bine", "nesimi-rayonu"]) {
+      for (const slug of ["bine", "nesimi-rayonu", ...(CITY ? ["sumqayit"] : [])]) {
         await page.goto(`${BASE}/mehelle/${slug}`);
         await page.waitForSelector("[data-testid=mehelle-page]");
         await check(page, `${theme}/${label}: məhəllə səhifəsi ${slug}`);

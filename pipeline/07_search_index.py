@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "pipeline"))
 from api.text import normalize  # noqa: E402
-from gridlib import RES  # noqa: E402
+from gridlib import RES, city_label  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
@@ -106,6 +106,8 @@ def collect(pbf: Path):
                 return
             if t.get("place") in PLACE_TYPES:
                 places.append({"label": label, "alts": alts, "kind": "place", "subtype": t.get("place"), "geometry": c})
+            elif CITY_BLOCK in PLACE_TYPES and t.get("landuse") == "residential":
+                places.append({"label": label, "alts": alts, "kind": "place", "subtype": CITY_BLOCK, "geometry": c})
             k = poi_kind(t)
             if k:
                 pois.append({"label": label, "alts": alts, "kind": "poi", "subtype": k, "geometry": c})
@@ -183,6 +185,10 @@ def main():
     gdf["in_coverage"] = gdf["region"].notna()
     gdf = gdf[gdf["in_coverage"] & (gdf["subtype"].ne(CITY_BLOCK) | gdf["region"].eq(CITY))]
     main_city = gdf["label"].eq(CITY) & gdf["kind"].eq("place") & gdf["region"].eq(CITY)
+    own = gdf["kind"].eq("place") & gdf["region"].eq(CITY)
+    named = [city_label(x) if o else x for x, o in zip(gdf["label"], own)]
+    gdf["alts"] = [sorted({*a, n}) if n != x else a for a, n, x in zip(gdf["alts"], named, gdf["label"])]
+    gdf["label"] = named
     gdf["alts"] = [sorted({*a, *CITY_ALTS}) if m else a for a, m in zip(gdf["alts"], main_city)]
     long = gdf.drop(columns="geometry").explode("alts").rename(columns={"alts": "alt"})
     long = long[long["alt"].notna()]

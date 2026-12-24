@@ -314,6 +314,11 @@ export class Dataset {
     return { ...plain, metroName: name < 0 ? null : file.metroNames[name], noise: noise < 0 ? null : file.noiseKinds[noise] };
   }
 
+  private industry(file: FactsFile, i: number): { industry_m?: number } {
+    const m = file.facts.industry?.[i] ?? -1;
+    return m < 0 ? {} : { industry_m: m };
+  }
+
   explanations(file: FactsFile, i: number): string[] {
     const cfg = this.manifest.info.config;
     return explanationLines(this.facts(file, i), cfg.count_window_min, cfg.park_min_area_ha);
@@ -334,6 +339,7 @@ export class Dataset {
         is_residential: false,
         nonres: true,
         explanations: this.explanations(nonres.file, nonres.i),
+        ...this.industry(nonres.file, nonres.i),
         sources: this.manifest.info.sources,
         computed_at: this.manifest.info.computed_at,
         message: "Bura yaşayış ərazisi deyil, bal verilmir",
@@ -366,6 +372,7 @@ export class Dataset {
       components,
       missing_components: components.filter((c) => !c.available).map((c) => c.label),
       explanations: this.explanations(hit.chunk.file, hit.i),
+      ...this.industry(hit.chunk.file, hit.i),
       weights: weightsPct(w),
       sources: this.manifest.info.sources,
       computed_at: this.manifest.info.computed_at,

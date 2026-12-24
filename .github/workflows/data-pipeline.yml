@@ -39,6 +39,10 @@ on:
         description: "Sumqayıtı əhatəyə qat: 1, 0 (boş: config.yaml)"
         type: string
         default: ""
+      site_check:
+        description: "Commit-dən əvvəl saytı yeni data ilə yoxla: e2e, a11y, Lighthouse, fayl ölçüləri (+~10 dəq)"
+        type: boolean
+        default: false
       data_day:
         description: "Xam datanı bu günün cache-indən götür, yenisini yükləmə (YYYY-MM-DD)"
         type: string
@@ -319,11 +323,21 @@ jobs:
         if: inputs.effect_report
         run: uv run python pipeline/39_nonresidential.py "$RUNNER_TEMP/prev"
 
+      - name: 26 Sumqayıt report
+        if: inputs.sumqayit == '1'
+        run: |
+          uv run python pipeline/41_sumqayit_report.py "$RUNNER_TEMP/prev" | tee "$RUNNER_TEMP/sumqayit.md"
+          cat "$RUNNER_TEMP/sumqayit.md" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Tests
         run: pipeline/measure.sh pytest
 
       - name: 13 res 9 / res 10 report
         run: pipeline/measure.sh 13_res10_report
+
+      - name: Site check
+        if: inputs.site_check
+        run: web/scripts/site-check.sh
 
       - name: Upload results
         if: ${{ !cancelled() && github.event_name != 'schedule' && !inputs.commit }}

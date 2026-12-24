@@ -8,7 +8,8 @@ import { locative } from "@/lib/az";
 import { scoreColor } from "@/lib/colors";
 import { formatDate, num } from "@/lib/format";
 import { MEHELLE, neighboursOf, placesIn, raionOf, unitBySlug } from "@/lib/mehelle/data";
-import { borderText, countsText, description, heatText, intro, metroText, partText, reliabilityText, sides, sideText, title, type Side, type Unit } from "@/lib/mehelle/text";
+import { SUMQAYIT_SLUG } from "@/lib/region";
+import { baseOf, borderText, countsText, description, heatText, industryText, intro, metroText, partText, reliabilityText, sides, sideText, title, type Side, type Unit } from "@/lib/mehelle/text";
 import { COMPONENT_KEYS, COMPONENT_LABELS } from "@/lib/weights";
 
 export const ensureStatic = "navigation";
@@ -47,18 +48,19 @@ function Section({ id, heading, children }: { id: string; heading: string; child
 }
 
 function Components({ u }: { u: Unit }) {
+  const base = baseOf(u, MEHELLE);
   return (
     <ul className="space-y-3" data-testid="mehelle-components">
       {COMPONENT_KEYS.map((k, j) => {
         const own = u.components[j];
-        const city = MEHELLE.city.components[j];
+        const city = base.mean.components[j];
         return (
           <li key={k} data-component={k}>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="font-medium text-fg">{COMPONENT_LABELS[k]}</span>
               <span className="tnum text-fg">
                 {own === null ? "data yoxdur" : <strong>{Math.round(own)}</strong>}
-                {city !== null && <span className="ml-2 text-xs text-fg-muted">Bakı ortası {Math.round(city)}</span>}
+                {city !== null && <span className="ml-2 text-xs text-fg-muted">{base.name} {Math.round(city)}</span>}
               </span>
             </div>
             <div className="relative mt-1 h-2.5 rounded-full bg-surface-3" aria-hidden="true">
@@ -72,12 +74,12 @@ function Components({ u }: { u: Unit }) {
   );
 }
 
-function Sides({ items, none, testId }: { items: Side[]; none: string; testId: string }) {
+function Sides({ items, from, none, testId }: { items: Side[]; from: string; none: string; testId: string }) {
   if (!items.length) return <p className="text-sm text-fg-muted" data-testid={testId}>{none}</p>;
   return (
     <ul className="list-disc space-y-1 pl-5 text-sm text-fg" data-testid={testId}>
       {items.map((s) => (
-        <li key={s.key}>{sideText(s)}</li>
+        <li key={s.key}>{sideText(s, from)}</li>
       ))}
     </ul>
   );
@@ -104,6 +106,9 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
   const near = neighboursOf(u);
   const { strong, weak } = sides(u, MEHELLE);
   const heat = heatText(u);
+  const base = baseOf(u, MEHELLE);
+  const isCity = u.slug === SUMQAYIT_SLUG;
+  const industry = industryText(u);
   const crumbs = [
     { href: "/", label: "Xəritə" },
     { href: "/mehelle", label: "Məhəllələr" },
@@ -132,7 +137,7 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
             </Link>
             {isRaion && (
               <Link href={`/?uygun=raion:${u.slug.replace(/-rayonu$/, "")}`} prefetch={false} className="btn btn-secondary">
-                Bu rayonda uyğun yer tap
+                {isCity ? "Bu şəhərdə" : "Bu rayonda"} uyğun yer tap
               </Link>
             )}
           </div>
@@ -141,20 +146,20 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
         <Section id="components" heading="6 komponent">
           <Components u={u} />
           <p className="text-xs text-fg-muted">
-            Şaquli xətt Bakı ortasıdır: 12 rayonun bütün yaşayış hexagonları. Səs-küy və istilikdə yüksək bal daha sakit və daha sərin deməkdir.{heat && ` ${heat}`}
+            Şaquli xətt {base.name}dır: {base.mean === MEHELLE.city ? "12 rayonun" : "Sumqayıtın"} bütün yaşayış hexagonları. Səs-küy və istilikdə yüksək bal daha sakit və daha sərin deməkdir.{heat && ` ${heat}`}
           </p>
         </Section>
 
         <div className="grid gap-8 sm:grid-cols-2">
           <Section id="strong" heading="Güclü tərəflər">
-            <Sides items={strong} none={`Heç bir komponent Bakı ortasından ${MEHELLE.notable} və daha çox bal yüksək deyil.`} testId="mehelle-strong" />
+            <Sides items={strong} from={base.from} none={`Heç bir komponent ${base.from} ${MEHELLE.notable} və daha çox bal yüksək deyil.`} testId="mehelle-strong" />
           </Section>
           <Section id="weak" heading="Zəif tərəflər">
-            <Sides items={weak} none={`Heç bir komponent Bakı ortasından ${MEHELLE.notable} və daha çox bal aşağı deyil.`} testId="mehelle-weak" />
+            <Sides items={weak} from={base.from} none={`Heç bir komponent ${base.from} ${MEHELLE.notable} və daha çox bal aşağı deyil.`} testId="mehelle-weak" />
           </Section>
         </div>
 
-        <Section id="transport" heading="Metro, məktəb və market">
+        <Section id="transport" heading={u.bus ? "Nəqliyyat, məktəb və market" : "Metro, məktəb və market"}>
           <p className="text-sm text-fg" data-testid="mehelle-metro">
             {metroText(u)}
           </p>
@@ -162,6 +167,14 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
             {countsText(u, MEHELLE)}
           </p>
         </Section>
+
+        {industry && (
+          <Section id="industry" heading="Sənaye zonası və hava">
+            <p className="text-sm text-fg" data-testid="mehelle-industry">
+              {industry}
+            </p>
+          </Section>
+        )}
 
         {(u.parts || inside.length > 1) && (
           <Section id="parts" heading="Ən yaxşı və ən zəif hissə">
@@ -182,7 +195,7 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
         )}
 
         {near.length > 0 && (
-          <Section id="near" heading={isRaion ? "Yaxın rayonlar" : "Yaxın məhəllələr"}>
+          <Section id="near" heading={isCity || near.some((x) => x.slug === SUMQAYIT_SLUG) ? "Yaxın rayon və şəhərlər" : isRaion ? "Yaxın rayonlar" : "Yaxın məhəllələr"}>
             <UnitList units={near} testId="mehelle-near" />
           </Section>
         )}

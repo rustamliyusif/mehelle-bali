@@ -112,3 +112,7 @@ def reliability_rule(km2: float) -> dict:
     need = {lvl: {"min_buildings": max(1, round(rc[lvl]["min_buildings_km2"] * area)), "min_poi": max(1, round(rc[lvl]["min_poi_km2"] * area))}
             for lvl in ("high", "medium")}
     return {"k": k, "cells": disk_cells(k), "area_km2": area, **need}
+
+
+def city_label(label: str) -> str:
+    return next((v for k, v in CFG["places"]["city_labels"].items() if label.startswith(k)), label)

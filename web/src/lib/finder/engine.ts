@@ -1,7 +1,7 @@
 import { round1, type Weakest } from "../static/scoring.ts";
 import { COMPONENT_KEYS, type Weights } from "../weights.ts";
 import { cellKey } from "./cellKey.ts";
-import { atMost, DISTANCE_KEYS, isDistance, isMinute, LIMIT_KEYS, MINUTE_KEYS, SCORE_STEP, type ConditionKey, type DistanceKey, type FinderConfig, type LimitKey, type MinuteKey, type Rules } from "./rules.ts";
+import { atMost, DISTANCE_KEYS, effective, isDistance, isMinute, LIMIT_KEYS, MINUTE_KEYS, SCORE_STEP, type ConditionKey, type DistanceKey, type FinderConfig, type LimitKey, type MinuteKey, type Rules } from "./rules.ts";
 
 export interface FinderFile {
   child: string;
@@ -215,7 +215,8 @@ export class FinderEngine {
     return out;
   }
 
-  run(rules: Rules, w: Weights): FinderResult {
+  run(asked: Rules, w: Weights): FinderResult {
+    const rules = effective(asked);
     const conds = this.conditions(rules, w);
     const raions = new Set(this.raions.flatMap((r, i) => (rules.raions.includes(r.id) ? [i] : [])));
     const estimates = new Set(this.input.estimateLevels);

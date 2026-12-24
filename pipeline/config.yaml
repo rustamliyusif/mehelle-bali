@@ -291,6 +291,8 @@ overture:
 places:
   types: [city, town, village, suburb, quarter, neighbourhood, hamlet]
   city_types: [city_block]
+  city_landuse: "(Mikrorayon|qəsəbəsi)$"
+  city_labels: {Zeynalabdin Tağıyev: Hacı Zeynalabdin}
   exclude: [Bakı, Sumqayıt]
   generic_suffixes: [qesebesi, qesebe]
   lower_words: [Qəsəbəsi, Bağları, Massivi, Məhəlləsi, Yaşayış, Sahəsi]

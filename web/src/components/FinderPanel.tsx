@@ -6,7 +6,8 @@ import { FINDER } from "@/lib/finder/client";
 import type { Area, Reason } from "@/lib/finder/engine";
 import type { FinderReply } from "@/lib/finder/host";
 import { num } from "@/lib/format";
-import { DISTANCE_KEYS, hasRules, isDistance, isMinute, MINUTE_KEYS, NO_RULES, sameLimits, SCORE_KEYS, SCORE_STEP, withLimit, type ConditionKey, type DistanceKey, type LimitKey, type MinuteKey, type Rules, type ScoreKey } from "@/lib/finder/rules";
+import { DISTANCE_KEYS, effective, hasRules, isDistance, isMinute, MINUTE_KEYS, NO_RULES, onlySumqayit, sameLimits, SCORE_KEYS, SCORE_STEP, withLimit, type ConditionKey, type DistanceKey, type LimitKey, type MinuteKey, type Rules, type ScoreKey } from "@/lib/finder/rules";
+import { SUMQAYIT_SLUG } from "@/lib/region";
 import { COMPONENT_LABELS } from "@/lib/weights";
 import StateMessage from "./StateMessage";
 import { Skeleton } from "./Skeleton";
@@ -83,7 +84,7 @@ function softer(rules: Rules, key: ConditionKey, to: number | null): Rules {
   return withLimit(rules, key as LimitKey, to);
 }
 
-function MinuteRow({ k, value, onPick }: { k: MinuteKey; value: number | undefined; onPick: (v: number | null) => void }) {
+function MinuteRow({ k, value, off, onPick }: { k: MinuteKey; value: number | undefined; off?: string; onPick: (v: number | null) => void }) {
   const id = useId();
   return (
     <div className="flex items-center justify-between gap-2" role="group" aria-labelledby={id}>
@@ -92,15 +93,17 @@ function MinuteRow({ k, value, onPick }: { k: MinuteKey; value: number | undefin
       </span>
       <span className="flex gap-1">
         {FINDER.minutes.map((m) => {
-          const on = value === m;
+          const on = value === m && !off;
           return (
             <button
               key={m}
               type="button"
+              disabled={!!off}
+              aria-describedby={off}
               aria-pressed={on}
               aria-label={`${PLACE[k].to} ən çox ${m} dəqiqə`}
               onClick={() => onPick(on ? null : m)}
-              className={`tnum h-11 w-11 rounded-lg border text-sm font-medium ${on ? "border-accent bg-accent text-accent-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-2"}`}
+              className={`tnum h-11 w-11 rounded-lg border text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-accent bg-accent text-accent-fg" : "border-border-strong bg-surface text-fg hover:bg-surface-2"}`}
               data-testid={`finder-${k}-${m}`}
             >
               {m}
@@ -227,6 +230,7 @@ export default function FinderPanel({
   const results = useRef<HTMLHeadingElement>(null);
   const active = hasRules(rules);
   const raions = reply?.raions ?? [];
+  const noMetro = onlySumqayit(rules);
   const toggleRaion = (id: string) => onChange({ ...rules, raions: rules.raions.includes(id) ? rules.raions.filter((r) => r !== id) : [...rules.raions, id].sort() });
   const relax = active && reply?.cells === 0 ? reply.relax : null;
 
@@ -289,8 +293,20 @@ export default function FinderPanel({
       <section aria-label="Piyada vaxt" className="space-y-1.5">
         <h3 className="text-xs font-semibold text-fg-muted">Ən çox neçə dəqiqə piyada</h3>
         {MINUTE_KEYS.map((k) => (
-          <MinuteRow key={k} k={k} value={rules.limits[k]} onPick={(v) => onChange(withLimit(rules, k, v))} />
+          <MinuteRow key={k} k={k} value={rules.limits[k]} off={k === "metro" && noMetro ? "finder-no-metro" : undefined} onPick={(v) => onChange(withLimit(rules, k, v))} />
         ))}
+        {noMetro ? (
+          <p id="finder-no-metro" className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-fg" data-testid="finder-no-metro">
+            Yalnız Sumqayıt seçilib. Sumqayıtda metro yoxdur, ona görə metro şərti nəzərə alınmır{rules.limits.metro === undefined ? "" : ", qalan şərtlər işləyir"}.
+          </p>
+        ) : (
+          rules.limits.metro !== undefined &&
+          raions.some((r) => r.id === SUMQAYIT_SLUG) && (
+            <p className="text-2xs text-fg-muted" data-testid="finder-metro-note">
+              Metro şərti seçildiyi üçün Sumqayıt nəticələrə düşmür: orada metro yoxdur.
+            </p>
+          )
+        )}
         <p className="text-2xs text-fg-muted">Park sahəsi ən azı 0,5 ha olan parkdır. Dəqiqələr bal kartındakı ilə eynidir.</p>
       </section>
 
@@ -369,7 +385,7 @@ export default function FinderPanel({
                     Ən çox yer açan dəyişiklik: {conditionName(relax.key)}
                     {relax.from === null ? " ləğv edilsin" : relax.to === null ? ` şərti (${limitText(relax.key, relax.from)}) ləğv edilsin` : ` ${limitText(relax.key, relax.from)} → ${limitText(relax.key, relax.to)}${isMinute(relax.key) ? " dəq" : ""}`}. Onda {num(relax.opens)} hexagon uyğun olur.
                   </p>
-                  <button type="button" className="btn btn-primary btn-sm min-h-11" onClick={() => onChange(softer(rules, relax.key, relax.to))} data-testid="finder-relax">
+                  <button type="button" className="btn btn-primary btn-sm min-h-11" onClick={() => onChange(softer(effective(rules), relax.key, relax.to))} data-testid="finder-relax">
                     Bu şərti yumşalt
                   </button>
                 </>

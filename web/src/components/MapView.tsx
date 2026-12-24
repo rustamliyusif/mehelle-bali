@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import * as maplibregl from "maplibre-gl";
-import type { GeoJSONSource, Map as MLMap, MapMouseEvent } from "maplibre-gl";
+import type { GeoJSONSource, Map as MLMap, MapMouseEvent, MapOptions } from "maplibre-gl";
+import { AREAS, HAS_SUMQAYIT } from "@/lib/coverage";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { HexFeatureCollection, LatLon } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
@@ -60,7 +61,7 @@ function canHover(): boolean {
   return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 }
 
-export const BAKU_CENTER: [number, number] = [49.8671, 40.4093];
+const START: Pick<MapOptions, "center" | "zoom" | "bounds"> = HAS_SUMQAYIT ? { bounds: [49.58, 40.34, 50.0, 40.64] } : { center: [49.8671, 40.4093], zoom: 12 };
 if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const EMPTY: HexFeatureCollection = { type: "FeatureCollection", features: [], count: 0 };
 
@@ -317,8 +318,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
       map = new maplibregl.Map({
         container: containerRef.current,
         style: styleUrl(themeRef.current, baseRef.current),
-        center: BAKU_CENTER,
-        zoom: 12,
+        ...START,
         minZoom: 9,
         maxZoom: 17,
         attributionControl: false,
@@ -547,7 +547,7 @@ export default function MapView({ theme, basemap, hexes, showHexes, selected, ma
         data-testid="map"
         data-hexes={showHexes ? "1" : "0"}
         role="region"
-        aria-label="Bakı xəritəsi: balı görmək üçün klikləyin. Seçilmiş yerin məlumatı bal kartında oxunur."
+        aria-label={`${HAS_SUMQAYIT ? AREAS : "Bakı"} xəritəsi: balı görmək üçün klikləyin. Seçilmiş yerin məlumatı bal kartında oxunur.`}
       />
       <div className="map-crosshair pointer-events-none absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2" aria-hidden="true">
         <svg viewBox="0 0 24 24" className="h-8 w-8 text-fg">

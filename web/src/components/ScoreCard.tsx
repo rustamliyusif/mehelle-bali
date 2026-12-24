@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import type { AreaScore, ScoreResponse } from "@/lib/api";
 import { scoreColor } from "@/lib/colors";
-import { decimal, formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
+import { decimal, distance, formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
 import { componentInfo, summarize } from "@/lib/explain";
+import { AREAS } from "@/lib/coverage";
+import { AIR_TEXT } from "@/lib/region";
 import { useSaved } from "@/lib/saved";
 import StateMessage, { networkMessage } from "./StateMessage";
 import { ScoreCardSkeleton, Skeleton } from "./Skeleton";
@@ -164,7 +166,7 @@ export function NoScore({ data }: { data: ScoreResponse }) {
       <StateMessage
         kind="outside"
         title="Bu nöqtə əhatə xaricindədir"
-        body="Məhəllə Balı hazırda yalnız Bakı və Abşeron üçün hesablanır. Xəritədə rənglənmiş əraziyə klikləyin və ya ünvan axtarın."
+        body={`Məhəllə Balı hazırda yalnız ${AREAS} üçün hesablanır. Xəritədə rənglənmiş əraziyə klikləyin və ya ünvan axtarın.`}
       />
     );
   }
@@ -175,6 +177,15 @@ export function NoScore({ data }: { data: ScoreResponse }) {
       title="Burada yaşayış ərazisi yoxdur"
       body="Bu hexagonda yaşayış binası qeydə alınmayıb (sənaye, park, su və ya boş ərazi), ona görə bal verilmir. Yaxınlıqdakı rəngli hexagonu seçin."
     />
+  );
+}
+
+function IndustryNote({ m }: { m?: number }) {
+  if (m === undefined) return null;
+  return (
+    <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-pretty text-fg-muted" data-testid="industry-note">
+      Ən yaxın sənaye zonası: {m < 100 ? "100 m-dən yaxın" : `~${distance(m)}`} (düz xətlə). {AIR_TEXT} Bu məlumat bala daxil deyil.
+    </p>
   );
 }
 
@@ -429,6 +440,7 @@ export default function ScoreCard({
         </ul>
       )}
       {data.is_residential && <WeakestLine data={data} />}
+      <IndustryNote m={data.industry_m} />
       {data.missing_components && data.missing_components.length > 0 && (
         <p className="text-xs text-fg-muted">Data olmayan komponentlərin çəkisi qalanlara mütənasib paylanıb: {data.missing_components.join(", ")}.</p>
       )}

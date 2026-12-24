@@ -56,6 +56,7 @@ export interface ScoreResponse {
   resolution?: number;
   aggregated_from?: number;
   snap_m?: number;
+  industry_m?: number;
   mehelle?: MehelleLink;
   area?: AreaScore;
   place_pending?: boolean;

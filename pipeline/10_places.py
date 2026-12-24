@@ -17,7 +17,7 @@ from api.store import LEVELS, Store  # noqa: E402
 from api.text import normalize  # noqa: E402
 import slugs as registry  # noqa: E402
 from importlib import import_module  # noqa: E402
-from gridlib import CFG, UTM  # noqa: E402
+from gridlib import CFG, UTM, city_label  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
@@ -33,10 +33,14 @@ def collect(pbf: Path) -> gpd.GeoDataFrame:
     types = set(PC["types"]) | more
     rows = []
 
+    def block(tags) -> bool:
+        return bool(more) and tags.get("landuse") == "residential" and re.search(PC["city_landuse"], tags.get("name") or "") is not None
+
     def add(tags, geom, osm):
         name = tags.get("name:az") or tags.get("name")
-        if tags.get("place") in types and name and name.strip():
-            rows.append({"label": name.strip(), "type": tags.get("place"), "osm": osm, "geometry": geom})
+        kind = tags.get("place") if tags.get("place") in types else PC["city_types"][0]
+        if name and name.strip():
+            rows.append({"label": name.strip(), "type": kind, "osm": osm, "geometry": geom})
 
     class H(osmium.SimpleHandler):
         def node(self, n):
@@ -44,7 +48,7 @@ def collect(pbf: Path) -> gpd.GeoDataFrame:
                 add(n.tags, wkb.loads(fab.create_point(n), hex=True), f"n{n.id}")
 
         def area(self, a):
-            if a.tags.get("place") not in types:
+            if a.tags.get("place") not in types and not block(a.tags):
                 return
             try:
                 add(a.tags, wkb.loads(fab.create_multipolygon(a), hex=True), f"{'w' if a.from_way() else 'r'}{a.orig_id()}")
@@ -54,7 +58,9 @@ def collect(pbf: Path) -> gpd.GeoDataFrame:
     H().apply_file(str(pbf), locations=True, idx="flex_mem")
     g = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
     if more:
-        g = g[~g["type"].isin(more) | g.representative_point().within(fetch.sumqayit().geometry["label"])].reset_index(drop=True)
+        own = g.representative_point().within(fetch.sumqayit().geometry["label"])
+        g["label"] = [city_label(x) if o else x for x, o in zip(g["label"], own)]
+        g = g[~g["type"].isin(more) | own].reset_index(drop=True)
     return g
 
 

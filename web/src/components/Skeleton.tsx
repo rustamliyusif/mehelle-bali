@@ -4,7 +4,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
 
 export function ScoreCardSkeleton() {
   return (
-    <div className="space-y-4" data-testid="score-skeleton" aria-busy="true" aria-label="Bal yüklənir">
+    <div className="space-y-4" data-testid="score-skeleton" role="status" aria-busy="true" aria-label="Bal yüklənir">
       <div className="flex items-start gap-4">
         <Skeleton className="h-24 w-24 rounded-full" />
         <div className="flex-1 space-y-2 pt-2">
@@ -54,7 +54,7 @@ export function MapLayerSkeleton() {
 
 export function MapSkeleton() {
   return (
-    <div className="absolute inset-0 overflow-hidden bg-surface-2" data-testid="map-skeleton" aria-busy="true" aria-label="Xəritə yüklənir">
+    <div className="absolute inset-0 overflow-hidden bg-surface-2" data-testid="map-skeleton" role="status" aria-busy="true" aria-label="Xəritə yüklənir">
       <div className="skeleton absolute inset-0 rounded-none opacity-60" />
       <div className="absolute inset-0 flex items-center justify-center">
         <span className="spinner" aria-hidden="true" />

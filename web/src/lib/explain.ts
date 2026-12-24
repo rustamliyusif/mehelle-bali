@@ -1,5 +1,6 @@
 import type { Component, ScoringConfig } from "./api";
 import { pct } from "./config";
+import { HAS_SUMQAYIT } from "./coverage";
 import { COMPONENT_LABELS, type ComponentKey } from "./weights";
 
 export interface ComponentInfo {
@@ -18,7 +19,7 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
     case "transport":
       return {
         measures: "Ən yaxın metro girişinə və avtobus dayanacağına piyada vaxt.",
-        how: `Vaxt OSM piyada şəbəkəsi üzrə hesablanır. Bal = 100·e^(−t/τ), τ: metro ${t.metro} dəq, avtobus ${t.bus_stop} dəq. Avtobus balı ${c.bus_factor} əmsalı ilə vurulur, ikisindən yüksəyi götürülür.`,
+        how: `Vaxt OSM piyada şəbəkəsi üzrə hesablanır. Bal = 100·e^(−t/τ), τ: metro ${t.metro} dəq, avtobus ${t.bus_stop} dəq. Avtobus balı ${c.bus_factor} əmsalı ilə vurulur, ikisindən yüksəyi götürülür.${HAS_SUMQAYIT ? " Sumqayıtda metro yoxdur, orada yalnız avtobus sayılır." : ""}`,
       };
     case "education":
       return {

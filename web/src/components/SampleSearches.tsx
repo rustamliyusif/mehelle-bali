@@ -1,6 +1,8 @@
 "use client";
 
-export const SAMPLE_QUERIES = ["28 May", "Nərimanov", "Xırdalan"] as const;
+import { HAS_SUMQAYIT } from "@/lib/coverage";
+
+export const SAMPLE_QUERIES = ["28 May", "Nərimanov", "Xırdalan", ...(HAS_SUMQAYIT ? ["Sumqayıt"] : [])];
 
 export default function SampleSearches({ onPick, busy, hasMap = true }: { onPick: (q: string) => void; busy: string | null; hasMap?: boolean }) {
   return (

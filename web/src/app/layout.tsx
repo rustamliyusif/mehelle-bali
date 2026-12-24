@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { THEME_SCRIPT, ThemeProvider } from "@/lib/theme";
 import { THEME_COLOR } from "@/styles/tokens";
 import { ToastProvider } from "@/lib/toast";
+import { HAS_SUMQAYIT } from "@/lib/coverage";
 import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import PwaRegister from "@/components/PwaRegister";
 import "./globals.css";
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   authors: [{ name: AUTHOR }],
   creator: AUTHOR,
-  keywords: ["Bakı", "mənzil", "məhəllə", "kirayə", "metro", "məktəb", "yaşıllıq", "səs-küy", "OpenStreetMap"],
+  keywords: ["Bakı", ...(HAS_SUMQAYIT ? ["Sumqayıt"] : []), "mənzil", "məhəllə", "kirayə", "metro", "məktəb", "yaşıllıq", "səs-küy", "OpenStreetMap"],
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",

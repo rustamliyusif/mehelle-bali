@@ -285,6 +285,7 @@ def server_data(store: Store) -> dict:
 
     units, own, mine = neighbourhoods(store, *places())
     w.plain("mehelle.json", dump(units))
+    w.plain("coverage.json", dump({"sumqayit": F.NO_METRO in store.regions.names}))
     w.plain("redirects.json", dump(slugs.redirects(slugs.load())))
     rows = np.flatnonzero(store.residential)
     code = dict(zip(rows.tolist(), own))

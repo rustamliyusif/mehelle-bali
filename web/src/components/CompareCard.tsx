@@ -9,6 +9,7 @@ import StateMessage, { networkMessage } from "./StateMessage";
 import Radar from "./Radar";
 import { Skeleton } from "./Skeleton";
 
+import { NO_METRO_TEXT } from "@/lib/region";
 import { CMP_TAGS, CMP_TONES } from "@/lib/compare";
 
 function compScore(d: ScoreResponse | null, k: ComponentKey | "final"): number | null {
@@ -94,7 +95,7 @@ export default function CompareCard({
       <div className="space-y-4" data-testid={points.length ? "compare-loading" : undefined}>
         {header}
         {points.length > 0 && loading && (
-          <div className="grid grid-cols-3 gap-3" aria-busy="true" aria-label="Müqayisə yüklənir">
+          <div className="grid grid-cols-3 gap-3" role="status" aria-busy="true" aria-label="Müqayisə yüklənir">
             {points.map((_, i) => (
               <Skeleton key={i} className="h-24" />
             ))}
@@ -103,6 +104,7 @@ export default function CompareCard({
       </div>
     );
   }
+  const noMetro = data.flatMap((d, i) => (d?.explanations?.includes(NO_METRO_TEXT) ? [CMP_TAGS[i]] : []));
   const rows: (ComponentKey | "final")[] = ["final", ...COMPONENT_KEYS];
   const scored = data.map((d, i) => ({ d, i })).filter((x) => x.d && x.d.is_residential);
   return (
@@ -179,6 +181,11 @@ export default function CompareCard({
           </tbody>
         </table>
       </div>
+      {noMetro.length > 0 && (
+        <p className="text-xs text-fg-muted" data-testid="compare-no-metro">
+          {noMetro.join(", ")}: {NO_METRO_TEXT}.
+        </p>
+      )}
       {data.some((d) => d && !d.is_residential) && (
         <p className="text-xs text-fg-muted">Bəzi nöqtələr yaşayış ərazisi deyil və ya əhatə xaricindədir, onlar üçün bal yoxdur.</p>
       )}

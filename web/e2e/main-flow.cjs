@@ -9,6 +9,8 @@ const ONBOARDED = () => localStorage.setItem("mehelle-bali:onboarded", "1");
 
 const subText = async (p) => (await p.textContent('[data-testid="place-subtitle"]')).replace(/\u00a0/g, " ");
 
+const CITY = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/coverage.json"), "utf8")).sumqayit;
+const NO_METRO = "Sumqayıtda metro yoxdur, bal avtobus dayanacağına görə hesablanır";
 const API_MODE = process.env.E2E_DATA_MODE === "api";
 const BACKEND = /onrender\.com|:8000\//;
 const backendCalls = [];
@@ -792,7 +794,7 @@ async function finder(browser, errors) {
   await page.keyboard.press("f");
   await ready();
   assert(files.length === 1, "süzgəc: F qısayolu paneli açır, dəqiqələr faylı bir dəfə yüklənir");
-  assert((await page.locator('[data-testid^="finder-raion-"]').count()) === 13 && !(await page.isVisible('[data-testid="finder-results"]')), "süzgəc: 13 ərazi seçimi var, şərtsiz nəticə göstərilmir");
+  assert((await page.locator('[data-testid^="finder-raion-"]').count()) === (CITY ? 14 : 13) && !(await page.isVisible('[data-testid="finder-results"]')), "süzgəc: bütün ərazilərin seçimi var, şərtsiz nəticə göstərilmir");
   await page.click('[data-testid="finder-profile-carfree"]');
   await settled();
   const all = await count();
@@ -1025,6 +1027,96 @@ async function screenshots(browser) {
   }
 }
 
+async function sumqayit(browser, errors) {
+  const pages = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/mehelle.json"), "utf8")).items;
+  const center = pages.find((u) => u.slug === "sumqayit").center;
+  const jobs = ["light", "dark"].flatMap((theme) => [[375, 812], [1024, 768], [1440, 900]].map(([width, height]) => ({ theme, width, height })));
+  const run = async ({ theme, width, height }) => {
+    const at = `sumqayıt (${width}, ${theme})`;
+    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce", hasTouch: width < 768, isMobile: width < 768 });
+    await ctx.addInitScript(ONBOARDED);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => errors.push(e.message));
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+    await page.goto(BASE);
+    await mapIdle(page);
+    const boxes = await page.locator('[data-testid^="sample-"]').evaluateAll((n) => n.map((x) => x.getBoundingClientRect()).map((r) => [r.left, r.right, r.height]));
+    assert(boxes.length === 4 && boxes.every(([l, r, h]) => l >= 0 && r <= width && h >= 44) && !(await wide()), `${at}: 4 nümunə düyməsi ekrana sığır`);
+    await page.click('[data-testid="sample-Sumqayıt"]');
+    await page.waitForSelector('[data-testid="score-card"][aria-busy="false"]', { timeout: 30000 });
+    assert((await page.textContent("#score-title")).trim() === "Sumqayıt", `${at}: nümunə düyməsi Sumqayıtı açır`);
+    await page.goto(`${BASE}/?lat=${center[0]}&lon=${center[1]}`);
+    await page.waitForSelector('[data-testid="place-subtitle"]', { state: "attached", timeout: 30000 });
+    const sub = await subText(page);
+    assert(sub.endsWith("Sumqayıt") && !/Bakı|Abşeron/.test(sub), `${at}: bal kartında region Sumqayıtdır (${sub})`);
+    const card = await page.textContent('[data-testid="score-card"]');
+    assert(card.includes(NO_METRO) && !card.includes("metrosuna") && (await page.locator('[data-testid="metro-line"]').count()) === 0, `${at}: metro sətri yoxdur, səbəbi yazılıb`);
+    const note = await page.textContent('[data-testid="industry-note"]');
+    assert(note.includes("Hava keyfiyyəti ölçülmür") && note.includes("bala daxil deyil"), `${at}: sənaye və hava məlumatı neytraldır`);
+    await page.goto(`${BASE}/?cmp=40.379862,49.848636;${center.join()}`);
+    await page.waitForSelector('[data-testid="compare-no-metro"]', { state: "attached", timeout: 30000 });
+    assert((await page.textContent('[data-testid="compare-no-metro"]')).trim() === `B: ${NO_METRO}.`, `${at}: Bakı ilə müqayisədə metro qeydi yalnız Sumqayıtdadır`);
+    await page.goto(`${BASE}/mehelle/sumqayit`);
+    const intro = await page.textContent('[data-testid="mehelle-intro"]');
+    assert(intro.startsWith("Sumqayıtda orta") && intro.includes("Bakı ortası") && !(await wide()), `${at}: şəhər səhifəsi Bakı ortası ilə müqayisə edir`);
+    await ctx.close();
+  };
+  await Promise.all([0, 1].map(async () => {
+    while (jobs.length) await run(jobs.shift());
+  }));
+
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const u of pages.filter((x) => x.raion === "sumqayit" && x.kind === "place")) {
+    await page.goto(`${BASE}/mehelle/${u.slug}`);
+    const text = await page.textContent("main");
+    assert(text.includes("Sumqayıt ortası") && text.includes(NO_METRO) && text.includes("Hava keyfiyyəti ölçülmür"), `sumqayıt: ${u.label} səhifəsi Sumqayıt ortası ilə müqayisə edir`);
+  }
+  for (const slug of ["sumqayit", pages.find((x) => x.raion === "sumqayit" && x.kind === "place").slug]) {
+    await page.goto(`${BASE}/mehelle/${slug}`);
+    const og = await page.request.get(new URL(new URL(await page.getAttribute('meta[property="og:image"]', "content")).pathname, BASE).href);
+    assert(og.ok() && og.headers()["content-type"] === "image/png", `sumqayıt: ${slug} OG şəkli açılır`);
+  }
+  for (const q of ["sumqayit", "Сумгаит", "sumgait"]) {
+    const { results } = await (await page.request.get(`${BASE}/api/search?q=${encodeURIComponent(q)}`)).json();
+    assert(results[0].label === "Sumqayıt" && results[0].region === "Sumqayıt", `sumqayıt: «${q}» yazılışı şəhəri tapır`);
+  }
+  const png = await page.request.get(`${BASE}/api/card?lat=${center[0]}&lon=${center[1]}`);
+  assert(png.ok() && png.headers()["content-type"] === "image/png", "sumqayıt: bal kartının PNG-si açılır");
+  await page.goto(`${BASE}/?lat=41.2&lon=48.0`);
+  await page.waitForSelector('[data-testid="score-card"]');
+  assert((await page.textContent('[data-testid="score-card"]')).includes("yalnız Bakı, Abşeron və Sumqayıt üçün"), "sumqayıt: əhatədən kənar mesajı üç ərazini sayır");
+  await ctx.close();
+}
+
+async function sumqayitFinder(browser, errors) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const settled = async () => {
+    await page.waitForTimeout(200);
+    await page.waitForSelector('[data-testid="finder"][data-ready="1"]', { timeout: 30000 });
+  };
+  const count = async () => Number((await page.textContent('[data-testid="finder-count"]')).match(/\(([\d\s\u00a0]+) hexagon/)?.[1].replace(/\D/g, "") ?? -1);
+  await page.goto(`${BASE}/?uygun=raion:sumqayit`);
+  await settled();
+  assert(await page.isDisabled('[data-testid="finder-metro-15"]'), "sumqayıt süzgəci: metro düymələri sönülüdür");
+  assert((await page.textContent('[data-testid="finder-no-metro"]')).includes("Sumqayıtda metro yoxdur"), "sumqayıt süzgəci: səbəb yazılıb");
+  for (const id of ["student", "carfree"]) {
+    await page.click(`[data-testid="finder-profile-${id}"]`);
+    await settled();
+    assert((await count()) > 0, `sumqayıt süzgəci: «${id}» profili metrosuz işləyir (${await count()} hexagon)`);
+    assert(!(await page.textContent('[data-testid="finder-why"] >> nth=0')).includes("metroya"), `sumqayıt süzgəci: «${id}» nəticəsində metro səbəbi yoxdur`);
+  }
+  await page.click('[data-testid="finder-raion-nesimi"]');
+  await settled();
+  assert(!(await page.isDisabled('[data-testid="finder-metro-15"]')) && (await page.isVisible('[data-testid="finder-metro-note"]')), "sumqayıt süzgəci: Bakı rayonu əlavə olunanda metro şərti qayıdır");
+  await ctx.close();
+}
+
 async function heatEstimate(browser, errors) {
   const page = await browser.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
@@ -1113,7 +1205,7 @@ async function areaSearch(browser, errors) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [search, finder, heatEstimate, nonresidential, areaSearch, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [...(CITY ? [sumqayit, sumqayitFinder] : []), search, finder, heatEstimate, nonresidential, areaSearch, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

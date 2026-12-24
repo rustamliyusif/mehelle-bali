@@ -4,6 +4,7 @@ import { ImageResponse } from "next/og";
 import { API_URL, type ScoreResponse } from "./api";
 import { scoreColor, textOn } from "./colors";
 import { formatDate, locationSubtitle, locationTitle } from "./format";
+import { AREAS, HAS_SUMQAYIT } from "./coverage";
 import { DATA_MODE } from "./dataMode";
 import { pointFrom } from "./server/params";
 import { scoreAt } from "./server/score";
@@ -144,7 +145,7 @@ export async function renderCard(data: ScoreResponse | null, name?: string | nul
   ) : (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", gap: 20 }}>
       <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color: INK, lineHeight: 1.1 }}>
-        {data ? locationTitle(data, name) : "Bakı məhəllələrinin şəffaf balı"}
+        {data ? locationTitle(data, name) : `${HAS_SUMQAYIT ? AREAS : "Bakı"} məhəllələrinin şəffaf balı`}
       </div>
       <div style={{ display: "flex", fontSize: 32, color: MUTED }}>
         Nəqliyyat, təhsil, gündəlik ehtiyac, yaşıllıq, səs-küy və istilik: istənilən ünvan üçün 0–100 arası bal, açıq datadan.

@@ -106,7 +106,8 @@ needs_data = pytest.mark.skipif(not (OUT / "summary.json").exists(), reason="dat
 
 @needs_data
 def test_enriched_covers_the_same_hexes_and_baseline_matches_live():
-    live = pd.read_parquet(ROOT / "data" / "processed" / "06_final.parquet", columns=["h3_id", "is_residential", "final_score"])
+    live = pd.read_parquet(ROOT / "data" / "processed" / "06_final.parquet", columns=["h3_id", "region", "is_residential", "final_score"])
+    live = live[live["region"].ne("Sumqayıt")]
     layers = pd.read_parquet(OUT / "hex_layers.parquet")
     sim = pd.read_parquet(OUT / "hex_simulation.parquet")
     assert layers["h3_id"].is_unique and sim["h3_id"].is_unique

@@ -16,7 +16,7 @@ from shapely import wkb
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "pipeline"))
-from gridlib import RES  # noqa: E402
+from gridlib import RES, city_label  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed"
@@ -75,6 +75,8 @@ def collect(pbf: Path):
         label = label_of(tags)
         if not label:
             return
+        if CITY and tags.get("place") and CITY_AREA.contains(pt):
+            label = city_label(label)
         if CITY and tags.get("place") == "city_block" and CITY_AREA.contains(pt):
             add("place", "neighbourhood", label, geom, region_tag(tags))
             return

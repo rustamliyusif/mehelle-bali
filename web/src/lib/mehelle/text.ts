@@ -1,4 +1,5 @@
 import { locative } from "../az.ts";
+import { AIR_TEXT, NO_METRO_TEXT, SUMQAYIT_SLUG } from "../region.ts";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "../weights.ts";
 
 export interface Averages {
@@ -28,6 +29,8 @@ export interface Unit extends Averages {
   heat_est?: number;
   levels: Record<"low" | "medium" | "high", number>;
   metro: { share: number; name: string; min?: number; mean?: number; km?: number };
+  bus?: { share: number; mean?: number };
+  industry?: { median_m: number; within_km: number };
   parts: [Part, Part] | null;
   center: [number, number];
   neighbours: string[];
@@ -42,6 +45,7 @@ export interface MehelleFile {
   max_low_share: number;
   methods?: string[];
   city: Averages;
+  sumqayit?: Averages;
   items: Unit[];
 }
 
@@ -65,10 +69,22 @@ export function componentName(key: ComponentKey): string {
   return COMPONENT_LABELS[key].toLocaleLowerCase("az");
 }
 
-export function sides(u: Averages, f: MehelleFile): { strong: Side[]; weak: Side[] } {
+export interface Base {
+  name: string;
+  from: string;
+  mean: Averages;
+}
+
+export function baseOf(u: Unit, f: MehelleFile): Base {
+  if (f.sumqayit && u.kind === "place" && u.raion === SUMQAYIT_SLUG) return { name: "Sumqayıt ortası", from: "Sumqayıt ortasından", mean: f.sumqayit };
+  return { name: "Bakı ortası", from: "Bakı ortasından", mean: f.city };
+}
+
+export function sides(u: Unit, f: MehelleFile): { strong: Side[]; weak: Side[] } {
+  const base = baseOf(u, f).mean;
   const all = COMPONENT_KEYS.flatMap((key, j) => {
     const own = u.components[j];
-    const mean = f.city.components[j];
+    const mean = base.components[j];
     if (own === null || mean === null) return [];
     return [{ key, score: Math.round(own), city: Math.round(mean), diff: Math.round(own) - Math.round(mean) }];
   });
@@ -78,22 +94,40 @@ export function sides(u: Averages, f: MehelleFile): { strong: Side[]; weak: Side
   };
 }
 
-export function versus(own: number, city: number): string {
-  const d = Math.round(own) - Math.round(city);
-  if (d === 0) return "Bakı ortası ilə eynidir";
-  return `Bakı ortasından ${Math.abs(d)} bal ${d > 0 ? "yüksəkdir" : "aşağıdır"}`;
+export function versus(u: Unit, f: MehelleFile): string {
+  const b = baseOf(u, f);
+  const d = Math.round(u.score) - Math.round(b.mean.score);
+  if (d === 0) return `${b.name} ilə eynidir`;
+  return `${b.from} ${Math.abs(d)} bal ${d > 0 ? "yüksəkdir" : "aşağıdır"}`;
 }
 
 export function intro(u: Unit, f: MehelleFile): string {
   const range = Math.round(u.min) === Math.round(u.max) ? "" : ` Ərazinin ayrı-ayrı hissələrində bal ${Math.round(u.min)} ilə ${Math.round(u.max)} arasında dəyişir.`;
-  return `${locative(u.label)} orta Məhəllə Balı 100 üzərindən ${Math.round(u.score)} baldır. Bu, ${versus(u.score, f.city.score)} (${Math.round(f.city.score)} bal).${range}`;
+  const b = baseOf(u, f);
+  const baku = b.mean === f.city ? "" : ` Bakı ortası ${Math.round(f.city.score)} baldır.`;
+  return `${locative(u.label)} orta Məhəllə Balı 100 üzərindən ${Math.round(u.score)} baldır. Bu, ${versus(u, f)} (${Math.round(b.mean.score)} bal).${baku}${range}`;
 }
 
-export function sideText(s: Side): string {
-  return `${COMPONENT_LABELS[s.key]}: ${s.score} bal, Bakı ortasından ${Math.abs(s.diff)} bal ${s.diff > 0 ? "yüksək" : "aşağı"}`;
+export function sideText(s: Side, from: string): string {
+  return `${COMPONENT_LABELS[s.key]}: ${s.score} bal, ${from} ${Math.abs(s.diff)} bal ${s.diff > 0 ? "yüksək" : "aşağı"}`;
+}
+
+export function busText(u: Unit): string {
+  const b = u.bus;
+  if (!b || b.mean === undefined) return "Avtobus dayanacağına 60 dəqiqə ərzində piyada çatmaq olmur.";
+  const note = b.share < 0.995 ? ` Orta vaxt dayanacağa 60 dəqiqə ərzində çatan hexagonlar üzrədir (${percent(b.share)}).` : "";
+  return `Avtobus dayanacağına orta hesabla ${Math.max(1, Math.round(b.mean))} dəqiqə piyada.${note}`;
+}
+
+export function industryText(u: Unit): string | null {
+  if (!u.industry) return null;
+  const { median_m: m, within_km: near } = u.industry;
+  const far = m < 100 ? "100 m-dən azdır" : m < 1000 ? `${m} metrdir` : `${decimal(m / 1000)} kilometrdir`;
+  return `Ən yaxın sənaye zonasına düz xətlə məsafənin medianı ${far}${near >= 0.01 ? `, hexagonların ${percent(near)}-i 1 kilometrdən yaxındadır` : ""}. OpenStreetMap-də sənaye kimi işarələnən ərazilərə anbar və ofislər də düşür. ${AIR_TEXT} Bu məlumat bala daxil deyil.`;
 }
 
 export function metroText(u: Unit): string {
+  if (u.bus) return `${NO_METRO_TEXT}. ${busText(u)}`;
   const m = u.metro;
   if (m.min === undefined || m.mean === undefined) {
     return `Metroya 60 dəqiqə ərzində piyada çatmaq olmur. Ən yaxın stansiya: ${m.name}, ərazinin mərkəzindən düz xətlə ${decimal(m.km ?? 0)} km.`;
@@ -104,8 +138,9 @@ export function metroText(u: Unit): string {
   return `Ən yaxın stansiya: ${m.name}, ${time}.${note}`;
 }
 
-export function countsText(u: Averages, f: MehelleFile): string {
-  return `15 dəqiqəlik piyada məsafədə orta hesabla ${decimal(u.schools)} məktəb və ${decimal(u.markets)} market var. Bakı ortası: ${decimal(f.city.schools)} məktəb və ${decimal(f.city.markets)} market.`;
+export function countsText(u: Unit, f: MehelleFile): string {
+  const b = baseOf(u, f);
+  return `15 dəqiqəlik piyada məsafədə orta hesabla ${decimal(u.schools)} məktəb və ${decimal(u.markets)} market var. ${b.name}: ${decimal(b.mean.schools)} məktəb və ${decimal(b.mean.markets)} market.`;
 }
 
 export function streetName(s: string): string {
@@ -117,6 +152,9 @@ export function partText(p: Part): string {
 }
 
 export function borderText(u: Unit, f: MehelleFile): string {
+  if (u.slug === SUMQAYIT_SLUG) {
+    return "Sərhəd OpenStreetMap-dəki inzibati sərhədə əsaslanır, Corat və Hacı Zeynalabdin qəsəbələri daxildir. geoBoundaries sərhədindən fərqlənən yerlərdə kənarlar təxminidir.";
+  }
   if (u.kind === "raion") {
     return u.slug === "abseron-rayonu"
       ? "Sərhəd geoBoundaries inzibati sərhədidir. Bakı ilə sərhəddə qalan hexagonlar ən yaxın OpenStreetMap yerinə görə bölünüb, ona görə kənarlar təxminidir."
@@ -149,8 +187,9 @@ export function title(u: Unit, raion: string): string {
 
 export function description(u: Unit, f: MehelleFile): string {
   const { strong, weak } = sides(u, f);
-  const brief = (name: string, s?: Side) => (s ? ` ${name} tərəf: ${componentName(s.key)} (${s.score}, Bakı ortası ${s.city}).` : "");
-  const metro = u.metro.mean === undefined || u.metro.share < 0.5 ? "" : ` Metro ${u.metro.name}: orta hesabla ${Math.round(u.metro.mean)} dəqiqə piyada.`;
-  const text = `${u.label}: orta Məhəllə Balı ${Math.round(u.score)}, Bakı ortası ${Math.round(f.city.score)}.${brief("Güclü", strong[0])}${brief("Zəif", weak[0])}${metro}`;
+  const b = baseOf(u, f);
+  const brief = (name: string, s?: Side) => (s ? ` ${name} tərəf: ${componentName(s.key)} (${s.score}, ${b.name} ${s.city}).` : "");
+  const metro = u.bus ? ` ${busText(u)}` : u.metro.mean === undefined || u.metro.share < 0.5 ? "" : ` Metro ${u.metro.name}: orta hesabla ${Math.round(u.metro.mean)} dəqiqə piyada.`;
+  const text = `${u.label}: orta Məhəllə Balı ${Math.round(u.score)}, ${b.name} ${Math.round(b.mean.score)}.${brief("Güclü", strong[0])}${brief("Zəif", weak[0])}${metro}`;
   return text.length > 130 ? text : `${text} Məktəb, market, yaşıllıq və səs-küy açıq datadan hesablanıb.`;
 }

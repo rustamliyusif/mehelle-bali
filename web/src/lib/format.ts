@@ -58,6 +58,10 @@ export function decimal(v: number): string {
   return v.toFixed(1).replace(".", ",");
 }
 
+export function distance(m: number): string {
+  return m < 1000 ? `${m} m` : `${decimal(m / 1000).replace(/,0$/, "")} km`;
+}
+
 export function placeKey(p: { lat: number; lon: number }): string {
   return `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
 }

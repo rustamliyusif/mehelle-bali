@@ -3,6 +3,8 @@ import Footer from "@/components/Footer";
 import MehelleList from "@/components/mehelle/MehelleList";
 import { Breadcrumbs } from "@/components/mehelle/parts";
 import PageHeader from "@/components/PageHeader";
+import { AREAS } from "@/lib/coverage";
+import { SUMQAYIT_SLUG } from "@/lib/region";
 import { formatDate, num } from "@/lib/format";
 import { MEHELLE, placesIn } from "@/lib/mehelle/data";
 import { percent } from "@/lib/mehelle/text";
@@ -10,8 +12,10 @@ import { percent } from "@/lib/mehelle/text";
 const row = ({ slug, label, score }: { slug: string; label: string; score: number }) => ({ slug, label, score });
 const GROUPS = MEHELLE.items.filter((u) => u.kind === "raion").map((u) => ({ raion: row(u), places: placesIn(u.slug).map(row) }));
 const PLACES = MEHELLE.items.filter((u) => u.kind === "place").length;
-const DESCRIPTION = `Bakı və Abşeronun ${GROUPS.length} rayonu və ${PLACES} məhəlləsi üzrə orta bal: nəqliyyat, təhsil, gündəlik ehtiyac, yaşıllıq, səs-küy və istilik. Açıq data əsasında.`;
-const TITLE = "Bakı məhəllələri və rayonları: orta ballar — Məhəllə Balı";
+const RAIONS = GROUPS.filter((g) => g.raion.slug !== SUMQAYIT_SLUG).length;
+const DESCRIPTION = `${MEHELLE.sumqayit ? `Bakı və Abşeronun ${RAIONS} rayonu, Sumqayıt şəhəri` : `Bakı və Abşeronun ${RAIONS} rayonu`} və ${PLACES} məhəlləsi üzrə orta bal: nəqliyyat, təhsil, gündəlik ehtiyac, yaşıllıq, səs-küy və istilik. Açıq data əsasında.`;
+const HEADING = MEHELLE.sumqayit ? `${AREAS} məhəllələri` : "Bakı məhəllələri və rayonları";
+const TITLE = `${HEADING}: orta ballar — Məhəllə Balı`;
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -28,9 +32,10 @@ export default function MehelleIndex() {
       <main id="main" className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-6">
         <Breadcrumbs items={[{ href: "/", label: "Xəritə" }, { href: "/mehelle", label: "Məhəllələr" }]} />
         <div className="space-y-3">
-          <h1 className="text-3xl font-bold text-fg">Bakı məhəllələri və rayonları</h1>
+          <h1 className="text-3xl font-bold text-fg">{HEADING}</h1>
           <p className="text-base text-fg-muted">
             Hər yerin balı onun yaşayış hexagonlarının orta balıdır. Bakı ortası {Math.round(MEHELLE.city.score)} baldır ({num(MEHELLE.city.cells)} hexagon, 12 rayon).
+            {MEHELLE.sumqayit && ` Sumqayıt ortası ${Math.round(MEHELLE.sumqayit.score)} baldır (${num(MEHELLE.sumqayit.cells)} hexagon).`}
           </p>
         </div>
         <MehelleList groups={GROUPS} />

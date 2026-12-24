@@ -1,3 +1,5 @@
+import { SUMQAYIT_SLUG } from "../region.ts";
+
 export const MINUTE_KEYS = ["metro", "bus", "school", "kindergarten", "market", "pharmacy", "clinic", "park", "university", "hospital"] as const;
 export const DISTANCE_KEYS = ["sea", "industry"] as const;
 export const SCORE_KEYS = ["quiet", "green", "heat", "min"] as const;
@@ -57,6 +59,14 @@ function allowed(k: LimitKey, v: number, config: FinderConfig): boolean {
 
 export function hasRules(r: Rules): boolean {
   return Object.keys(r.limits).length > 0 || r.raions.length > 0 || r.hideEstimates;
+}
+
+export function onlySumqayit(r: Rules): boolean {
+  return r.raions.length === 1 && r.raions[0] === SUMQAYIT_SLUG;
+}
+
+export function effective(r: Rules): Rules {
+  return onlySumqayit(r) && r.limits.metro !== undefined ? withLimit(r, "metro", null) : r;
 }
 
 export function withLimit(r: Rules, k: LimitKey, v: number | null): Rules {
