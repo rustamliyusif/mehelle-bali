@@ -1,6 +1,6 @@
 # 05 — Peyk qatları: NDVI və LST
 
-- Hesablama tarixi (UTC): 2026-12-25T00:46:22+00:00
+- Hesablama tarixi (UTC): 2026-12-25T09:30:00+00:00
 - Mənbə: Microsoft Planetary Computer STAC API (`https://planetarycomputer.microsoft.com/api/stac/v1`), `pystac-client` + `planetary-computer` (anonim SAS token), yükləmə `odc-stac`
 - Dövr: son 2 yay, 2025-06-01 – 2025-08-31, 2026-06-01 – 2026-08-31; səhnə buludluluğu Sentinel-2 üçün <20%, Landsat üçün <10%, hər kafel üçün ən təmiz 24 (Sentinel-2) və ən çox 40 (Landsat) tarix
 - Emal: 10×10 km kafellər (EPSG:32639), hər kafel ayrıca yüklənir, median hesablanır və diskə yazılır (`data/interim/satellite/{ndvi,lst}/*.tif`), sonra hexagon cəmləri kafellər üzrə birləşdirilir. Dask: 4 thread, chunk 1024
@@ -23,12 +23,14 @@
 |---|---|---:|---:|---:|---:|---:|---:|
 | NDVI | hamısı | 0.148 | 0.063 | 0.095 | 0.141 | 0.191 | 0.255 |
 | NDVI | yaşayış | 0.219 | 0.118 | 0.165 | 0.213 | 0.269 | 0.326 |
-| LST, °C | hamısı | 45.8 | 41.4 | 43.5 | 46.2 | 48.6 | 51.1 |
-| LST, °C | yaşayış | 43.0 | 40.7 | 41.7 | 42.9 | 44.1 | 45.5 |
+| LST, °C | hamısı | 45.8 | 41.4 | 43.5 | 46.1 | 48.6 | 51.0 |
+| LST, °C | yaşayış | 43.0 | 40.8 | 41.8 | 42.9 | 44.1 | 45.5 |
 
-NDVI-si olmayan hexagon: 0, LST-si olmayan: 32371. Bir hexagona orta hesabla 159 NDVI pikseli və 10 LST pikseli düşür.
+NDVI-si olmayan hexagon: 0, LST-si olmayan: 28474. Bir hexagona orta hesabla 159 NDVI pikseli və 10 LST pikseli düşür.
 
-**LST boşluğunun doldurulması.** Şəhərin qərbində ASTER GED emissivliyi boşdur, USGS orada `ST_B10` hesablamır. 74,190 hexagonda (yaşayış: 7,038) temperatur eyni Landsat səhnələrinin termal radiansından (`ST_TRAD`, `ST_ATRAN`, `ST_URAD`, `ST_DRAD`) hesablanıb (27 tarixin medianı). Emissivlik NDVI və qırmızı bantdan təxmin edilir: reqressiya rəsmi emissivliyin olduğu piksellərdə qurulur. Yoxlama: rəsmi LST-si olan 41,144 yaşayış hexagonunda (qurulmada iştirak etməyən zolaqlarla) orta fərq 0.35 °C, 95%-də 0.94 °C-dən azdır; 0.124 °C sistematik fərq çıxılıb. Boşluğa bitişik bir halqada (3,871 hexagon, yaşayış 937) rəsmi dəyər də etibarsızdır (docs/23-heat-check.md), ona görə o zolaq da eyni üsulla hesablanır. Sərhəddə qonşu yaşayış hexagonlarının fərqi 0.72 °C (işarəli +0.13 °C), rəsmi datanın içində 0.74 °C-dir. Belə hexagonlar `lst_filled=true` ilə işarələnir və saytda istilik "təxmini" yazılır.
+**LST boşluğunun doldurulması.** Şəhərin qərbində ASTER GED emissivliyi boşdur, USGS orada `ST_B10` hesablamır. 78,687 hexagonda (yaşayış: 9,259) temperatur eyni Landsat səhnələrinin termal radiansından (`ST_TRAD`, `ST_ATRAN`, `ST_URAD`, `ST_DRAD`) hesablanıb (27 tarixin medianı). Emissivlik NDVI və qırmızı bantdan təxmin edilir: reqressiya rəsmi emissivliyin olduğu piksellərdə qurulur. Yoxlama: rəsmi LST-si olan 41,144 yaşayış hexagonunda (qurulmada iştirak etməyən zolaqlarla) orta fərq 0.35 °C, 95%-də 0.94 °C-dən azdır; 0.124 °C sistematik fərq çıxılıb. Boşluğa bitişik bir halqada (3,871 hexagon, yaşayış 937) rəsmi dəyər də etibarsızdır (docs/23-heat-check.md), ona görə o zolaq da eyni üsulla hesablanır. Sərhəddə qonşu yaşayış hexagonlarının fərqi 0.72 °C (işarəli +0.13 °C), rəsmi datanın içində 0.74 °C-dir. Belə hexagonlar `lst_filled=true` ilə işarələnir və saytda istilik "təxmini" yazılır.
+
+**Sumqayıt.** Eyni üsul ayrıca hesablanıb: 4,497 hexagon (yaşayış 2,221), ondan boşluğun kənar halqası 600 (yaşayış 366). Rəsmi LST-si olan 1,299 yaşayış hexagonunda orta fərq 0.52 °C, 95%-də 1.25 °C-dən azdır. Sənaye zonası üzrə yoxlama: docs/26-sumqayit.md.
 
 ## 3. Rayonlar üzrə NDVI və LST
 
@@ -50,7 +52,7 @@ Rayonlar 02-h3-grid-də olduğu kimidir: OSM-də poliqonu tam olan 5 rayon, üst
 | Yasamal rayonu | 1,007 | 871 | 0.203 | 0.203 | 41.8 | 42.1 | 44.4 |
 | *Abşeron rayonu (bütün)* | 119,695 | 6,862 | 0.139 | 0.205 | 48.0 | 43.5 | 46.0 |
 | *Bakı (bütün)* | 132,542 | 41,361 | 0.154 | 0.221 | 44.3 | 42.9 | 45.4 |
-| *Sumqayıt (bütün)* | 7,135 | 3,304 | 0.191 | 0.223 | 43.4 | 42.8 | 44.7 |
+| *Sumqayıt (bütün)* | 7,135 | 3,304 | 0.191 | 0.223 | 43.8 | 43.1 | 44.8 |
 
 ## 4. Məhdudiyyətlər
 

@@ -1,6 +1,6 @@
 # 09 — Validasiya
 
-- Hesablama tarixi (UTC): 2026-12-25T00:49:01+00:00
+- Hesablama tarixi (UTC): 2026-12-25T09:32:53+00:00
 - Skript: `pipeline/09_validation.py`; çıxışlar `data/processed/09_validation.csv`, `09_validation.json`, `09_bus_whatif.csv`
 - Data: `06_final.parquet` (259,372 hexagon, res 10, 50,262 yaşayış), default çəkilər Nəqliyyat 25, Təhsil 20, Gündəlik ehtiyac 20, Yaşıllıq 15, Səs-küy 10, İstilik 10
 
@@ -106,8 +106,8 @@ Uyğunsuzluqlar (avtomatik, ən güclü 3 komponent):
 
 | bus_factor | Uyğunluq | Yaşayış median | Binəqədi qəsəbəsi | Biləcəri | Xırdalan | Sulutəpə | Masazır | 8-ci km |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0.8 | 10/20 | 25.2 | 58.1 | 50.4 | 63.2 | 28.1 | 30.2 | 49.9 |
-| 0.6 | 10/20 | 24.6 | 54.4 | 47.3 | 60.2 | 28.1 | 29.8 | 49.5 |
+| 0.8 | 10/20 | 25.3 | 58.1 | 50.4 | 63.2 | 28.1 | 30.2 | 49.9 |
+| 0.6 | 10/20 | 24.7 | 54.4 | 47.3 | 60.2 | 28.1 | 29.8 | 49.5 |
 | 0.5 | 10/20 | 24.3 | 52.5 | 45.7 | 58.7 | 28.1 | 29.5 | 49.5 |
 | 0.0 | 12/20 | 22.4 | 39.5 | 40.5 | 51.3 | 28.1 | 28.3 | 49.5 |
 
@@ -138,18 +138,18 @@ Baza sıralama: Nəsimi rayonu (60.5) > Yasamal rayonu (54.1) > Nərimanov rayon
 
 | Komponent | Δ | Yeni çəki | Kendall τ | Yeri dəyişən vahid | Maks. yer sürüşməsi | Maks. bal dəyişməsi |
 |---|---:|---:|---:|---:|---:|---:|
-| Nəqliyyat | +10 | 35 | 0.96 | 89 | 14 | 2.5 |
-| Nəqliyyat | -10 | 15 | 0.95 | 88 | 11 | 3.1 |
-| Təhsil | +10 | 30 | 0.97 | 87 | 11 | 2.2 |
-| Təhsil | -10 | 10 | 0.96 | 91 | 10 | 2.7 |
-| Gündəlik ehtiyac | +10 | 30 | 0.97 | 88 | 5 | 1.6 |
-| Gündəlik ehtiyac | -10 | 10 | 0.95 | 94 | 11 | 2.1 |
-| Yaşıllıq | +10 | 25 | 0.95 | 98 | 11 | 2.1 |
-| Yaşıllıq | -10 | 5 | 0.95 | 96 | 10 | 2.4 |
-| Səs-küy | +10 | 20 | 0.95 | 95 | 12 | 6.2 |
-| Səs-küy | -10 | 0 | 0.94 | 102 | 16 | 7.6 |
-| İstilik | +10 | 20 | 0.92 | 102 | 13 | 4.3 |
-| İstilik | -10 | 0 | 0.88 | 105 | 21 | 5.1 |
+| Nəqliyyat | +10 | 35 | 0.96 | 88 | 14 | 2.5 |
+| Nəqliyyat | -10 | 15 | 0.95 | 89 | 10 | 3.1 |
+| Təhsil | +10 | 30 | 0.97 | 91 | 9 | 2.2 |
+| Təhsil | -10 | 10 | 0.95 | 94 | 13 | 2.7 |
+| Gündəlik ehtiyac | +10 | 30 | 0.97 | 87 | 6 | 1.6 |
+| Gündəlik ehtiyac | -10 | 10 | 0.95 | 97 | 10 | 2.0 |
+| Yaşıllıq | +10 | 25 | 0.95 | 91 | 10 | 2.1 |
+| Yaşıllıq | -10 | 5 | 0.95 | 94 | 10 | 2.4 |
+| Səs-küy | +10 | 20 | 0.94 | 99 | 12 | 6.2 |
+| Səs-küy | -10 | 0 | 0.94 | 112 | 15 | 7.6 |
+| İstilik | +10 | 20 | 0.92 | 104 | 13 | 4.3 |
+| İstilik | -10 | 0 | 0.89 | 105 | 21 | 5.1 |
 
 ## 6. Doyma düzəlişi: əvvəl və sonra
 
