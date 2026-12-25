@@ -10,6 +10,7 @@ export interface FinderFile {
   raions: { id: string; label: string }[];
   names: string[];
   name: number[];
+  heatEst?: number[];
   minutes: Record<MinuteKey, string>;
   meters: Record<DistanceKey, string>;
 }
@@ -41,6 +42,7 @@ export interface Area {
   best: { lat: number; lon: number };
   bounds: [number, number, number, number];
   reasons: Reason[];
+  heatEstimated: boolean;
   strengths: { key: (typeof COMPONENT_KEYS)[number]; value: number }[];
 }
 
@@ -89,6 +91,14 @@ function decode(s: string): Uint8Array {
   return Uint8Array.from(s, (c) => DECODE.get(c)!);
 }
 
+function spread<T extends Uint8Array | Uint16Array>(runs: number[], out: T): T {
+  for (let r = 0, at = 0; r < runs.length; r += 2) {
+    out.fill(runs[r], at, at + runs[r + 1]);
+    at += runs[r + 1];
+  }
+  return out;
+}
+
 export class FinderEngine {
   readonly n: number;
   readonly ids: string[];
@@ -100,6 +110,7 @@ export class FinderEngine {
   private readonly level: Uint8Array;
   private readonly raion: Uint8Array;
   private readonly name: Uint16Array;
+  private readonly heatEst: Uint8Array;
   private readonly minutes: Record<MinuteKey, Float64Array>;
   private readonly meters: Record<DistanceKey, Float64Array>;
   private readonly comps: Float64Array[];
@@ -139,11 +150,8 @@ export class FinderEngine {
     }
     this.level = decode(file.level);
     this.raion = decode(file.raion);
-    this.name = new Uint16Array(n);
-    for (let r = 0, at = 0; r < file.name.length; r += 2) {
-      this.name.fill(file.name[r], at, at + file.name[r + 1]);
-      at += file.name[r + 1];
-    }
+    this.name = spread(file.name, new Uint16Array(n));
+    this.heatEst = spread(file.heatEst ?? [], new Uint8Array(n));
     this.minutes = Object.fromEntries(MINUTE_KEYS.map((k) => [k, Float64Array.from(decode(file.minutes[k]))])) as Record<MinuteKey, Float64Array>;
     this.meters = Object.fromEntries(DISTANCE_KEYS.map((k) => [k, Float64Array.from(decode(file.meters[k]), (v) => v * METER_STEP)])) as Record<DistanceKey, Float64Array>;
     this.comps = scores.map((c) => Float64Array.from(c, (v) => (v < 0 ? NaN : v / 10)));
@@ -353,7 +361,9 @@ export class FinderEngine {
       }
       return { key, lo, hi };
     });
+    const heatEstimated = members.reduce((sum, i) => sum + this.heatEst[i], 0) > members.length / 2;
     const strengths = COMPONENT_KEYS.flatMap((key, j) => {
+      if (heatEstimated && key === "heat") return [];
       let sum = 0;
       let count = 0;
       for (const i of members) {
@@ -375,6 +385,7 @@ export class FinderEngine {
       best: { lat: this.lat[best], lon: this.lon[best] },
       bounds: [west, south, east, north],
       reasons,
+      heatEstimated,
       strengths,
     };
   }

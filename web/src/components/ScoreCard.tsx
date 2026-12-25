@@ -7,7 +7,8 @@ import { scoreColor } from "@/lib/colors";
 import { decimal, distance, formatDate, groupExplanations, locationSubtitle, locationTitle, RELIABILITY_AZ, round } from "@/lib/format";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type ComponentKey } from "@/lib/weights";
 import { pct, useConfig } from "@/lib/config";
-import { componentInfo, summarize } from "@/lib/explain";
+import { componentInfo } from "@/lib/explain";
+import { summarize } from "@/lib/summary";
 import { AREAS } from "@/lib/coverage";
 import { AIR_TEXT, BUS_GAP_TEXT, HEAT_GAP_TEXT, NOT_IN_SCORE } from "@/lib/region";
 import { useSaved } from "@/lib/saved";
@@ -75,7 +76,7 @@ function NoDataBadge({ label }: { label: string }) {
   );
 }
 
-function HeatEstimateBadge() {
+function HeatEstimateBadge({ industry }: { industry?: boolean }) {
   return (
     <InfoPopover
       label="İstilik təxminidir: izah"
@@ -91,6 +92,7 @@ function HeatEstimateBadge() {
     >
       <p>Bu ərazidə Landsat-ın hazır temperatur məhsulu boşdur və ya boşluğun kənarında etibarsızdır. Dəyər eyni şəkillərin istilik siqnalından hesablanıb.</p>
       <p>Rəsmi datası olan yerlərdə bu üsul orta hesabla 0,4 °C fərqlənir.</p>
+      {industry && <p data-testid="heat-near-industry">Ən yaxın sənaye zonası 250 m-dən yaxındadır, sənaye zonasının yanında bu təxmin daha az dəqiqdir.</p>}
     </InfoPopover>
   );
 }
@@ -116,11 +118,11 @@ export function WeakestLine({ data }: { data: ScoreResponse }) {
   );
 }
 
-export function SourceFooter({ data }: { data: ScoreResponse }) {
+export function SourceFooter({ data, sources = data.sources }: { data: ScoreResponse; sources?: string }) {
   return (
     <div className="border-t border-border pt-3 text-2xs text-fg-muted">
       <div>
-        <span className="font-semibold text-fg-muted">Mənbə:</span> {data.sources ?? "—"}
+        <span className="font-semibold text-fg-muted">Mənbə:</span> {sources ?? "—"}
       </div>
       <div className="mt-1">
         <span className="font-semibold text-fg-muted">Hesablanıb:</span> <span className="tnum">{formatDate(data.computed_at)}</span>
@@ -258,7 +260,7 @@ function SaveControl({ data, title, subtitle, pending }: { data: ScoreResponse; 
         className="flex w-full items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          add({ name: name.trim() || title, subtitle: subtitle || undefined, point, score: data.final_score ?? null, h3_id: data.h3_id });
+          add({ name: name.trim() || title, subtitle: subtitle || undefined, point, score: data.final_score ?? null, h3_id: data.h3_id, heat_est: data.components?.find((c) => c.key === "heat" && c.estimated)?.score ?? undefined });
           setEditing(false);
         }}
         data-testid="save-form"
@@ -429,7 +431,7 @@ export default function ScoreCard({
                       <>
                         {c.estimated && (
                           <span className="mr-1.5">
-                            <HeatEstimateBadge />
+                            <HeatEstimateBadge industry={data.heat_near_industry} />
                           </span>
                         )}
                         <span className="font-semibold">{round(c.score)}</span>

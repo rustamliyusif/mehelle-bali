@@ -22,11 +22,13 @@ class PlaceFinder:
         self.rank = np.array([order.index(t) for t in self.types], dtype=float)
         self.radius = np.array([float(radius[t]) for t in self.types], dtype=float)
 
-    def find(self, lat: float, lon: float) -> tuple[int, float] | None:
+    def find(self, lat: float, lon: float, skip: np.ndarray | None = None) -> tuple[int, float] | None:
         if not len(self.labels):
             return None
         d = meters(lat, lon, self.lat, self.lon)
         ok = d <= self.radius
+        if skip is not None:
+            ok &= ~skip
         if not ok.any():
             return None
         key = np.where(ok, self.rank * 1e6 + d, np.inf)

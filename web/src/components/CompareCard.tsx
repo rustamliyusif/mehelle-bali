@@ -9,7 +9,7 @@ import StateMessage, { networkMessage } from "./StateMessage";
 import Radar from "./Radar";
 import { Skeleton } from "./Skeleton";
 
-import { NO_METRO_TEXT } from "@/lib/region";
+import { mixedSources, NO_METRO_TEXT } from "@/lib/region";
 import { CMP_TAGS, CMP_TONES } from "@/lib/compare";
 
 function compScore(d: ScoreResponse | null, k: ComponentKey | "final"): number | null {
@@ -28,7 +28,7 @@ function winners(data: (ScoreResponse | null)[], k: ComponentKey | "final"): Set
   return new Set(vals.flatMap((v, i) => (v !== null && Math.round(v) === best ? [i] : [])));
 }
 
-function Cell({ v, win }: { v: number | null; win: boolean }) {
+function Cell({ v, win, estimated }: { v: number | null; win: boolean; estimated: boolean }) {
   return (
     <td className={`px-2 py-2 ${win ? "bg-accent-soft font-bold text-accent-soft-fg" : "text-fg"}`} data-win={win ? "1" : undefined}>
       <span className="flex items-center gap-2">
@@ -41,6 +41,7 @@ function Cell({ v, win }: { v: number | null; win: boolean }) {
           </svg>
         )}
       </span>
+      {estimated && <span className="block text-2xs font-normal">təxmini</span>}
     </td>
   );
 }
@@ -174,7 +175,7 @@ export default function CompareCard({
                     {k === "final" ? "Yekun bal" : COMPONENT_LABELS[k]}
                   </th>
                   {data.map((d, i) => (
-                    <Cell key={i} v={compScore(d, k)} win={win.has(i)} />
+                    <Cell key={i} v={compScore(d, k)} win={win.has(i)} estimated={k === "heat" && !!d?.components?.some((c) => c.key === k && c.estimated)} />
                   ))}
                 </tr>
               );
@@ -203,7 +204,7 @@ export default function CompareCard({
           Müqayisəni paylaş
         </button>
       </div>
-      {data.find((d) => d?.sources) && <SourceFooter data={data.find((d) => d?.sources)!} />}
+      {data.find((d) => d?.sources) && <SourceFooter data={data.find((d) => d?.sources)!} sources={mixedSources(data.flatMap((d) => d?.sources ?? []))} />}
     </div>
   );
 }

@@ -58,7 +58,7 @@ const Onboarding = dynamic(() => import("./Onboarding"), { ssr: false });
 const FinderPanel = dynamic(() => import("./FinderPanel"), { ssr: false });
 const SavedPanel = dynamic(() => import("./SavedPanel"), { ssr: false });
 import { locationTitle, num, placeKey, round } from "@/lib/format";
-import { summarize } from "@/lib/explain";
+import { summarize } from "@/lib/summary";
 import { startMapAfterDialog } from "@/lib/mapWarmup";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
@@ -672,7 +672,7 @@ function MapApp({ info }: { info: Info }) {
     }
     if (!score || (score.place_pending && !pointName)) return "";
     if (!score.is_residential) return `${locationTitle(score, pointName)}: ${score.message ?? "bal yoxdur"}`;
-    const parts = (score.components ?? []).map((c) => `${COMPONENT_LABELS[c.key]} ${c.available ? round(c.score) : "data yoxdur"}`);
+    const parts = (score.components ?? []).map((c) => `${COMPONENT_LABELS[c.key]} ${c.available ? `${round(c.score)}${c.estimated ? " (təxmini)" : ""}` : "data yoxdur"}`);
     return `${locationTitle(score, pointName)}: Məhəllə Balı ${round(score.final_score)} / 100. ${summarize(score.components, score.weights)} ${parts.join(", ")}.`;
   }, [loading, compareMode, cmpData, cmpNames, score, pointName]);
 

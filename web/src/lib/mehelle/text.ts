@@ -82,18 +82,27 @@ export function baseOf(u: Unit, f: MehelleFile): Base {
   return { name: "Bakı ortası", from: "Bakı ortasından", mean: f.city };
 }
 
+export function heatMostlyEstimated(u: Unit): boolean {
+  return (u.heat_est ?? 0) > 0.5;
+}
+
 export function sides(u: Unit, f: MehelleFile): { strong: Side[]; weak: Side[] } {
   const base = baseOf(u, f).mean;
   const all = COMPONENT_KEYS.flatMap((key, j) => {
     const own = u.components[j];
     const mean = base.components[j];
-    if (own === null || mean === null) return [];
+    if (own === null || mean === null || (key === "heat" && heatMostlyEstimated(u))) return [];
     return [{ key, score: Math.round(own), city: Math.round(mean), diff: Math.round(own) - Math.round(mean) }];
   });
   return {
     strong: all.filter((s) => s.diff >= f.notable).sort((a, b) => b.diff - a.diff),
     weak: all.filter((s) => s.diff <= -f.notable).sort((a, b) => a.diff - b.diff),
   };
+}
+
+export function noSideText(u: Unit, f: MehelleFile, way: "yüksək" | "aşağı"): string {
+  const who = heatMostlyEstimated(u) ? "İstilikdən başqa heç bir komponent" : "Heç bir komponent";
+  return `${who} ${baseOf(u, f).from} ${f.notable} və daha çox bal ${way} deyil.`;
 }
 
 export function versus(u: Unit, f: MehelleFile): string {

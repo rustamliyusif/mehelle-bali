@@ -9,5 +9,6 @@ api/tests/
 !data/processed/search_index.parquet
 !data/processed/reverse_index.parquet
 !data/processed/regions.geojson
+!data/processed/hoods.json
 **/__pycache__
 **/*.pyc

@@ -1,5 +1,7 @@
 "use client";
 
+import { HAS_SUMQAYIT } from "@/lib/coverage";
+import { citySources, mixedSources } from "@/lib/region";
 import { useEffect, useState } from "react";
 import { fetchInfo, isAbort, type Info } from "@/lib/api";
 import { DATA_MODE } from "@/lib/dataMode";
@@ -113,7 +115,7 @@ export default function LiveMethod() {
         </div>
         <div className="rounded-lg bg-surface-2 px-3 py-2 sm:col-span-2">
           <dt className="text-xs text-fg-subtle">Mənbələr</dt>
-          <dd className="text-fg">{info.sources}</dd>
+          <dd className="text-fg">{mixedSources(HAS_SUMQAYIT ? [info.sources, citySources(info.sources)] : [info.sources])}</dd>
         </div>
       </dl>
     </div>

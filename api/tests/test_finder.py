@@ -77,7 +77,7 @@ def pairs(sets: list, got: dict):
 
 @pytest.fixture(scope="module")
 def cells():
-    d = pd.read_parquet(DATA / "06_final.parquet", columns=["h3_id", "is_residential", "reliability", *[f"{c}_score" for c in COMPONENTS]])
+    d = pd.read_parquet(DATA / "06_final.parquet", columns=["h3_id", "is_residential", "reliability", "heat_estimated", *[f"{c}_score" for c in COMPONENTS]])
     d = d[d["is_residential"]].merge(pd.read_parquet(DATA / "03_access.parquet", columns=["h3_id", *[c for c in MINUTES.values() if c not in ("university_min", "hospital_min")]]), on="h3_id")
     d = d.merge(pd.read_parquet(DATA / "14_layers.parquet"), on="h3_id")
     units = pd.read_parquet(DATA / "places.parquet")
@@ -150,6 +150,10 @@ def test_areas_are_connected_and_ranked(cells, sets, got):
         for a in g["top"]:
             assert a["id"] in set(g["ids"])
             assert final[a["id"]] >= a["score"] - 0.11
+            if a["cells"] == 1:
+                assert a["heatEstimated"] == bool(cells.loc[a["id"], "heat_estimated"])
+            if a["heatEstimated"]:
+                assert "heat" not in {s["key"] for s in a["strengths"]}
             for r in a["reasons"]:
                 limit = q["rules"]["limits"][r["key"]]
                 assert r["hi"] <= limit if r["key"] in {*MINUTES, "sea"} else r["lo"] >= limit - 0.51

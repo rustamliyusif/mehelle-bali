@@ -23,6 +23,7 @@ OUT = ROOT / "data" / "processed"
 UTM = 32639
 CFG = yaml.safe_load((ROOT / "pipeline" / "config.yaml").read_text())
 RC = CFG["reverse"]
+HOOD = re.compile(RC["hood_names"], re.I)
 CITY = import_module("01_fetch_osm").with_sumqayit()
 PLACE_TYPES = set(CFG["final"]["place_types"])
 CITY_AREA = import_module("01_fetch_osm").sumqayit().geometry["label"] if CITY else None
@@ -89,7 +90,7 @@ def collect(pbf: Path):
             return
         cx = tag_match(tags, RC["complex_tags"])
         if cx and geom.geom_type != "Point":
-            add("complex", cx, label, geom)
+            add("complex", cx, re.split(r"\s*\\\s*", label)[0] if HOOD.search(label) else label, geom)
             return
         if tags.get("building") and geom.geom_type != "Point":
             add("building", f"building={tags.get('building')}", label, geom)
@@ -190,6 +191,23 @@ def area_rows(rows: list[dict]) -> gpd.GeoDataFrame:
     return gdf.to_crs(4326)
 
 
+def contours(rows: list[dict]) -> list[dict]:
+    g = gpd.GeoDataFrame(rows, geometry="geometry", crs=4326)
+    reg = regions()
+    g["region"], _ = place_regions(g, reg)
+    named = g["kind"].eq("place") & g["subtype"].ne("city") & ~g["label"].isin(CFG["places"]["exclude"])
+    g = g[g.geom_type.isin(["Polygon", "MultiPolygon"]) & (named | g["kind"].eq("complex") & g["label"].str.contains(HOOD))].to_crs(UTM)
+    g = g[g.intersects(reg.to_crs(UTM).union_all())].copy()
+    g["m2"] = g.geometry.area
+    g["geometry"] = g.geometry.simplify(RC["contour_simplify_m"])
+    out = []
+    for r in g.sort_values(["m2", "label"]).to_crs(4326).itertuples():
+        polys = getattr(r.geometry, "geoms", [r.geometry])
+        rings = [[[round(x, 6), round(y, 6)] for x, y in ring.coords] for p in polys for ring in (p.exterior, *p.interiors)]
+        out.append({"label": r.label, "place": r.kind == "place", "region": r.region if isinstance(r.region, str) else None, "rings": rings})
+    return out
+
+
 def street_points(streets: list[dict]) -> gpd.GeoDataFrame:
     gdf = gpd.GeoDataFrame(streets, geometry="geometry", crs=4326).to_crs(UTM)
     step = float(RC["street_step_m"])
@@ -224,6 +242,9 @@ def main():
     pbf = RAW / "pbf" / meta["source"]["url"].rsplit("/", 1)[1]
     rows, streets = collect(pbf)
     export_regions(regions())
+    hoods = contours(rows)
+    (OUT / "hoods.json").write_text(json.dumps(hoods, ensure_ascii=False, separators=(",", ":")))
+    print(f"məhəllə konturu {len(hoods)}, hoods.json {(OUT / 'hoods.json').stat().st_size / 1e3:.0f} KB")
     parts = [area_rows(rows), street_points(streets), metro_rows()]
     gdf = pd.concat(parts, ignore_index=True)
     gdf = gpd.GeoDataFrame(gdf, geometry="geometry", crs=4326)

@@ -23,7 +23,7 @@ export interface Facts {
 }
 
 const OVER_HOUR = 61;
-const NO_METRO = -2;
+export const NO_METRO = -2;
 
 function minutes(m: number): string {
   return m >= OVER_HOUR ? "60+ dəq" : `${m} dəq`;

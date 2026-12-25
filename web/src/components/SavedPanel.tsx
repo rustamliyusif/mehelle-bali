@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { LatLon } from "@/lib/api";
 import { scoreColor, textOn } from "@/lib/colors";
-import { formatDate } from "@/lib/format";
+import { formatDate, round } from "@/lib/format";
 import { useSaved, type SavedPlace } from "@/lib/saved";
 
 function Row({ item, onOpen }: { item: SavedPlace; onOpen: (p: LatLon) => void }) {
@@ -56,6 +56,11 @@ function Row({ item, onOpen }: { item: SavedPlace; onOpen: (p: LatLon) => void }
             {item.subtitle && (
               <span className="block truncate text-xs text-fg-muted" data-testid="saved-subtitle">
                 {item.subtitle}
+              </span>
+            )}
+            {item.heat_est !== undefined && (
+              <span className="tnum block text-xs text-fg-muted" data-testid="saved-heat">
+                İstilik {round(item.heat_est)} (təxmini)
               </span>
             )}
             <span className="tnum block text-xs text-fg-muted">Saxlanılıb: {formatDate(item.savedAt)}</span>

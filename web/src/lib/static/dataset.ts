@@ -1,7 +1,8 @@
 import type { HexFeatureCollection, Info, LatLon, Reliability, ScoreResponse } from "../api.ts";
 import { COMPONENT_KEYS, type ComponentKey, type Weights } from "../weights.ts";
 import type { FinderConfig } from "../finder/rules.ts";
-import { explanationLines, type Facts } from "./explanations.ts";
+import { citySources } from "../region.ts";
+import { explanationLines, NO_METRO, type Facts } from "./explanations.ts";
 import { blend, effectivePct, extremes, round1, roundEven, weightsPct, type Scores } from "./scoring.ts";
 
 export type H3 = Pick<
@@ -67,6 +68,7 @@ interface Nonres {
 
 const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const METERS_PER_DIGIT = 100;
+const HEAT_NEAR_INDUSTRY = 2;
 
 type Ends = ReturnType<typeof extremes>;
 
@@ -315,7 +317,12 @@ export class Dataset {
     return { ...plain, metroName: name < 0 ? null : file.metroNames[name], noise: noise < 0 ? null : file.noiseKinds[noise] };
   }
 
-  private extra(file: FactsFile, i: number): Pick<ScoreResponse, "industry_m" | "train" | "bus_gap"> {
+  private sources(file: FactsFile, i: number): string {
+    const all = this.manifest.info.sources;
+    return file.facts.metro[i] === NO_METRO ? citySources(all) : all;
+  }
+
+  private extra(file: FactsFile, i: number): Pick<ScoreResponse, "industry_m" | "train" | "bus_gap" | "heat_near_industry"> {
     const f = file.facts;
     const m = f.industry?.[i] ?? -1;
     const train = f.trainName?.[i] ?? -1;
@@ -323,6 +330,7 @@ export class Dataset {
       ...(m < 0 ? {} : { industry_m: m }),
       ...(train < 0 ? {} : { train: { name: file.trainNames![train], m: f.train![i] as number } }),
       ...(f.busGap?.[i] ? { bus_gap: true } : {}),
+      ...(f.lstEst?.[i] === HEAT_NEAR_INDUSTRY ? { heat_near_industry: true } : {}),
     };
   }
 
@@ -347,7 +355,7 @@ export class Dataset {
         nonres: true,
         explanations: this.explanations(nonres.file, nonres.i),
         ...this.extra(nonres.file, nonres.i),
-        sources: this.manifest.info.sources,
+        sources: this.sources(nonres.file, nonres.i),
         computed_at: this.manifest.info.computed_at,
         message: "Bura yaşayış ərazisi deyil, bal verilmir",
       };
@@ -381,7 +389,7 @@ export class Dataset {
       explanations: this.explanations(hit.chunk.file, hit.i),
       ...this.extra(hit.chunk.file, hit.i),
       weights: weightsPct(w),
-      sources: this.manifest.info.sources,
+      sources: this.sources(hit.chunk.file, hit.i),
       computed_at: this.manifest.info.computed_at,
       ...(snap === null
         ? {}

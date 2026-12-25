@@ -5,7 +5,7 @@ export interface Region {
   rings: [number, number][][];
 }
 
-function inside(rings: Region["rings"], lon: number, lat: number): boolean {
+export function inside(rings: Region["rings"], lon: number, lat: number): boolean {
   let odd = false;
   for (const r of rings) {
     for (let i = 1; i < r.length; i += 1) {

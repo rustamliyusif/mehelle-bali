@@ -11,6 +11,7 @@ export interface SavedPlace {
   point: LatLon;
   score: number | null;
   h3_id?: string;
+  heat_est?: number;
   savedAt: string;
 }
 

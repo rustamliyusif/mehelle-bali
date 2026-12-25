@@ -101,7 +101,7 @@ def scored(store: Store, i: int, S, eff, w: dict[str, float], mean: float, final
     return dict(is_residential=True, near_place=store.near_place_of(i), final_score=round(final, 1), weighted_mean=round(mean, 1),
                 weakest_penalty=round(max(mean - final, 0.0), 1), weakest_components=weak, reliability=LEVELS[level], components=comps,
                 missing_components=[c.label for c in comps if not c.available], explanations=store.explanations(i),
-                weights=weights_pct(w), sources=store.sources, computed_at=store.computed_at)
+                weights=weights_pct(w), sources=store.sources_of(i), computed_at=store.computed_at)
 
 
 def where(store: Store, pt: Location, i: int) -> dict:
@@ -125,7 +125,7 @@ def build_score(store: Store, h3_id: str, w: dict[str, float], query: Location |
     if not store.residential[i]:
         base.pop("neighbourhood")
         if store.nonres[i]:
-            return ScoreResponse(**base, is_residential=False, nonres=True, explanations=store.explanations(i), sources=store.sources, computed_at=store.computed_at,
+            return ScoreResponse(**base, is_residential=False, nonres=True, explanations=store.explanations(i), sources=store.sources_of(i), computed_at=store.computed_at,
                                  message="Bura yaşayış ərazisi deyil, bal verilmir")
         return ScoreResponse(**base, is_residential=False, message="Bu hexagon yaşayış ərazisi kimi işarələnməyib, bal verilmir")
     _, eff = store.final_scores(np.array([i]), w)

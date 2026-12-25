@@ -5,7 +5,7 @@ import App from "@/components/App";
 import AppShell from "@/components/AppShell";
 import { fetchScoreServer } from "@/lib/cardImage";
 import { locationTitle, round } from "@/lib/format";
-import { summarize } from "@/lib/explain";
+import { summarize } from "@/lib/summary";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site";
 import { COMPONENT_KEYS } from "@/lib/weights";
 

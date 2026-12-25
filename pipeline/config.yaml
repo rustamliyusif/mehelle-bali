@@ -219,6 +219,8 @@ reverse:
   priority: {metro: 4, poi: 3, building: 2, complex: 1}
   region_band_m: 400
   settlement_merge_m: 3000
+  contour_simplify_m: 3
+  hood_names: "mikrorayon|məhəllə|məhlə|qəsəbə|massiv|kvartal|şəhərci"
   complex_tags: {landuse: [residential], residential: ["*"]}
   poi_tags:
     amenity: [school, kindergarten, college, university, hospital, clinic, marketplace, place_of_worship, theatre, cinema, library, townhall, bus_station, courthouse, police, post_office, community_centre, arts_centre]
@@ -289,6 +291,7 @@ overture:
     min_area_m2: 15
 
 places:
+  heat_near_industry_m: 250
   types: [city, town, village, suburb, quarter, neighbourhood, hamlet]
   city_types: [city_block]
   city_landuse: "(Mikrorayon|qəsəbəsi)$"

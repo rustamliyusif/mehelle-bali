@@ -1,7 +1,7 @@
-import type { Component, ScoringConfig } from "./api";
+import type { ScoringConfig } from "./api";
 import { pct } from "./config";
 import { HAS_SUMQAYIT } from "./coverage";
-import { COMPONENT_LABELS, type ComponentKey } from "./weights";
+import type { ComponentKey } from "./weights";
 
 export interface ComponentInfo {
   measures: string;
@@ -47,37 +47,4 @@ export function componentInfo(k: ComponentKey, c: ScoringConfig): ComponentInfo 
         how: `Son iki yayın medianı hexagon və qonşuları üzrə ortalanır ki, bal bir isti damı yox, ətrafı göstərsin. Yaşayış ərazilərinin ən sərin 5%-i 100, ən isti 5%-i 0 bal alır, aralıqda xətti.${c.methods?.includes("heat_fill") ? " Rəsmi temperatur məhsulu boş olan yerdə və boşluğun kənarında dəyər eyni şəkillərin istilik siqnalından təxmin edilir." : ""}`,
       };
   }
-}
-
-function lower(s: string) {
-  return s.toLocaleLowerCase("az");
-}
-
-function join(names: string[]) {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} və ${names[names.length - 1]}`;
-}
-
-function cap(s: string) {
-  return s ? s.charAt(0).toLocaleUpperCase("az") + s.slice(1) : s;
-}
-
-export const STRONG_MIN = 60;
-export const WEAK_MAX = 40;
-
-export function summarize(components: Component[] | undefined, weights?: Record<string, number>): string {
-  const list = (components ?? []).filter((c) => c.available && c.score !== null && c.score !== undefined && (weights?.[c.key] ?? 1) > 0);
-  if (!list.length) return "";
-  const sorted = [...list].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  const strong = sorted.filter((c) => (c.score ?? 0) >= STRONG_MIN).slice(0, 2);
-  const weak = sorted
-    .filter((c) => (c.score ?? 0) < WEAK_MAX && !strong.includes(c))
-    .slice(-2)
-    .reverse();
-  const n = (cs: Component[]) => join(cs.map((c) => lower(COMPONENT_LABELS[c.key])));
-  if (strong.length && weak.length) return `${cap(n(strong))} güclü, ${n(weak)} zəif.`;
-  if (strong.length) return `${cap(n(strong))} güclü, qalan komponentlər orta səviyyədədir.`;
-  if (weak.length) return `${cap(n(weak))} zəif, güclü tərəf yoxdur.`;
-  const top = sorted[0];
-  return `Bütün komponentlər orta səviyyədədir, ən yaxşısı ${lower(COMPONENT_LABELS[top.key])}.`;
 }

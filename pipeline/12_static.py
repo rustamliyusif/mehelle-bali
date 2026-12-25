@@ -104,6 +104,7 @@ def hex_facts(store: Store) -> list[dict | None]:
         own = r["region"] == F.NO_METRO
         out[i] = F.facts(r) | {
             "industry": int(r["industrial_m"] // 100 * 100) if own else None,
+            "near_industry": bool(r["industrial_m"] < F.CFG["places"]["heat_near_industry_m"]),
             "train": int(round(r["train_m"], -2)) if own else None,
             "train_name": r["train_name"] if own else None,
             "bus_gap": own and r["h3_id"] in gap,
@@ -136,7 +137,7 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
             **({"industry": num("industry")} if any(x["industry"] is not None for x in f) else {}),
             **({"train": num("train"), "trainName": [trains.index(x["train_name"]) if x["train_name"] else NONE for x in f]} if trains else {}),
             **({"busGap": [int(x["bus_gap"]) for x in f]} if any(x["bus_gap"] for x in f) else {}),
-            **({"lstEst": [int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
+            **({"lstEst": [2 if x["lst_est"] and x["near_industry"] else int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
         },
     }
 
@@ -205,6 +206,7 @@ def finder(store: Store, rows: np.ndarray) -> dict:
         "raions": [{"id": s.removesuffix("-rayonu"), "label": n} for s, n in zip(raions["slug"], raions["label"])],
         "names": values,
         "name": runs([index[x] for x in names]),
+        "heatEst": runs([int(store.heat_est[i]) for i in rows]),
         "minutes": {k: digits(F.minutes(v) for v in d[c]) for d, keys in ((a, FINDER_MINUTES), (more, LAYER_MINUTES)) for k, c in keys.items()},
         "meters": {"sea": steps(more["coastline_m"], True), "industry": steps(more["industrial_m"], False)},
     }
@@ -292,6 +294,7 @@ def server_data(store: Store) -> dict:
     parts = [store.rv_ids.astype("<u8"), np.round(store.rv_lat * 1e6).astype("<i4"), np.round(store.rv_lon * 1e6).astype("<i4"),
              store.rv_label_code.astype("<u4"), store.rv_radius.astype("<f4"), store.rv_start.astype("<u4"), store.rv_kind_code.astype("u1")]
     w.plain("reverse.bin", b"".join(p.tobytes() for p in parts))
+    w.plain("hoods.json", dump(store.hoods.rows))
     w.plain("regions.json", dump([{"name": n, "rings": [r.tolist() for r in rings]} for n, rings in zip(store.regions.names, store.regions.rings)]))
 
     parent, pos, order = groups(store.ids)

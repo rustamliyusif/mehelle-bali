@@ -66,7 +66,7 @@ function limitText(k: ConditionKey, v: number): string {
 }
 
 function why(a: Area): string {
-  const parts = a.reasons.map(reasonText);
+  const parts = a.reasons.map((r) => (r.key === "heat" && a.heatEstimated ? `${reasonText(r)} (təxmini)` : reasonText(r)));
   if (parts.length < 2) parts.push(`güclü tərəfi: ${a.strengths.map((s) => `${COMPONENT_LABELS[s.key].toLocaleLowerCase("az")} ${Math.round(s.value)}`).join(", ")}`);
   return parts.join(" · ");
 }

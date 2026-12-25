@@ -44,7 +44,7 @@ const COMPONENTS = [
 ];
 
 const SOURCES = [
-  ["OpenStreetMap", "Yollar, binalar, metro, məktəb, bağça, market, aptek, poliklinika, park", "ODbL 1.0, © OpenStreetMap contributors"],
+  ["OpenStreetMap", `Yollar, binalar, metro, məktəb, bağça, market, aptek, poliklinika, park${HAS_SUMQAYIT ? ", Sumqayıtın sərhədi" : ""}`, "ODbL 1.0, © OpenStreetMap contributors"],
   ["Overture Maps places", "OSM-də olmayan məktəb, bağça, market, aptek, poliklinika, park, metro və avtobus nöqtələri (confidence ≥ 0.6; 0.4–0.6 arası yalnız sərt ad süzgəcindən keçəndə), universitet və xəstəxana", "© Overture Maps Foundation, CDLA-Permissive 2.0; Foursquare qeydləri Apache 2.0, AllThePlaces qeydləri CC0 1.0"],
   ["Overture Maps buildings", "OSM-də çəkilməmiş binalar: yaşayış maskası və etibarlılıq", "ODbL 1.0, © Overture Maps Foundation, © OpenStreetMap contributors (mənbələr: OpenStreetMap, Microsoft ML Buildings)"],
   ["Elm və Təhsil Nazirliyi, opendata.az", "Rəsmi məktəb və bağça siyahıları: yoxlama və ünvanla tapılan yeni bağçalar", "CC0"],
@@ -54,7 +54,7 @@ const SOURCES = [
   ["Sentinel-2 L2A (Copernicus)", "NDVI yaşıllıq indeksi, 10 m", "Copernicus Sentinel data, pulsuz və açıq"],
   ["Landsat 8/9 Collection 2 L2 (USGS)", "Səth temperaturu (LST), 30 m", "İctimai mülkiyyət (USGS)"],
   ["Microsoft Planetary Computer", "Peyk şəkillərinin əldə edilməsi", "Mənbə lisenziyaları qüvvədədir"],
-  ["geoBoundaries gbOpen", HAS_SUMQAYIT ? "Bakı, Abşeron və Sumqayıt sərhədi (Sumqayıt OpenStreetMap sərhədi ilə tutuşdurulub)" : "Bakı və Abşeron sərhədi", "CC BY-SA 3.0"],
+  ["geoBoundaries gbOpen", "Bakı və Abşeron sərhədi", "CC BY-SA 3.0"],
   ["OpenFreeMap / OpenMapTiles", "Fon xəritəsi və kafellər", "© OpenMapTiles, © OpenStreetMap contributors"],
   ["Esri World Imagery", "Peyk fonu (ArcGIS World Imagery tile service)", "Powered by Esri. Source: Esri, Maxar, Earthstar Geographics; Esri istifadə şərtləri"],
 ];

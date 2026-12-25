@@ -9,7 +9,7 @@ import { scoreColor } from "@/lib/colors";
 import { formatDate, num } from "@/lib/format";
 import { MEHELLE, neighboursOf, placesIn, raionOf, unitBySlug } from "@/lib/mehelle/data";
 import { SUMQAYIT_SLUG } from "@/lib/region";
-import { baseOf, borderText, countsText, description, heatText, industryText, intro, metroText, partText, reliabilityText, sides, sideText, title, trainText, type Side, type Unit } from "@/lib/mehelle/text";
+import { baseOf, borderText, countsText, description, heatText, industryText, intro, metroText, noSideText, partText, reliabilityText, sides, sideText, title, trainText, type Side, type Unit } from "@/lib/mehelle/text";
 import { COMPONENT_KEYS, COMPONENT_LABELS } from "@/lib/weights";
 
 export const ensureStatic = "navigation";
@@ -153,10 +153,10 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
 
         <div className="grid gap-8 sm:grid-cols-2">
           <Section id="strong" heading="Güclü tərəflər">
-            <Sides items={strong} from={base.from} none={`Heç bir komponent ${base.from} ${MEHELLE.notable} və daha çox bal yüksək deyil.`} testId="mehelle-strong" />
+            <Sides items={strong} from={base.from} none={noSideText(u, MEHELLE, "yüksək")} testId="mehelle-strong" />
           </Section>
           <Section id="weak" heading="Zəif tərəflər">
-            <Sides items={weak} from={base.from} none={`Heç bir komponent ${base.from} ${MEHELLE.notable} və daha çox bal aşağı deyil.`} testId="mehelle-weak" />
+            <Sides items={weak} from={base.from} none={noSideText(u, MEHELLE, "aşağı")} testId="mehelle-weak" />
           </Section>
         </div>
 
@@ -213,7 +213,7 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
             </p>
             <p>{borderText(u, MEHELLE)}</p>
             <p>
-              Hesablanıb: <time dateTime={MEHELLE.computed_at}>{formatDate(MEHELLE.computed_at)}</time>. Mənbələr: © OpenStreetMap contributors, Overture Maps, opendata.az (Elm və Təhsil Nazirliyi, Ekologiya və Təbii Sərvətlər Nazirliyi), Copernicus DEM, Sentinel-2, Landsat, geoBoundaries.{" "}
+              Hesablanıb: <time dateTime={MEHELLE.computed_at}>{formatDate(MEHELLE.computed_at)}</time>. Mənbələr: © OpenStreetMap contributors, Overture Maps, opendata.az (Elm və Təhsil Nazirliyi, Ekologiya və Təbii Sərvətlər Nazirliyi), Copernicus DEM, Sentinel-2, Landsat, {u.slug === SUMQAYIT_SLUG || u.raion === SUMQAYIT_SLUG ? "sərhəd OpenStreetMap" : "geoBoundaries"}.{" "}
               <Link href="/haqqinda" prefetch={false} className="underline underline-offset-3 hover:text-fg">
                 Bal necə hesablanır
               </Link>

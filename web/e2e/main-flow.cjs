@@ -242,7 +242,7 @@ async function placeNames(browser, errors) {
 }
 
 async function subtitleWrap(browser, errors) {
-  const long = "Yeni Müşfiqabad qəsəbəsi · Binəqədi rayonu · Bakı";
+  const long = "Şuşa qəsəbəsi \\ Kürdəxanı · Sabunçu rayonu · Bakı";
   for (const [label, opts] of [
     ["desktop", { viewport: { width: 1280, height: 800 } }],
     ["mobil", { ...devices["iPhone 13"] }],
@@ -251,7 +251,7 @@ async function subtitleWrap(browser, errors) {
     await ctx.addInitScript(ONBOARDED);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`${BASE}/?lat=40.47270&lon=49.61347`);
+    await page.goto(`${BASE}/?lat=40.54732&lon=49.88247`);
     await page.waitForSelector('[data-testid="place-subtitle"]', { timeout: 30000 });
     if (label === "mobil") await page.waitForSelector('[data-testid="card-panel"][data-snap]');
     const m = await page.$eval('[data-testid="place-subtitle"]', (n) => {
@@ -1108,6 +1108,27 @@ async function sumqayit(browser, errors) {
     const { results } = await (await page.request.get(`${BASE}/api/search?q=${encodeURIComponent(q)}`)).json();
     assert(results[0].label === "Sumqayıt" && results[0].region === "Sumqayıt", `sumqayıt: «${q}» yazılışı şəhəri tapır`);
   }
+  for (const slug of ["haci-zeynalabdin", "xirdalan"]) {
+    await page.goto(`${BASE}/mehelle/${slug}`);
+    const both = `${await page.textContent('[data-testid="mehelle-strong"]')} ${await page.textContent('[data-testid="mehelle-weak"]')}`;
+    assert(!/İstilik:/.test(both), `təxmini istilik: ${slug} səhifəsində güclü və zəif tərəflərə düşmür`);
+  }
+  await page.goto(`${BASE}/?lat=${hz.center[0]}&lon=${hz.center[1]}`);
+  await page.waitForSelector('[data-testid="score-card"][aria-busy="false"]', { timeout: 30000 });
+  assert(!/istilik (güclü|zəif)/i.test(await page.textContent('[data-testid="score-card"]')), "təxmini istilik: bal kartının xülasəsinə düşmür");
+  assert(/sərhəd OpenStreetMap/.test(await page.textContent('[data-testid="score-card"]')), "mənbə: Sumqayıt kartında sərhəd OpenStreetMap");
+  await page.click('[data-testid="save-toggle"]');
+  await page.click('[data-testid="save-form"] button[type="submit"]');
+  await page.click('[data-testid="toggle-saved"]');
+  assert(/^İstilik \d+ \(təxmini\)$/.test((await page.textContent('[data-testid="saved-heat"]')).trim()), "təxmini istilik: saxlanılanlarda yazılır");
+  await page.goto(`${BASE}/?cmp=40.379862,49.848636;${hz.center.join()}`);
+  await page.waitForSelector('[data-testid="compare-row-heat"]', { timeout: 30000 });
+  const cells = await page.locator('[data-testid="compare-row-heat"] td').allTextContents();
+  assert(!cells[0].includes("təxmini") && cells[1].includes("təxmini"), "təxmini istilik: müqayisədə yalnız öz sütununda yazılır");
+  assert(/sərhəd geoBoundaries gbOpen AZE ADM2, Sumqayıt üçün OpenStreetMap/.test(await page.textContent('[data-testid="compare-card"]')), "mənbə: qarışıq müqayisədə hər iki sərhəd yazılır");
+  await page.goto(`${BASE}/?lat=40.5897&lon=49.6686`);
+  await page.waitForSelector('[data-testid="place-subtitle"]', { timeout: 30000 });
+  assert((await page.textContent("#score-title")).trim() === "16-cı Məhəllə" && (await subText(page)) === "Sumqayıt", "yer adı: başlıq və alt sətir eyni məhəllədir");
   const png = await page.request.get(`${BASE}/api/card?lat=${center[0]}&lon=${center[1]}`);
   assert(png.ok() && png.headers()["content-type"] === "image/png", "sumqayıt: bal kartının PNG-si açılır");
   await page.goto(`${BASE}/?lat=41.2&lon=48.0`);

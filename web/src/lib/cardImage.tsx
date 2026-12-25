@@ -9,7 +9,7 @@ import { DATA_MODE } from "./dataMode";
 import { pointFrom } from "./server/params";
 import { scoreAt } from "./server/score";
 import { COMPONENT_KEYS, COMPONENT_LABELS, type Weights } from "./weights";
-import { summarize } from "./explain";
+import { summarize } from "./summary";
 import { IMAGE_COLORS } from "@/styles/tokens";
 
 export const CARD_SIZE = { width: 1200, height: 630 };
@@ -87,9 +87,10 @@ interface CardBody {
   subtitle: string;
   note: string;
   components: (number | null)[];
+  heatEstimated?: boolean;
 }
 
-function Scored({ score, title, subtitle, note, components }: CardBody) {
+function Scored({ score, title, subtitle, note, components, heatEstimated }: CardBody) {
   return (
     <div style={{ display: "flex", flex: 1, gap: 56, alignItems: "center" }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, width: 300 }}>
@@ -118,7 +119,7 @@ function Scored({ score, title, subtitle, note, components }: CardBody) {
           const v = components[j];
           return (
             <div key={k} style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              <div style={{ display: "flex", width: 230, fontSize: 24, color: INK }}>{COMPONENT_LABELS[k]}</div>
+              <div style={{ display: "flex", width: 230, fontSize: 24, color: INK }}>{heatEstimated && k === "heat" ? `${COMPONENT_LABELS[k]} (təxmini)` : COMPONENT_LABELS[k]}</div>
               <div style={{ display: "flex", flex: 1, height: 16, borderRadius: 8, background: TRACK }}>
                 {v !== null && <div style={{ display: "flex", width: `${Math.max(2, v)}%`, height: 16, borderRadius: 8, background: scoreColor(v) }} />}
               </div>
@@ -141,6 +142,7 @@ export async function renderCard(data: ScoreResponse | null, name?: string | nul
       subtitle={locationSubtitle(data, name)}
       note={summarize(data.components, data.weights)}
       components={COMPONENT_KEYS.map((k) => data.components?.find((x) => x.key === k && x.available)?.score ?? null)}
+      heatEstimated={data.components?.some((x) => x.key === "heat" && x.estimated)}
     />
   ) : (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", gap: 20 }}>

@@ -2,6 +2,7 @@ import ctypes
 import hashlib
 import logging
 import os
+import re
 import threading
 from functools import cached_property
 from pathlib import Path
@@ -17,7 +18,7 @@ import pyarrow.parquet as pq
 import yaml
 from rapidfuzz import fuzz, process
 
-from api.admin import RegionIndex
+from api.admin import HoodIndex, RegionIndex
 from api.places import PlaceFinder, meters
 from api.text import normalize
 
@@ -42,6 +43,8 @@ MAX_SAME_LABEL = 3
 CITY = "Sumqayıt"
 CITY_WORDS = {"sumqayit", "sumgait", "sumqait", "sumgayit"}
 CITY_BONUS = 20
+CITY_BORDER = re.compile(r"sərhəd [^;]*$")
+CITY_BORDER_TEXT = "sərhəd OpenStreetMap"
 DATA_FILES = ("06_final.parquet", "search_index.parquet", "reverse_index.parquet", "regions.geojson")
 log = logging.getLogger("mehelle_bali")
 
@@ -168,6 +171,7 @@ class Store:
         self.load_search(data_dir / "search_index.parquet")
         self.load_reverse(data_dir / "reverse_index.parquet")
         self.regions = RegionIndex(data_dir / "regions.geojson")
+        self.load_hoods(data_dir / "hoods.json")
         trim_memory()
 
     @cached_property
@@ -378,16 +382,27 @@ class Store:
         parts = [np.arange(self.rv_start[k], self.rv_start[k + 1]) for k, c in zip(i, cells) if k < len(self.rv_ids) and self.rv_ids[k] == c]
         return np.concatenate(parts) if parts else np.array([], dtype=int)
 
+    def load_hoods(self, path: Path) -> None:
+        self.hoods = HoodIndex(path)
+        p = self.places
+        closed = [n[:1].isdigit() and self.hoods.drawn(n, a, o) for n, a, o in zip(p.labels, p.lat, p.lon)]
+        p.extra["closed"] = closed
+        self.closed = np.array(closed, dtype=bool)
+        own = np.array([x in self.hoods.complexes for x in self.rv_labels.to_pylist()], dtype=bool)
+        kind = self.rv_kinds.index("complex") if "complex" in self.rv_kinds else -1
+        self.rv_hood = own[self.rv_label_code] & (self.rv_kind_code == kind)
+
+    def sources_of(self, i: int) -> str:
+        return CITY_BORDER.sub(CITY_BORDER_TEXT, self.sources) if self.region_of(i) == CITY else self.sources
+
     def locate(self, lat: float, lon: float, raion: str | None = None, region: str | None = None) -> dict:
         rc = self.rc
         band = float(rc["region_band_m"])
         pip, dist = self.regions.locate(lat, lon)
         final = pip or region
         f = self.places.find(lat, lon)
-        hood = hood_dist = hood_region = None
         if f is not None:
             i, hood_dist = f
-            hood = self.places.labels[i]
             hood_region = self.places.extra["region"][i]
             src = self.places.extra["region_src"][i]
             extent = self.places.extra["extent_m"][i] or 0.0
@@ -396,10 +411,12 @@ class Store:
                 near_border = dist[hood_region] <= band
                 if within and (src == "osm" or near_border):
                     final = hood_region
-        if hood and hood_region and hood_region != final:
-            hood = None
-        return {"region": final, "raion": raion if final == "Bakı" else None, "neighbourhood": hood,
-                "neighbourhood_dist": hood_dist if hood else None}
+        inside = self.hoods.at(lat, lon, final)
+        hood, dist_m = (self.hoods.labels[inside[0]], 0.0) if inside else (None, None)
+        f = None if inside else self.places.find(lat, lon, self.closed)
+        if f is not None and self.places.extra["region"][f[0]] in (None, final):
+            hood, dist_m = self.places.labels[f[0]], f[1]
+        return {"region": final, "raion": raion if final == "Bakı" else None, "neighbourhood": hood, "neighbourhood_dist": dist_m, "inside": inside}
 
     def rv_label(self, i: int) -> str:
         return self.rv_labels[int(self.rv_label_code[i])].as_py()
@@ -410,37 +427,47 @@ class Store:
         raion, region = loc["raion"], loc["region"]
         hood_name = loc["neighbourhood"]
         hood = (hood_name, None, loc["neighbourhood_dist"]) if hood_name else None
-        title, kind, dist = None, None, None
+        inside = {self.hoods.labels[k]: self.hoods.place[k] for k in loc["inside"]}
+        title, base, kind, dist, beside = None, None, None, None, False
         idx = self.nearby(lat, lon)
         if len(idx):
             d = meters(lat, lon, self.rv_lat[idx], self.rv_lon[idx])
             eff = np.maximum(d - self.rv_radius[idx], 0.0)
             kinds = np.array([self.rv_kinds[k] or "" for k in self.rv_kind_code[idx]])
             named = np.isin(kinds, ["metro", "poi", "building", "complex"]) & (eff <= rc["poi_radius_m"])
+            if inside and named.any():
+                named &= np.array([not h or self.rv_label(k) in inside for h, k in zip(self.rv_hood[idx], idx)])
             addr = (kinds == "address") & (d <= rc["address_radius_m"])
             street = (kinds == "street") & (d <= rc["street_radius_m"])
             if named.any():
                 key = np.where(named, np.round(eff / 10) * 10 - self.rv_prio[idx] * 5 + d * 1e-3, np.inf)
                 j = int(key.argmin())
                 title, kind, dist = self.rv_label(idx[j]), str(kinds[j]), float(eff[j])
+                beside = bool(self.rv_hood[idx[j]]) and title not in inside
+                if beside:
+                    hood_name, hood = title, None
             elif addr.any():
                 j = int(np.where(addr, d, np.inf).argmin())
                 title, kind, dist = self.rv_label(idx[j]), "address", float(d[j])
             elif street.any():
                 j = int(np.where(street, d, np.inf).argmin())
-                title, kind, dist = f"{self.rv_label(idx[j])} yaxınlığı", "street", float(d[j])
-        if kind in ("metro", "poi", "building", "complex", "address") and dist is not None and dist > rc["near_suffix_m"]:
+                base, kind, dist = self.rv_label(idx[j]), "street", float(d[j])
+                title = f"{base} yaxınlığı"
+        base = base or title
+        if kind in ("metro", "poi", "building", "complex", "address") and dist is not None and (beside or dist > rc["near_suffix_m"]):
             title = f"{title} yaxınlığı"
         if title is None and hood:
             title, kind, dist = hood_name, "place", float(hood[2])
+            base = title
         if title is None and (raion or region):
             title, kind, dist = raion or region, "raion", None
         out = {"region": region, "raion": raion, "neighbourhood": hood_name, "place": None}
         if title is None:
             return out
         sub = []
-        for part in (hood_name, raion, region):
-            if part and part != title and part not in sub:
+        around = next((n for n, place in inside.items() if place and n != base), None) if hood_name == base else hood_name
+        for part in (around, raion, region):
+            if part and part not in (title, base) and part not in sub:
                 sub.append(part)
         out["place"] = {"title": str(title), "subtitle": " · ".join(sub) or None, "kind": kind,
                         "distance_m": None if dist is None else int(round(dist))}
