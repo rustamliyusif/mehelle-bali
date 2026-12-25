@@ -1,0 +1,63 @@
+name: bus-gaps
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "docs/27-bus-gaps.md-ni main-ə commit et"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  gaps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MB_OSM_SOURCE: pbf
+      MB_PBF_REUSE: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Restore OSM extract cache
+        uses: actions/cache/restore@v6
+        with:
+          path: data/raw/pbf/azerbaijan-latest.osm.pbf
+          key: osm-pbf-2026-12-23
+          fail-on-cache-miss: true
+
+      - name: Restore official lists
+        uses: actions/cache/restore@v6
+        with:
+          path: data/raw/enrich/opendata
+          key: enrich-opendata-2026-12-23
+          restore-keys: enrich-opendata-
+          fail-on-cache-miss: true
+
+      - name: 01 fetch OSM
+        run: uv run python pipeline/01_fetch_osm.py
+
+      - name: Bus gaps
+        run: uv run python pipeline/42_bus_gaps.py
+
+      - name: Commit report
+        if: inputs.commit
+        run: |
+          git config user.name "Yusif Rustamli"
+          git config user.email "242692119+rustamliyusif@users.noreply.github.com"
+          git add docs/27-bus-gaps.md
+          git commit -m "docs/27: avtobus boşluqları"
+          git push origin HEAD:main
