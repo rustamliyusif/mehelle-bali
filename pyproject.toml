@@ -1,7 +1,7 @@
 [project]
 name = "mehelle-bali"
 version = "0.1.0"
-description = "Məhəllə Balı: Bakı və Abşeron üçün açıq datadan məhəllə balı"
+description = "Məhəllə Balı: Bakı, Abşeron və Sumqayıt üçün açıq datadan məhəllə balı"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
