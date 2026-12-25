@@ -204,6 +204,26 @@ Hər hexagonun təxmini dəyəri onun olduğu 2 km-lik zolaq qurulmada iştirak 
 | Bakı | 40 267 | −1.5 | 1.8 | −7.3 / +10.8 | 5.9 |
 | Abşeron | 6 765 | −1.2 | 1.7 | −6.9 / +8.5 | 3.3 |
 
+### Təxmini istiliyin göstərilməsi
+
+- Məhəllə səhifəsində istilik hexagonların yarıdan çoxunda təxminidirsə, "Güclü tərəflər" və "Zəif tərəflər"ə, meta təsvirə düşmür. Qayda bütün ərazilərə aiddir, Xırdalan daxil.
+- Bal kartının xülasə cümləsi, PNG və OG qeydi təxmini istiliyi güclü və ya zəif saymır. "Uyğun yer"də ərazinin hexagonlarının yarıdan çoxunda istilik təxminidirsə, "güclü tərəfi" kimi yazılmır.
+- Müqayisə cədvəlində, PNG və OG şəkillərində, saxlanılanlarda istiliyin yanında "təxmini" yazılır. Bu yenilikdən əvvəl saxlanılan yerlərdə qeyd yoxdur, yer yenidən saxlanılanda görünür.
+- Sənaye zonasına 250 m-dən yaxın yerdə izaha "sənaye zonasının yanında bu təxmin daha az dəqiqdir" əlavə olunur (3 070 yaşayış hexagonu: Abşeron 1 063, Bakı 1 042, Sumqayıt 965).
+
+## Yer adlarında qarışıqlıq
+
+40.5897, 49.6686 nöqtəsində başlıq "16-cı Məhəllə", alt sətir "4-cü Məhəllə" idi. Başlıq nöqtəni əhatə edən OSM konturundan götürülürdü, alt sətir isə kontura baxmadan 700 m radiusda ən yaxın məhəllə mərkəzindən. 16-cı Məhəllə OSM-də `landuse=residential` kimi çəkilib, məhəllə mərkəzləri siyahısında yox idi, ona görə 402 m uzaqdakı 4-cü Məhəllə seçilirdi.
+
+| Yaşayış hexagonları, 50 262-dən | Əvvəl | Sonra |
+|---|---:|---:|
+| Başlıqda bir məhəllə, alt sətirdə başqası | 515 (Sumqayıt 370, Bakı 114, Abşeron 31) | 0 |
+| Nöqtəni bir yerin konturu əhatə edir, alt sətirdə başqa yer yazılır | 10 793 (Bakı 8 451, Abşeron 1 451, Sumqayıt 891) | 0 |
+
+İkinci sətir birincini də əhatə edir. Orada iç-içə yerlər də var: məsələn, "Zabrat" konturunda "Zabrat qəsəbəsi" yazılması səhv yox, qeyri-dəqiqlik idi.
+
+İndi ad əvvəlcə nöqtəni əhatə edən ən kiçik OSM konturundan götürülür (290 kontur, `hoods.json`). Kontur yoxdursa, əvvəlki kimi ən yaxın mərkəz seçilir, amma nömrəli məhəllənin öz konturu varsa, adı konturdan kənarda yazılmır. 11 872 hexagonda başlıq və ya məhəllə adı dəyişib. Region, rayon və ballar dəyişməyib, məhəllə səhifələrinin sərhədləri də eynidir.
+
 ## Qatar simulyasiyası
 
 Tətbiq edilmir, qərar verilib. Bakı–Sumqayıt elektrik qatarının 15 stansiyası OSM marşrutlarından götürülüb. Ən yaxın stansiya Sumqayıt kartlarında və səhifələrində yalnız məlumat kimi göstərilir.
@@ -223,7 +243,7 @@ Tətbiq edilmir, qərar verilib. Bakı–Sumqayıt elektrik qatarının 15 stans
 |---|---:|---:|---:|
 | Ballar (scores) | 364.7 | 381.0 | 600 |
 | Aqreqat (agg) | 24.6 | 25.7 | 600 |
-| Süzgəc (finder) | 313.1 | 324.4 | 500 |
+| Süzgəc (finder) | 313.1 | 325.1 | 500 |
 
 Lighthouse mobil (3 ölçmənin medianı, nəşr run-ı): `/`, `/mehelle`, `/mehelle/bine` və `/mehelle/sumqayit` səhifələrinin hamısında performans 100.
 
@@ -233,6 +253,7 @@ Lighthouse mobil (3 ölçmənin medianı, nəşr run-ı): `/`, `/mehelle`, `/meh
 - Dayanma şərtləri keçib: Sumqayıtda low 12.5%, 10 nöqtədən 1-i məntiqsiz, 3 km-dən uzaqda icazədən kənar dəyişiklik yoxdur, ölçülər həddin altındadır.
 - Canlı saytda e2e yoxlamaları keçib, v1.0-dakı 127 məhəllə səhifəsinin hamısı və köhnə linklər açılır.
 - İstilik doldurulandan sonra hamısı təkrar olunub: hər iki run-da (`commit=false`, sonra `commit=true`) 201 pytest və 312 e2e keçib, a11y pozuntusu yoxdur, Lighthouse 100-dür. 1 pytest ötürülür: komponenti olmayan hexagonu yoxlayır, indi belə yaşayış hexagonu yoxdur. Canlı saytda Sumqayıt, istilik, süzgəc, axtarış və məhəllə səhifələri üzrə 180 e2e yoxlaması keçib.
+- Təxmini istiliyin göstərilməsi və yer adları düzəldiləndən sonra hər iki run-da 206 pytest və 320 e2e keçib, a11y pozuntusu yoxdur, Lighthouse 100-dür, balı dəyişən hexagon 0-dır. Canlı saytda 240 e2e yoxlaması keçib. Bir köhnə e2e testinin nöqtəsi dəyişdirilib: gözlədiyi "Yeni Müşfiqabad qəsəbəsi" adı həmin nöqtə üçün səhv idi.
 - Aylıq avtomatik run Sumqayıtı da əhatə edir (`coverage.sumqayit.enabled: true`).
 
 Yaddaş həddi 16 GB, ən çoxu 3.16 GB (14_layers). Peyk addımı (05) cache-dən işləyib.
@@ -275,12 +296,11 @@ Yaddaş həddi 16 GB, ən çoxu 3.16 GB (14_layers). Peyk addımı (05) cache-d�
 - Qatar bala qatılmır, yalnız məlumatdır.
 - 20 qeyri-müəyyən sənaye hexagonu göstərilir.
 - OSM-ə heç nə əlavə edilmir.
-
-## Qərar gözləyən məsələ
-
-Qrafdakı 782 dalan düzəldilsinmi? Təsir kiçikdir (hexagonların 0.3%-i). Düzəliş ediləcəksə, əvvəl 15 ən çox dəyişən hexagondakı yerlərə peykdə baxmaq lazımdır.
+- Piyada qrafındakı 782 dalan olduğu kimi qalır. Təsir kiçikdir (hexagonların 0.3%-i).
 
 ## Digər screenshot-lar
+
+![Hacı Zeynalabdin PNG kartı](26-sumqayit/png-haci-zeynalabdin.png)
 
 | Şəhər mərkəzi | Bakı ilə müqayisə |
 |---|---|
