@@ -1,6 +1,6 @@
 # 06 — Yekun bal və izahlar
 
-- Hesablama tarixi (UTC): 2026-12-23T21:53:35+00:00
+- Hesablama tarixi (UTC): 2026-12-25T00:47:32+00:00
 - Mənbələr: OSM (Geofabrik azerbaijan-latest, Wed, 23 Dec 2026 00:22:15 GMT); Overture Maps 2026-12-16.0 (places CDLA-Permissive-2.0, Apache-2.0, CC0-1.0; buildings ODbL-1.0: OpenStreetMap, Microsoft); opendata.az (Elm və Təhsil Nazirliyi CC0, Ekologiya və Təbii Sərvətlər Nazirliyi CC-BY); relyef Copernicus DEM GLO-90; Sentinel-2 L2A NDVI və Landsat C2 L2 LST (2025-06-01–2025-08-31, 2026-06-01–2026-08-31, Microsoft Planetary Computer); sərhəd geoBoundaries gbOpen AZE ADM2
 - Çıxış: `data/processed/06_final.parquet`; çəkilər və hədlər `pipeline/config.yaml`-da
 
@@ -32,11 +32,11 @@ Bir komponent `null`-dursa (məsələn, LST yoxdur), onun çəkisi qalan kompone
 - İstilik balı: LST ≤39.6°C → 100, ≥46.13°C → 0, aralıqda xətti. Hədlərin mənbəyi: yaşayış hexagonlarında LST p5 (100) və p95 (0), 2025–2026 yayları, n=6763, 2026-12-19 tarixində sabitlənib. Hədlər sabitdir.
 - NDVI balı: NDVI ≤0.05 → 0, ≥0.4 → 100. Yaşıllıq balı = park balı × 0.6 + NDVI balı × 0.4.
 
-Ən azı bir komponenti olmayan yaşayış hexagonu: 0 (). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.
+Ən azı bir komponenti olmayan yaşayış hexagonu: 1,819 (İstilik: 1,819). Bu hexagonlarda çatışmayan komponentin çəkisi qalan komponentlərə paylanır.
 
-Bal verilməyən qeyri-yaşayış hexagonu (`nonres`): 1,183. Üsul: docs/24-nonresidential.md.
+Bal verilməyən qeyri-yaşayış hexagonu (`nonres`): 1,265. Üsul: docs/24-nonresidential.md.
 
-İstiliyi təxmini olan yaşayış hexagonu (`heat_estimated`): 6,897. Üsul: docs/05-satellite.md.
+İstiliyi təxmini olan yaşayış hexagonu (`heat_estimated`): 6,902. Üsul: docs/05-satellite.md.
 
 ## 2. Etibarlılıq
 
@@ -50,13 +50,13 @@ Həddlər res 9-dakı hədlərin (7 hexagon, 0.78 km²: 30 bina və 10 POI; 7 bi
 
 | Etibarlılıq | Yaşayış hexagonu | % | Yekun bal median |
 |---|---:|---:|---:|
-| high (yüksək) | 14,166 | 30.1 | 43 |
-| medium (orta) | 16,261 | 34.6 | 25 |
-| low (aşağı) | 16,622 | 35.3 | 17 |
+| high (yüksək) | 15,203 | 30.2 | 44 |
+| medium (orta) | 18,072 | 36.0 | 25 |
+| low (aşağı) | 16,987 | 33.8 | 17 |
 
 ## 3. Paylanma və rayonlar
 
-Yaşayış hexagonları (47,049): orta 28.6, p10 14, p25 18, median 25, p75 36, p90 51.
+Yaşayış hexagonları (50,262): orta 28.7, p10 13, p25 18, median 25, p75 36, p90 51.
 
 | Rayon | Yaşayış hexagonu | Yekun bal median | p25 | p75 | Təxmini % | Nəqliyyat | Təhsil | Gündəlik ehtiyac | Yaşıllıq | Səs-küy | İstilik |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -72,8 +72,9 @@ Yaşayış hexagonları (47,049): orta 28.6, p10 14, p25 18, median 25, p75 36, 
 | Xəzər rayonu | 9,615 | 21 | 16 | 28 | 45 | 1 | 6 | 16 | 29 | 100 | 47 |
 | Qaradağ rayonu | 2,852 | 18 | 12 | 26 | 32 | 6 | 15 | 11 | 18 | 95 | 15 |
 | Pirallahı rayonu | 783 | 16 | 14 | 27 | 50 | 0 | 1 | 4 | 35 | 100 | 24 |
-| *Abşeron rayonu (bütün)* | 6,779 | 25 | 17 | 33 | 42 | 7 | 17 | 21 | 22 | 100 | 45 |
-| *Bakı (bütün)* | 40,270 | 25 | 18 | 37 | 34 | 7 | 15 | 21 | 30 | 99 | 52 |
+| *Abşeron rayonu (bütün)* | 6,765 | 25 | 16 | 32 | 42 | 7 | 17 | 21 | 22 | 100 | 44 |
+| *Bakı (bütün)* | 40,267 | 25 | 18 | 37 | 34 | 7 | 15 | 21 | 30 | 99 | 52 |
+| *Sumqayıt (bütün)* | 3,230 | 27 | 14 | 41 | 13 | 13 | 21 | 21 | 28 | 94 | 50 |
 
 Rayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-grid). Qalanları üçün aşağıdakı cədvəllərdə hexagona ən yaxın OSM yaşayış məntəqəsi (`place` nöqtəsi) və ona məsafə göstərilir. Mərkəzdə belə nöqtələr seyrəkdir, ona görə bu ad yalnız istiqamət üçündür. Hexagonu əhatə edən məhəllə/qəsəbə `neighbourhood` sütunundadır, izahda ən yaxın metronun adı (`metro_name`) göstərilir, kartdakı dəqiq yer adı isə API-də lokal reverse geocoding ilə seçilir (07-api).
 
@@ -85,12 +86,12 @@ Rayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-g
 | 2 | `8a2ce580a527fff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.1 km) | 83.2 | high | 89 | 77 | 88 | 80 | 95 | 77 | Nəriman Nərimanov metrosuna 1 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 14 məktəb, 15 bağça; ən yaxın məktəb 6 dəq; 15 dəqiqədə 47 market, 27 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.28; Ən yaxın səs-küy mənbəyi: əsas küçə, 310 m; Ətrafın yay səth temperaturu 41.1°C |
 | 3 | `8a2ce580ac8ffff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.2 km) | 82.8 | high | 88 | 80 | 89 | 79 | 83 | 78 | Nəriman Nərimanov metrosuna 2 dəq piyada; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 15 məktəb, 13 bağça; ən yaxın məktəb 4 dəq; 15 dəqiqədə 46 market, 25 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.28; Ən yaxın səs-küy mənbəyi: əsas küçə, 180 m; Ətrafın yay səth temperaturu 41.0°C |
 | 4 | `8a2ce580ac9ffff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.1 km) | 82.4 | high | 91 | 81 | 86 | 68 | 94 | 84 | Nəriman Nərimanov metrosuna 1 dəq piyada; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 14 məktəb, 14 bağça; ən yaxın məktəb 4 dəq; 15 dəqiqədə 47 market, 24 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 3 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.27; Ən yaxın səs-küy mənbəyi: əsas küçə, 290 m; Ətrafın yay səth temperaturu 40.6°C |
-| 5 | `8a2ce580a537fff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.0 km) | 81.7 | high | 83 | 76 | 90 | 75 | 97 | 87 | Nəriman Nərimanov metrosuna 2 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 13 məktəb, 15 bağça; ən yaxın məktəb 7 dəq; 15 dəqiqədə 47 market, 25 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 2 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.30; Ən yaxın səs-küy mənbəyi: magistral yol, 520 m; Ətrafın yay səth temperaturu 40.5°C |
-| 6 | `8a2ce580a52ffff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.0 km) | 81.1 | high | 90 | 73 | 82 | 78 | 96 | 77 | Nəriman Nərimanov metrosuna 1 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 14 məktəb, 16 bağça; ən yaxın məktəb 5 dəq; 15 dəqiqədə 47 market, 27 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.26; Ən yaxın səs-küy mənbəyi: əsas küçə, 330 m; Ətrafın yay səth temperaturu 41.1°C |
-| 7 | `8a2ce580a507fff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (0.9 km) | 80.9 | high | 84 | 72 | 76 | 91 | 96 | 88 | Nəriman Nərimanov metrosuna 2 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 14 məktəb, 14 bağça; ən yaxın məktəb 6 dəq; 15 dəqiqədə 50 market, 26 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.34; Ən yaxın səs-küy mənbəyi: magistral yol, 480 m; Ətrafın yay səth temperaturu 40.4°C |
-| 8 | `8a2ce58002c7fff` | Nəsimi rayonu | Bakı | 5-ci mikrorayon (0.2 km) | 80.8 | high | 94 | 86 | 83 | 60 | 99 | 78 | Memar Əcəmi metrosuna 1 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 25 məktəb, 21 bağça; ən yaxın məktəb 1 dəq; 15 dəqiqədə 44 market, 16 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 3 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.22; Ən yaxın səs-küy mənbəyi: magistral yol, 710 m; Ətrafın yay səth temperaturu 41.0°C |
+| 5 | `8a2ce5966a27fff` | — | Sumqayıt | Sumqayıt (0.3 km) | 81.8 | high | 75 | 81 | 82 | 88 | 100 | 83 | Sumqayıtda metro yoxdur, bal avtobus dayanacağına görə hesablanır; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 21 məktəb, 18 bağça; ən yaxın məktəb 3 dəq; 15 dəqiqədə 83 market, 20 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.32; Ən yaxın səs-küy mənbəyi: magistral yol, 1170 m; Ətrafın yay səth temperaturu 40.7°C |
+| 6 | `8a2ce580a537fff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.0 km) | 81.7 | high | 83 | 76 | 90 | 75 | 97 | 87 | Nəriman Nərimanov metrosuna 2 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 13 məktəb, 15 bağça; ən yaxın məktəb 7 dəq; 15 dəqiqədə 47 market, 25 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 2 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.30; Ən yaxın səs-küy mənbəyi: magistral yol, 520 m; Ətrafın yay səth temperaturu 40.5°C |
+| 7 | `8a2ce580a52ffff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (1.0 km) | 81.1 | high | 90 | 73 | 82 | 78 | 96 | 77 | Nəriman Nərimanov metrosuna 1 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 14 məktəb, 16 bağça; ən yaxın məktəb 5 dəq; 15 dəqiqədə 47 market, 27 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.26; Ən yaxın səs-küy mənbəyi: əsas küçə, 330 m; Ətrafın yay səth temperaturu 41.1°C |
+| 8 | `8a2ce580a507fff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (0.9 km) | 80.9 | high | 84 | 72 | 76 | 91 | 96 | 88 | Nəriman Nərimanov metrosuna 2 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 14 məktəb, 14 bağça; ən yaxın məktəb 6 dəq; 15 dəqiqədə 50 market, 26 aptek; poliklinikaya 3 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.34; Ən yaxın səs-küy mənbəyi: magistral yol, 480 m; Ətrafın yay səth temperaturu 40.4°C |
 | 9 | `8a2ce580a50ffff` | Nərimanov rayonu | Bakı | Montin Qəsəbəsi (0.9 km) | 80.8 | high | 89 | 70 | 76 | 88 | 95 | 88 | Nəriman Nərimanov metrosuna 1 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 14 məktəb, 14 bağça; ən yaxın məktəb 6 dəq; 15 dəqiqədə 47 market, 26 aptek; poliklinikaya 4 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.31; Ən yaxın səs-küy mənbəyi: magistral yol, 450 m; Ətrafın yay səth temperaturu 40.4°C |
-| 10 | `8a2ce5801cb7fff` | Nəsimi rayonu | Bakı | 4-cü Mikrorayon (0.2 km) | 80.7 | high | 67 | 84 | 91 | 89 | 97 | 80 | Memar Əcəmi metrosuna 13 dəq piyada; Avtobus dayanacağına 1 dəq; 15 dəqiqədə 14 məktəb, 13 bağça; ən yaxın məktəb 3 dəq; 15 dəqiqədə 46 market, 17 aptek; poliklinikaya 1 dəq; Ən yaxın böyük park (≥0.5 ha) 1 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.31; Ən yaxın səs-küy mənbəyi: magistral yol, 550 m; Ətrafın yay səth temperaturu 40.9°C |
+| 10 | `8a2ce58002c7fff` | Nəsimi rayonu | Bakı | 5-ci mikrorayon (0.2 km) | 80.8 | high | 94 | 86 | 83 | 60 | 99 | 78 | Memar Əcəmi metrosuna 1 dəq piyada; Avtobus dayanacağına 2 dəq; 15 dəqiqədə 25 məktəb, 21 bağça; ən yaxın məktəb 1 dəq; 15 dəqiqədə 44 market, 16 aptek; poliklinikaya 2 dəq; Ən yaxın böyük park (≥0.5 ha) 3 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.22; Ən yaxın səs-küy mənbəyi: magistral yol, 710 m; Ətrafın yay səth temperaturu 41.0°C |
 
 ### Ən aşağı 10 yaşayış hexagonu
 
@@ -105,7 +106,7 @@ Rayon sütunu yalnız OSM-də poliqonu tam olan 5 rayon üçün doludur (02-h3-g
 | 7 | `8a2ce5b9969ffff` | Xəzər rayonu | Bakı | Zirə Südçülük (1.1 km) | 2.8 (təxmini) | low | 0 | 0 | 0 | 13 | 14 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 44 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 40 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 55 dəq; Ən yaxın böyük park (≥0.5 ha) 51 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.17; Ən yaxın səs-küy mənbəyi: dəmiryolu, 10 m; Ətrafın yay səth temperaturu 47.4°C |
 | 8 | `8a2c0b6c9adffff` | Qaradağ rayonu | Bakı | Qaradağ Stansiyası (0.4 km) | 3.0 | medium | 0 | 0 | 0 | 12 | 7 | 13 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 39 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.15; Ən yaxın səs-küy mənbəyi: dəmiryolu, 0 m; Ətrafın yay səth temperaturu 45.3°C (təxmini) |
 | 9 | `8a2ce4a4548ffff` | Qaradağ rayonu | Bakı | Ələt (0.6 km) | 3.0 (təxmini) | low | 0 | 0 | 0 | 15 | 15 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.18; Ən yaxın səs-küy mənbəyi: dəmiryolu, 40 m; Ətrafın yay səth temperaturu 47.3°C |
-| 10 | `8a2ce4a45797fff` | Qaradağ rayonu | Bakı | Ələt (0.5 km) | 3.1 | medium | 0 | 0 | 0 | 17 | 13 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 60+ dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 60+ dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 60+ dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.20; Ən yaxın səs-küy mənbəyi: dəmiryolu, 40 m; Ətrafın yay səth temperaturu 47.6°C |
+| 10 | `8a2ce5b99637fff` | Xəzər rayonu | Bakı | Zirə Südçülük (1.4 km) | 3.1 (təxmini) | low | 0 | 0 | 0 | 15 | 15 | 0 | Metroya piyada 60 dəqiqədən çox; Avtobus dayanacağına 50 dəq; 15 dəqiqədə 0 məktəb, 0 bağça; ən yaxın məktəb 46 dəq; 15 dəqiqədə 0 market, 0 aptek; poliklinikaya 60+ dəq; Ən yaxın böyük park (≥0.5 ha) 57 dəq; Ətrafın yaşıllıq indeksi (NDVI) 0.18; Ən yaxın səs-küy mənbəyi: dəmiryolu, 0 m; Ətrafın yay səth temperaturu 47.5°C |
 
 Maska 9-cu mərhələdə gücləndirilib (04-scores, 09-validation): yaşayış landuse-u hexagonun ≥0.55 ha-nı örtməli, qeyri-yaşayış landuse-u üstün olan və ya təcrid olunmuş kiçik bina klasterləri çıxarılır. İndi ən aşağı 10 hexagonun 5-də nəqliyyat 0, gündəlik ehtiyac 5-dən azdır: bunlar şəhərdən uzaq, şose kənarındakı kənd və qəsəbə hissələridir. Bal həm real uzaqlığı, həm də həmin ərazilərdə OSM-də məktəb, market və dayanacaq azlığını əks etdirir.
 

@@ -1,10 +1,10 @@
 # 02 — H3 grid (resolution 10)
 
-- Qurulma tarixi (UTC): 2026-12-23T21:46:23+00:00
-- Sərhəd: `data/raw/boundary.gpkg` (geoBoundaries gbOpen AZE ADM2: Absheron District, Baku City)
+- Qurulma tarixi (UTC): 2026-12-25T00:40:10+00:00
+- Sərhəd: `data/raw/boundary.gpkg` (geoBoundaries gbOpen AZE ADM2: Absheron District, Baku City, Sumqayit City)
 - Data əhatəsi: tam sərhəd (Geofabrik azerbaijan-latest)
 - OSM mənbəyi: Geofabrik azerbaijan-latest (Wed, 23 Dec 2026 00:22:15 GMT)
-- Hexagon sayı: **253,197**; orta hexagon sahəsi 0.0159 km² (kənar ~76 m)
+- Hexagon sayı: **259,372**; orta hexagon sahəsi 0.0159 km² (kənar ~76 m)
 - Seçim qaydası: hexagon mərkəzi sərhədin içində olmalı, poliqonu isə data kəsiyinin içində tam yerləşməlidir. Kəsikdən kənara çıxan hexagon qoyulmur.
 - Çıxış: `data/processed/h3_grid.parquet` (`h3_id`, `lat`, `lon`, `region`, `raion`; poliqon `h3_id`-dən bərpa olunur, `pipeline/gridlib.py`), `data/processed/h3_grid_meta.json`
 
@@ -12,9 +12,10 @@
 
 | Ərazi | Sərhəd sahəsi, km² | Data ilə əhatə, km² | Əhatə % | Hexagon | Hexagon sahəsi, km² |
 |---|---:|---:|---:|---:|---:|
-| Abşeron rayonu | 1,915 | 1,915 | 100.0 | 120,652 | 1,919 |
-| Bakı | 2,113 | 2,113 | 100.0 | 132,545 | 2,108 |
-| **Cəmi** | 4,027 | 4,027 | 100.0 | 253,197 | 4,027 |
+| Bakı | 2,113 | 2,113 | 100.0 | 132,542 | 2,108 |
+| Abşeron rayonu | 1,899 | 1,899 | 100.0 | 119,695 | 1,904 |
+| Sumqayıt | 114 | 114 | 100.0 | 7,135 | 113 |
+| **Cəmi** | 4,126 | 4,126 | 100.0 | 259,372 | 4,126 |
 
 Cədvəldəki sahələrə dəniz də daxildir, çünki geoBoundaries sərhədi sahil xəttini kobud keçir.
 
@@ -37,7 +38,7 @@ Rayon sərhədləri geoBoundaries-də yoxdur (AZE üçün yalnız ADM0–ADM2 va
 | Suraxanı rayonu | poliqon tamdır | 399 | 100.0 | 8,347 |
 | Yasamal rayonu | poliqon tamdır | 16 | 100.0 | 1,007 |
 
-Rayonu təyin olunmayan hexagonlar: 122,108 (Abşeron rayonu: 116,057, Bakı: 6,051).
+Rayonu təyin olunmayan hexagonlar: 128,283 (Abşeron rayonu: 115,100, Bakı: 6,048, Sumqayıt: 7,135).
 
 Mənbələr arasında uyğunsuzluq: OSM-ə görə Bakı rayonuna aid olan, amma geoBoundaries-ə görə Bakıdan kənara düşən hexagonlar: Binəqədi rayonu 336, Qaradağ rayonu 4,240, Sabunçu rayonu 19. `region` sütunu geoBoundaries-ə, `raion` sütunu OSM-ə əsaslanır.
 

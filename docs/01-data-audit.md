@@ -1,10 +1,10 @@
-# 01 — OSM data auditi (Bakı + Abşeron)
+# 01 — OSM data auditi (Abşeron rayonu + Bakı + Sumqayıt)
 
 - OSM mənbəyi: .pbf extract, Geofabrik azerbaijan-latest (`https://download.geofabrik.de/asia/azerbaijan-latest.osm.pbf`), OSMnx 2.2.0
 - OSM data tarixi (fayl Last-Modified): Wed, 23 Dec 2026 00:22:15 GMT
-- Çəkilmə tarixi (UTC): 2026-12-23T21:45:50+00:00
-- Sərhəd mənbəyi: geoBoundaries gbOpen AZE ADM2 (AZE-ADM2-54616110, il 2020, build Dec 12, 2023), vahidlər: Absheron District, Baku City; ilkin mənbə: Wikipedia; lisenziya: Creative Commons Attribution-ShareAlike 3.0 Unported; commit `8ce2700661`, `https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/8ce2700661a28ee944350e2b329bbabb58d2ff83/releaseData/gbOpen/AZE/ADM2/geoBoundaries-AZE-ADM2.geojson`
-- Ərazi: Abşeron rayonu, Bakı — 4,027 km²
+- Çəkilmə tarixi (UTC): 2026-12-25T00:39:37+00:00
+- Sərhəd mənbəyi: geoBoundaries gbOpen AZE ADM2 (AZE-ADM2-54616110, il 2020, build Dec 12, 2023), vahidlər: Absheron District, Baku City, Sumqayit City; ilkin mənbə: Wikipedia; lisenziya: Creative Commons Attribution-ShareAlike 3.0 Unported; commit `8ce2700661`, `https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/8ce2700661a28ee944350e2b329bbabb58d2ff83/releaseData/gbOpen/AZE/ADM2/geoBoundaries-AZE-ADM2.geojson`
+- Ərazi: Abşeron rayonu, Bakı, Sumqayıt — 4,126 km²
 - Lisenziya: OSM datası ODbL, © OpenStreetMap contributors; sərhəd geoBoundaries, CC BY-SA 3.0
 - Xam fayllar: `data/raw/*.parquet`, `data/raw/boundary.gpkg`, `data/raw/geoboundaries/` (gitə düşmür)
 
@@ -14,44 +14,44 @@
 |---|---|---:|---:|---:|---:|---:|
 | Metro stansiyası | `railway=station`; `station=subway` | 34 | 34 | 0 | 0 | 0.01 |
 | Metro girişi | `railway=subway_entrance` | 110 | 110 | 0 | 0 | 0.03 |
-| Avtobus dayanacağı | `highway=bus_stop` | 1,930 | 1,930 | 0 | 0 | 0.48 |
-| Məktəb | `amenity=school` | 658 | 294 | 364 | 0 | 0.16 |
-| Bağça | `amenity=kindergarten` | 423 | 209 | 214 | 0 | 0.11 |
-| Market | `shop=supermarket|convenience|greengrocer|grocery` | 4,032 | 3,967 | 65 | 0 | 1.00 |
-| Aptek | `amenity=pharmacy` | 583 | 577 | 6 | 0 | 0.14 |
-| Poliklinika / xəstəxana | `amenity=clinic|hospital|doctors`; `healthcare=clinic|hospital|centre` | 822 | 652 | 170 | 0 | 0.20 |
-| Park / bağ | `leisure=park|garden` | 1,544 | 8 | 1,536 | 0 | 0.38 |
-| Yaşıl sahə | `landuse=grass|forest|recreation_ground|meadow`; `natural=wood|scrub` | 6,210 | 1 | 6,209 | 0 | 1.54 |
-| Bina | `building=*` | 39,744 | 0 | 39,744 | 0 | 9.87 |
-| Yol seqmenti | `highway=motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|pedestrian|footway|path|steps|cycleway|track` | 97,524 | 0 | 0 | 97,524 | 24.22 |
-| Dəmiryolu / relsli xətt | `railway=rail|light_rail|subway|tram` | 1,114 | 0 | 0 | 1,114 | 0.28 |
-| Yaşayış sahəsi (landuse) | `landuse=residential` | 824 | 284 | 538 | 2 | 0.20 |
-| Qeyri-yaşayış landuse | `landuse=industrial|commercial|farmland|cemetery|military|quarry|railway` | 2,097 | 130 | 1,967 | 0 | 0.52 |
+| Avtobus dayanacağı | `highway=bus_stop` | 2,102 | 2,102 | 0 | 0 | 0.51 |
+| Məktəb | `amenity=school` | 723 | 343 | 380 | 0 | 0.18 |
+| Bağça | `amenity=kindergarten` | 461 | 238 | 223 | 0 | 0.11 |
+| Market | `shop=supermarket|convenience|greengrocer|grocery` | 4,295 | 4,227 | 68 | 0 | 1.04 |
+| Aptek | `amenity=pharmacy` | 640 | 633 | 7 | 0 | 0.16 |
+| Poliklinika / xəstəxana | `amenity=clinic|hospital|doctors`; `healthcare=clinic|hospital|centre` | 884 | 705 | 179 | 0 | 0.21 |
+| Park / bağ | `leisure=park|garden` | 1,734 | 8 | 1,726 | 0 | 0.42 |
+| Yaşıl sahə | `landuse=grass|forest|recreation_ground|meadow`; `natural=wood|scrub` | 8,052 | 1 | 8,051 | 0 | 1.95 |
+| Bina | `building=*` | 48,018 | 0 | 48,018 | 0 | 11.64 |
+| Yol seqmenti | `highway=motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|pedestrian|footway|path|steps|cycleway|track` | 104,842 | 0 | 0 | 104,842 | 25.41 |
+| Dəmiryolu / relsli xətt | `railway=rail|light_rail|subway|tram` | 1,360 | 0 | 0 | 1,360 | 0.33 |
+| Yaşayış sahəsi (landuse) | `landuse=residential` | 933 | 298 | 631 | 4 | 0.23 |
+| Qeyri-yaşayış landuse | `landuse=industrial|commercial|farmland|cemetery|military|quarry|railway` | 2,385 | 165 | 2,220 | 0 | 0.58 |
 
 ### Yol şəbəkəsi `highway` tipinə görə
 
 | highway | Seqment | Uzunluq, km |
 |---|---:|---:|
-| living_street | 41,466 | 7,304 |
-| service | 27,442 | 4,024 |
-| track | 2,244 | 1,406 |
-| residential | 3,816 | 1,167 |
-| tertiary | 3,183 | 715 |
-| footway | 9,173 | 701 |
-| secondary | 3,022 | 496 |
-| primary | 2,355 | 458 |
-| unclassified | 1,280 | 429 |
-| trunk | 638 | 352 |
-| motorway | 241 | 266 |
-| path | 419 | 72 |
+| living_street | 43,840 | 7,714 |
+| service | 30,175 | 4,472 |
+| track | 2,399 | 1,458 |
+| residential | 4,138 | 1,259 |
+| tertiary | 3,422 | 761 |
+| footway | 9,725 | 754 |
+| secondary | 3,324 | 529 |
+| primary | 2,523 | 500 |
+| unclassified | 1,411 | 467 |
+| trunk | 840 | 406 |
+| motorway | 247 | 307 |
+| path | 437 | 72 |
 | cycleway | 220 | 56 |
-| motorway_link | 154 | 44 |
-| trunk_link | 217 | 38 |
-| primary_link | 319 | 33 |
-| secondary_link | 353 | 30 |
-| pedestrian | 119 | 23 |
-| steps | 763 | 13 |
-| tertiary_link | 100 | 7 |
+| motorway_link | 159 | 45 |
+| trunk_link | 259 | 42 |
+| primary_link | 337 | 35 |
+| secondary_link | 366 | 30 |
+| pedestrian | 123 | 24 |
+| steps | 786 | 13 |
+| tertiary_link | 111 | 7 |
 
 ## 2. Boş tag faizi
 
@@ -61,31 +61,31 @@ Hər hüceyrə: həmin kateqoriyada tag-ı boş olan obyektlərin faizi (yüksə
 
 **Metro girişi** (110): `name` 93.6%, `ref` 14.5%, `wheelchair` 80.0%
 
-**Avtobus dayanacağı** (1,930): `name` 5.8%, `name:az` 99.4%, `route_ref` 99.4%, `shelter` 83.7%, `bench` 86.8%
+**Avtobus dayanacağı** (2,102): `name` 5.6%, `name:az` 99.4%, `route_ref` 99.5%, `shelter` 85.1%, `bench` 87.9%
 
-**Məktəb** (658): `name` 15.7%, `name:az` 94.1%, `addr:street` 85.3%, `addr:housenumber` 91.2%, `isced:level` 100.0%, `operator` 98.8%
+**Məktəb** (723): `name` 14.8%, `name:az` 92.5%, `addr:street` 86.3%, `addr:housenumber` 92.0%, `isced:level` 100.0%, `operator` 98.9%
 
-**Bağça** (423): `name` 14.9%, `name:az` 99.3%, `addr:street` 87.5%, `addr:housenumber` 94.6%, `operator` 98.6%, `opening_hours` 97.4%
+**Bağça** (461): `name` 13.9%, `name:az` 97.4%, `addr:street` 88.5%, `addr:housenumber` 95.0%, `operator` 98.7%, `opening_hours` 97.6%
 
-**Market** (4,032): `name` 13.6%, `brand` 97.0%, `addr:street` 57.1%, `addr:housenumber` 96.7%, `opening_hours` 84.4%
+**Market** (4,295): `name` 13.3%, `brand` 97.2%, `addr:street` 58.9%, `addr:housenumber` 96.9%, `opening_hours` 84.7%
 
-**Aptek** (583): `name` 25.7%, `brand` 100.0%, `addr:street` 59.3%, `addr:housenumber` 92.8%, `opening_hours` 88.9%, `dispensing` 94.9%
+**Aptek** (640): `name` 25.8%, `brand` 100.0%, `addr:street` 61.7%, `addr:housenumber` 92.8%, `opening_hours` 89.4%, `dispensing` 91.6%
 
-**Poliklinika / xəstəxana** (822): `name` 25.8%, `name:az` 96.2%, `addr:street` 77.5%, `addr:housenumber` 87.2%, `opening_hours` 93.4%, `healthcare` 18.9%
+**Poliklinika / xəstəxana** (884): `name` 24.8%, `name:az` 94.6%, `addr:street` 78.5%, `addr:housenumber` 87.9%, `opening_hours` 93.4%, `healthcare` 24.5%
 
-**Park / bağ** (1,544): `name` 85.3%, `name:az` 98.6%, `access` 99.6%, `opening_hours` 99.4%
+**Park / bağ** (1,734): `name` 86.0%, `name:az` 98.7%, `access` 99.7%, `opening_hours` 99.4%
 
-**Yaşıl sahə** (6,210): `name` 98.8%, `access` 100.0%
+**Yaşıl sahə** (8,052): `name` 99.0%, `access` 100.0%
 
-**Bina** (39,744): `building:levels` 33.8%, `height` 97.2%, `addr:street` 88.7%, `addr:housenumber` 88.6%, `name` 95.9%, `start_date` 100.0%
+**Bina** (48,018): `building:levels` 37.2%, `height` 91.5%, `addr:street` 87.6%, `addr:housenumber` 88.0%, `name` 96.3%, `start_date` 100.0%
 
-**Yol seqmenti** (97,524): `name` 83.7%, `maxspeed` 29.9%, `lanes` 96.9%, `surface` 92.6%, `lit` 99.3%, `oneway` 89.6%, `sidewalk` 99.8%
+**Yol seqmenti** (104,842): `name` 83.6%, `maxspeed` 29.8%, `lanes` 96.7%, `surface` 92.1%, `lit` 99.3%, `oneway` 89.4%, `sidewalk` 99.8%
 
-**Dəmiryolu / relsli xətt** (1,114): `name` 96.1%, `usage` 67.0%, `electrified` 58.7%, `maxspeed` 92.0%
+**Dəmiryolu / relsli xətt** (1,360): `name` 96.7%, `usage` 71.7%, `electrified` 59.4%, `maxspeed` 93.5%
 
-**Yaşayış sahəsi (landuse)** (824): `name` 31.9%, `residential` 61.8%
+**Yaşayış sahəsi (landuse)** (933): `name` 30.9%, `residential` 65.6%
 
-**Qeyri-yaşayış landuse** (2,097): `name` 65.2%, `landuse` 0.0%
+**Qeyri-yaşayış landuse** (2,385): `name` 65.7%, `landuse` 0.0%
 
 ## 3. Ərazi üzrə örtük
 
@@ -93,6 +93,7 @@ Hər hüceyrə: həmin kateqoriyada tag-ı boş olan obyektlərin faizi (yüksə
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Abşeron rayonu | 1,915 | 0 | 97 | 66 | 47 | 602 | 90 | 37 | 130 | 3,636 |
 | Bakı | 2,113 | 34 | 1,833 | 592 | 376 | 3,430 | 493 | 785 | 1,409 | 36,070 |
+| Sumqayıt | 99 | 0 | 172 | 65 | 38 | 263 | 57 | 62 | 189 | 8,206 |
 
 ## 4. Nəticələr və boşluqlar
 

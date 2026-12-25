@@ -1,8 +1,8 @@
 # 09 — Validasiya
 
-- Hesablama tarixi (UTC): 2026-12-23T21:55:07+00:00
+- Hesablama tarixi (UTC): 2026-12-25T00:49:01+00:00
 - Skript: `pipeline/09_validation.py`; çıxışlar `data/processed/09_validation.csv`, `09_validation.json`, `09_bus_whatif.csv`
-- Data: `06_final.parquet` (253,197 hexagon, res 10, 47,049 yaşayış), default çəkilər Nəqliyyat 25, Təhsil 20, Gündəlik ehtiyac 20, Yaşıllıq 15, Səs-küy 10, İstilik 10
+- Data: `06_final.parquet` (259,372 hexagon, res 10, 50,262 yaşayış), default çəkilər Nəqliyyat 25, Təhsil 20, Gündəlik ehtiyac 20, Yaşıllıq 15, Səs-küy 10, İstilik 10
 
 ## 1. Yaşayış maskası
 
@@ -10,11 +10,11 @@ Qaydalar və hədlər: docs/04-scores.md (`config.yaml` → `residential`). Res 
 
 | | Hexagon |
 |---|---:|
-| Sıxlıq və ya landuse şərti | 52,875 |
-| Qeyri-yaşayış landuse istisnası ilə çıxan | 3,291 |
-| Təcrid süzgəci ilə çıxan | 1,858 |
-| Boşluq doldurma ilə əlavə olunan | 506 |
-| **Yaşayış** | 48,232 |
+| Sıxlıq və ya landuse şərti | 56,996 |
+| Qeyri-yaşayış landuse istisnası ilə çıxan | 4,039 |
+| Təcrid süzgəci ilə çıxan | 1,974 |
+| Boşluq doldurma ilə əlavə olunan | 544 |
+| **Yaşayış** | 51,527 |
 
 Yeni ən aşağı 10 yaşayış hexagonu:
 
@@ -109,7 +109,7 @@ Uyğunsuzluqlar (avtomatik, ən güclü 3 komponent):
 | 0.8 | 10/20 | 25.2 | 58.1 | 50.4 | 63.2 | 28.1 | 30.2 | 49.9 |
 | 0.6 | 10/20 | 24.6 | 54.4 | 47.3 | 60.2 | 28.1 | 29.8 | 49.5 |
 | 0.5 | 10/20 | 24.3 | 52.5 | 45.7 | 58.7 | 28.1 | 29.5 | 49.5 |
-| 0.0 | 12/20 | 22.5 | 39.5 | 40.5 | 51.3 | 28.1 | 28.3 | 49.5 |
+| 0.0 | 12/20 | 22.4 | 39.5 | 40.5 | 51.3 | 28.1 | 28.3 | 49.5 |
 
 ## 5. Həssaslıq testi (çəki ±10)
 
@@ -134,22 +134,22 @@ Baza sıralama: Nəsimi rayonu (60.5) > Yasamal rayonu (54.1) > Nərimanov rayon
 | İstilik | +10 | 20 | 1.00 | 0 | 0 | 2.8 | None |
 | İstilik | -10 | 0 | 0.94 | 3 | 2 | 3.2 | None |
 
-### 5.2. Məhəllələr (ən yaxın OSM `place` üzrə, ≥2.2 km² yaşayış sahəsi olan 111 vahid)
+### 5.2. Məhəllələr (ən yaxın OSM `place` üzrə, ≥2.2 km² yaşayış sahəsi olan 122 vahid)
 
 | Komponent | Δ | Yeni çəki | Kendall τ | Yeri dəyişən vahid | Maks. yer sürüşməsi | Maks. bal dəyişməsi |
 |---|---:|---:|---:|---:|---:|---:|
-| Nəqliyyat | +10 | 35 | 0.96 | 82 | 13 | 2.5 |
-| Nəqliyyat | -10 | 15 | 0.95 | 83 | 11 | 3.1 |
-| Təhsil | +10 | 30 | 0.97 | 79 | 9 | 2.2 |
-| Təhsil | -10 | 10 | 0.95 | 75 | 8 | 2.7 |
-| Gündəlik ehtiyac | +10 | 30 | 0.97 | 72 | 5 | 1.6 |
-| Gündəlik ehtiyac | -10 | 10 | 0.95 | 90 | 9 | 2.0 |
-| Yaşıllıq | +10 | 25 | 0.95 | 85 | 9 | 2.1 |
-| Yaşıllıq | -10 | 5 | 0.95 | 83 | 9 | 2.4 |
-| Səs-küy | +10 | 20 | 0.94 | 88 | 12 | 6.2 |
-| Səs-küy | -10 | 0 | 0.94 | 84 | 14 | 7.6 |
-| İstilik | +10 | 20 | 0.92 | 89 | 12 | 4.3 |
-| İstilik | -10 | 0 | 0.87 | 95 | 21 | 5.1 |
+| Nəqliyyat | +10 | 35 | 0.96 | 89 | 14 | 2.5 |
+| Nəqliyyat | -10 | 15 | 0.95 | 88 | 11 | 3.1 |
+| Təhsil | +10 | 30 | 0.97 | 87 | 11 | 2.2 |
+| Təhsil | -10 | 10 | 0.96 | 91 | 10 | 2.7 |
+| Gündəlik ehtiyac | +10 | 30 | 0.97 | 88 | 5 | 1.6 |
+| Gündəlik ehtiyac | -10 | 10 | 0.95 | 94 | 11 | 2.1 |
+| Yaşıllıq | +10 | 25 | 0.95 | 98 | 11 | 2.1 |
+| Yaşıllıq | -10 | 5 | 0.95 | 96 | 10 | 2.4 |
+| Səs-küy | +10 | 20 | 0.95 | 95 | 12 | 6.2 |
+| Səs-küy | -10 | 0 | 0.94 | 102 | 16 | 7.6 |
+| İstilik | +10 | 20 | 0.92 | 102 | 13 | 4.3 |
+| İstilik | -10 | 0 | 0.88 | 105 | 21 | 5.1 |
 
 ## 6. Doyma düzəlişi: əvvəl və sonra
 
