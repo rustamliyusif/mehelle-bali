@@ -832,7 +832,8 @@ async function finder(browser, errors) {
   await page.fill('[data-testid="finder-heat"]', "50");
   await settled();
   const filled = (await (await page.request.get(`${BASE}/data/manifest.json`)).json()).info.config.methods?.includes("heat_fill");
-  if (filled) assert((await page.locator('[data-testid="finder-missing"]').count()) === 0, "süzgəc: istilik hər yerdə var, çıxarılan hexagon yoxdur");
+  await page.waitForFunction(() => document.querySelector('[data-testid="finder-results"]') && !document.querySelector('[data-testid="finder-results"] .skeleton'), null, { timeout: 15000 });
+  if (filled && !CITY) assert((await page.locator('[data-testid="finder-missing"]').count()) === 0, "süzgəc: istilik hər yerdə var, çıxarılan hexagon yoxdur");
   else assert(/\d hexagon qalan şərtlərə uyğundur, amma istilik datası olmadığı üçün/.test(await page.textContent('[data-testid="finder-missing"]')), "süzgəc: data olmayan hexagonlar uyğun sayılmır, sayı göstərilir");
   await page.goto(`${BASE}/?uygun=metro:5,quiet:95,green:95,heat:90`);
   await ready();
