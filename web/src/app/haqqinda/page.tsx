@@ -3,9 +3,10 @@ import Footer from "@/components/Footer";
 import PageHeader from "@/components/PageHeader";
 import LiveMethod from "@/components/about/LiveMethod";
 import { AREAS, AREAS_OF, HAS_SUMQAYIT } from "@/lib/coverage";
-import { AIR_TEXT, NO_METRO_TEXT } from "@/lib/region";
+import { AIR_TEXT, NO_METRO_TEXT, SUMQAYIT_SLUG } from "@/lib/region";
 import { MEHELLE } from "@/lib/mehelle/data";
 
+const cityHeat = !(MEHELLE.items.find((u) => u.slug === SUMQAYIT_SLUG)?.heat_gap);
 const has = (method: string) => MEHELLE.methods?.includes(method) ?? false;
 
 export const metadata: Metadata = {
@@ -64,13 +65,16 @@ const LIMITS = [
     ? [
         `${NO_METRO_TEXT}. Avtobus əmsalı Bakıdakı ilə eynidir, ona görə Sumqayıtda nəqliyyat balı 80-dən yuxarı ola bilmir.`,
         `${AIR_TEXT} Sumqayıt ünvanlarında ən yaxın sənaye zonasına məsafə yalnız məlumat üçün göstərilir və bala daxil deyil.`,
-        "Sumqayıtda ən yaxın qatar stansiyası da yalnız məlumatdır. İstilik datası Sumqayıtın təxminən yarısında yoxdur: orada bal qalan komponentlərdən hesablanır və müqayisə tam bərabər deyil.",
+        "Sumqayıtda ən yaxın qatar stansiyası da yalnız məlumatdır.",
+        cityHeat
+          ? "Sumqayıtın təxminən üçdə ikisində istilik təxminidir. Rəsmi datası olan hexagonlarda yoxlamada orta fərq 0,5 °C, sənaye zonasına 250 m-dən yaxın yerlərdə 0,8 °C-dir."
+          : "İstilik datası Sumqayıtın təxminən yarısında yoxdur: orada bal qalan komponentlərdən hesablanır və müqayisə tam bərabər deyil.",
       ]
     : []),
   "Bal açıq mənbələrdə (OpenStreetMap, Overture Maps, opendata.az) olanı ölçür: heç birində olmayan məktəb və ya market bala düşmür. Az datalı ərazilər «təxmini» kimi işarələnir.",
   "Səs-küy ölçülmüş desibel deyil, yol tipinə və məsafəyə görə proksidir.",
   has("heat_fill")
-    ? "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat-ın hazır temperatur məhsulu boşdur, çünki orada səthin şüalanma əmsalı (emissivlik) datası yoxdur. Həmin yerlərdə və boşluğa bitişik bir hexagonluq zolaqda (orada hazır məhsul etibarsızdır) temperatur eyni şəkillərin istilik siqnalından hesablanır, əmsal isə bitki örtüyünə və səthin rənginə görə təxmin edilir. Rəsmi datası olan yerlərdə yoxlamada orta fərq 0,4 °C-dir. Belə nöqtələr «təxmini» kimi işarələnir."
+    ? `İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində${HAS_SUMQAYIT && cityHeat ? ", həmçinin Sumqayıtın bir hissəsində" : ""} Landsat-ın hazır temperatur məhsulu boşdur, çünki orada səthin şüalanma əmsalı (emissivlik) datası yoxdur. Həmin yerlərdə və boşluğa bitişik bir hexagonluq zolaqda (orada hazır məhsul etibarsızdır) temperatur eyni şəkillərin istilik siqnalından hesablanır, əmsal isə bitki örtüyünə və səthin rənginə görə təxmin edilir. Rəsmi datası olan yerlərdə yoxlamada orta fərq 0,4 °C-dir. Belə nöqtələr «təxmini» kimi işarələnir.`
     : "İstilik səth temperaturudur, hava temperaturu deyil. Xırdalan, Masazır və Binəqədinin qərbində Landsat temperatur məhsulu boşdur, orada istilik komponenti çıxarılır.",
   "Bal mənzilin özünü (təmir, mərtəbə, qiymət) deyil, ətrafını qiymətləndirir.",
   "Bal hər H3 hexagonu üçün bir dəfə hesablanır. Eyni hexagondakı ünvanlar eyni balı alır. Uzaq zoom-da xəritə daha iri hexagonların ortalamasını göstərir.",

@@ -84,6 +84,22 @@ def test_estimated_heat_is_labelled():
     assert (marked[df["is_residential"]] == df.loc[df["is_residential"], "heat_estimated"]).all()
 
 
+def test_city_fill_touches_only_the_gap_and_its_edge(monkeypatch):
+    sat = import_module("05_satellite")
+    ids = np.array(h3.grid_disk(h3.latlng_to_cell(*HERE, 10), 4))
+    grid = gpd.GeoDataFrame({"h3_id": ids}, geometry=gpd.points_from_xy(*zip(*(h3.cell_to_latlng(c)[::-1] for c in ids))), crs=4326)
+    own = set(h3.grid_disk(ids[0], 2))
+    gap = np.isin(ids, h3.grid_disk(ids[0], 1))
+    out = pd.DataFrame({"h3_id": ids, "lst_c_mean": np.where(gap, np.nan, 40.0), "is_residential": True, "lst_filled": False})
+    fill = pd.DataFrame({"h3_id": ids, "fill": 42.0})
+    monkeypatch.setattr(sat.lst_fill, "cached", lambda *a: (fill, {"mae_c": 0.4}))
+    got, info = sat.fill_city(grid, out, own, "k")
+    done = np.isin(ids, h3.grid_disk(ids[0], 2))
+    assert (got["h3_id"] == ids).all() and (got["lst_filled"] == done).all()
+    assert (got["lst_c_mean"] == np.where(done, 42.0, 40.0)).all()
+    assert info["edge"] == 12 and info["cells"] == 19 and info["empty_homes"] == 0
+
+
 def test_heat_edge_and_border_check():
     lst_fill = import_module("lst_fill")
     ids = np.array(h3.grid_disk(h3.latlng_to_cell(*HERE, 10), 3))

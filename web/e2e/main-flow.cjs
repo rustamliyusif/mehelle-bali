@@ -10,6 +10,7 @@ const ONBOARDED = () => localStorage.setItem("mehelle-bali:onboarded", "1");
 const subText = async (p) => (await p.textContent('[data-testid="place-subtitle"]')).replace(/\u00a0/g, " ");
 
 const CITY = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/coverage.json"), "utf8")).sumqayit;
+const pageUnits = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/mehelle.json"), "utf8")).items;
 const NO_METRO = "Sumqayıtda metro yoxdur, bal avtobus dayanacağına görə hesablanır";
 const API_MODE = process.env.E2E_DATA_MODE === "api";
 const BACKEND = /onrender\.com|:8000\//;
@@ -833,7 +834,8 @@ async function finder(browser, errors) {
   await settled();
   const filled = (await (await page.request.get(`${BASE}/data/manifest.json`)).json()).info.config.methods?.includes("heat_fill");
   await page.waitForFunction(() => document.querySelector('[data-testid="finder-results"]') && !document.querySelector('[data-testid="finder-results"] .skeleton'), null, { timeout: 15000 });
-  if (filled && !CITY) assert((await page.locator('[data-testid="finder-missing"]').count()) === 0, "süzgəc: istilik hər yerdə var, çıxarılan hexagon yoxdur");
+  const gaps = CITY && pageUnits.some((u) => u.heat_gap);
+  if (filled && !gaps) assert((await page.locator('[data-testid="finder-missing"]').count()) === 0, "süzgəc: istilik hər yerdə var, çıxarılan hexagon yoxdur");
   else assert(/\d hexagon qalan şərtlərə uyğundur, amma istilik datası olmadığı üçün/.test(await page.textContent('[data-testid="finder-missing"]')), "süzgəc: data olmayan hexagonlar uyğun sayılmır, sayı göstərilir");
   await page.goto(`${BASE}/?uygun=metro:5,quiet:95,green:95,heat:90`);
   await ready();
@@ -1091,7 +1093,8 @@ async function sumqayit(browser, errors) {
   const text = await page.textContent('[data-testid="score-card"]');
   assert(text.includes("Avtobus datası natamam ola bilər"), "sumqayıt: Hacı Zeynalabdində avtobus datası qeydi var");
   assert(/Ən yaxın qatar stansiyası: .+düz xətlə.+bala daxil deyil/.test(await page.textContent('[data-testid="train-note"]')), "sumqayıt: qatar stansiyası yalnız məlumatdır");
-  assert(text.includes("Səth temperaturu: data yoxdur") && text.includes("müqayisə tam bərabər deyil"), "sumqayıt: istilik olmayanda müqayisə qeydi var");
+  if (hz.heat_gap) assert(text.includes("Səth temperaturu: data yoxdur") && text.includes("müqayisə tam bərabər deyil"), "sumqayıt: istilik olmayanda müqayisə qeydi var");
+  else assert(/°C \(təxmini\)/.test(text) && !text.includes("müqayisə tam bərabər deyil") && (await page.locator('[data-testid="heat-estimate"]:visible').count()) > 0, "sumqayıt: doldurulan istilik «təxmini» yazılır");
   assert((await page.textContent('[data-testid="place-subtitle"]')).includes("Sumqayıt"), "sumqayıt: Hacı Zeynalabdin Sumqayıtdadır");
   await page.goto(`${BASE}/?lat=${center[0]}&lon=${center[1]}`);
   await page.waitForSelector('[data-testid="train-note"]', { timeout: 30000 });

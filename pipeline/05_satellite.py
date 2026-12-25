@@ -13,6 +13,7 @@ from pathlib import Path
 import changes
 import dask
 import geopandas as gpd
+import h3
 import lst_fill
 import numpy as np
 import odc.stac
@@ -329,11 +330,43 @@ def main():
     if changes.on("heat_fill"):
         outs[0], info = fill_lst(base, outs[0], key)
     out = pd.concat(outs, ignore_index=True)
+    more = None
     if len(city):
         c = outs[1]
         print(f"{CITY}: {len(c)} yeni hexagon, LST yoxdur {int(c['lst_c_mean'].isna().sum())}, yaşayış {int((c['lst_c_mean'].isna() & c['is_residential']).sum())}; NDVI yoxdur {int(c['ndvi_mean'].isna().sum())}", flush=True)
+        if changes.on("heat_fill"):
+            out, more = fill_city(grid, out, set(city["h3_id"]), cache_key(city, True))
     out.to_parquet(OUT / "05_satellite.parquet", index=False, compression="zstd")
-    write_doc(grid, out, ndvi_meta, lst_meta, info)
+    write_doc(grid, out, ndvi_meta, lst_meta, info, more)
+
+
+def fill_build(grid: gpd.GeoDataFrame, need: np.ndarray, homes: np.ndarray, bounds):
+    lc, b = SAT["lst"], bounds
+    bbox = [float(b[0]) - 0.01, float(b[1]) - 0.01, float(b[2]) + 0.01, float(b[3]) + 0.01]
+    items = search(lc["collection"], bbox, {"eo:cloud_cover": {"lt": lc["max_cloud"]}, "platform": {"in": lc["platforms"]}})
+    return lst_fill.compute(grid, need, homes, items)
+
+
+def fill_city(grid: gpd.GeoDataFrame, out: pd.DataFrame, own: set[str], key: str) -> tuple[pd.DataFrame, dict]:
+    area = grid[grid["h3_id"].isin({n for c in own for n in h3.grid_disk(c, 1)})].reset_index(drop=True)
+    o = out.set_index("h3_id")
+    part = o.loc[area["h3_id"]]
+    homes = part["is_residential"].to_numpy(bool)
+    gap = part["lst_c_mean"].isna().to_numpy()
+    f, info = lst_fill.cached(SATDIR / "city.fill.parquet", key, lambda: fill_build(area, homes & gap, homes, grid.total_bounds))
+    v = f.set_index("h3_id")["fill"].reindex(area["h3_id"]).to_numpy()
+    side = lst_fill.edge(area["h3_id"].to_numpy(), gap & ~np.isnan(v)) & ~np.isnan(v) & ~part["lst_filled"].to_numpy(bool)
+    done = (gap & ~np.isnan(v)) | side
+    ids = area["h3_id"][done]
+    o.loc[ids, "lst_c_mean"] = v[done]
+    o.loc[ids, "lst_filled"] = True
+    out = o.reset_index()[out.columns]
+    info = {**info, "cells": int(done.sum()), "homes": int((done & homes).sum()), "edge": int(side.sum()), "edge_homes": int((side & homes).sum())}
+    info["empty_homes"] = int((out["lst_c_mean"].isna() & out["is_residential"]).sum())
+    part = out.set_index("h3_id").loc[area["h3_id"]]
+    info["check"] = lst_fill.border_check(area["h3_id"].to_numpy(), part["lst_c_mean"].to_numpy(), part["lst_filled"].to_numpy(bool), homes)
+    print(f"{CITY} LST doldurulub: " + json.dumps(info), flush=True)
+    return out, info
 
 
 def fill_lst(grid: gpd.GeoDataFrame, out: pd.DataFrame, key: str) -> tuple[pd.DataFrame, dict]:
@@ -341,14 +374,8 @@ def fill_lst(grid: gpd.GeoDataFrame, out: pd.DataFrame, key: str) -> tuple[pd.Da
     homes = out.set_index("h3_id")["is_residential"].reindex(grid["h3_id"]).to_numpy()
     need = homes & pd.Series(gap, index=out["h3_id"]).reindex(grid["h3_id"]).to_numpy()
 
-    def build():
-        lc, b = SAT["lst"], grid.total_bounds
-        bbox = [float(b[0]) - 0.01, float(b[1]) - 0.01, float(b[2]) + 0.01, float(b[3]) + 0.01]
-        items = search(lc["collection"], bbox, {"eo:cloud_cover": {"lt": lc["max_cloud"]}, "platform": {"in": lc["platforms"]}})
-        return lst_fill.compute(grid, need, homes, items)
-
     SATDIR.mkdir(parents=True, exist_ok=True)
-    f, info = lst_fill.cached(SATDIR / "hex.fill.parquet", key, build)
+    f, info = lst_fill.cached(SATDIR / "hex.fill.parquet", key, lambda: fill_build(grid, need, homes, grid.total_bounds))
     v = f.set_index("h3_id")["fill"].reindex(out["h3_id"]).to_numpy()
     side = lst_fill.edge(out["h3_id"].to_numpy(), gap & ~np.isnan(v))
     out["lst_filled"] = (gap | side) & ~np.isnan(v)
@@ -361,7 +388,7 @@ def fill_lst(grid: gpd.GeoDataFrame, out: pd.DataFrame, key: str) -> tuple[pd.Da
     return out, info
 
 
-def write_doc(grid, out, nm, lm, fill=None):
+def write_doc(grid, out, nm, lm, fill=None, city=None):
     sc = SAT["scores"]
     L = ["# 05 — Peyk qatları: NDVI və LST\n"]
     L.append(f"- Hesablama tarixi (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}")
@@ -409,6 +436,9 @@ def write_doc(grid, out, nm, lm, fill=None):
                  f"Boşluğa bitişik bir halqada ({fill['edge']:,} hexagon, yaşayış {fill['edge_homes']:,}) rəsmi dəyər də etibarsızdır (docs/23-heat-check.md), ona görə o zolaq da eyni üsulla hesablanır. "
                  f"Sərhəddə qonşu yaşayış hexagonlarının fərqi {fill['check']['border_c']} °C (işarəli {fill['check']['signed_c']:+} °C), rəsmi datanın içində {fill['check']['usual_c']} °C-dir. "
                  "Belə hexagonlar `lst_filled=true` ilə işarələnir və saytda istilik \"təxmini\" yazılır.\n")
+    if city:
+        L.append(f"**{CITY}.** Eyni üsul ayrıca hesablanıb: {city['cells']:,} hexagon (yaşayış {city['homes']:,}), ondan boşluğun kənar halqası {city['edge']:,} (yaşayış {city['edge_homes']:,}). "
+                 f"Rəsmi LST-si olan {city['check_cells']:,} yaşayış hexagonunda orta fərq {city['mae_c']} °C, 95%-də {city['p95_c']} °C-dən azdır. Sənaye zonası üzrə yoxlama: docs/26-sumqayit.md.\n")
     miss = out[out["lst_c_mean"].isna()]
     if len(miss) and not fill:
         mg = grid.loc[grid["h3_id"].isin(miss["h3_id"])]

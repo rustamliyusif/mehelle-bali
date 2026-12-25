@@ -250,7 +250,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: data/interim/satellite/city.*
-          key: satellite-city-${{ steps.satkey.outputs.city }}
+          key: satellite-city-${{ steps.satkey.outputs.city }}${{ steps.satkey.outputs.fill }}
+          restore-keys: satellite-city-${{ steps.satkey.outputs.city }}
 
       - name: 05 satellite (Planetary Computer)
         timeout-minutes: 90
@@ -273,7 +274,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: data/interim/satellite/city.*
-          key: satellite-city-${{ steps.satkey.outputs.city }}
+          key: satellite-city-${{ steps.satkey.outputs.city }}${{ steps.satkey.outputs.fill }}
 
       - name: 24 non-residential cells
         run: pipeline/measure.sh nonres
