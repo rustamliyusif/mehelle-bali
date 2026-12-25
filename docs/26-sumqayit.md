@@ -232,6 +232,7 @@ Lighthouse mobil (3 ölçmənin medianı, nəşr run-ı): `/`, `/mehelle`, `/meh
 - `commit=false` run-ı: 201 pytest, 312 e2e yoxlaması (375, 1024, 1440 px, açıq və tünd tema), a11y pozuntusu yoxdur. Əvvəlki iki run-da 3, lokal yoxlamada daha 1 e2e yoxlaması düşmüşdü: testlər köhnə ilk ekrana, unikal məhəllə adına və istiliyin hər yerdə olmasına bağlı idi. Testlər yeni vəziyyətə uyğunlaşdırılıb, yoxlama çıxarılmayıb.
 - Dayanma şərtləri keçib: Sumqayıtda low 12.5%, 10 nöqtədən 1-i məntiqsiz, 3 km-dən uzaqda icazədən kənar dəyişiklik yoxdur, ölçülər həddin altındadır.
 - Canlı saytda e2e yoxlamaları keçib, v1.0-dakı 127 məhəllə səhifəsinin hamısı və köhnə linklər açılır.
+- İstilik doldurulandan sonra hamısı təkrar olunub: hər iki run-da (`commit=false`, sonra `commit=true`) 201 pytest və 312 e2e keçib, a11y pozuntusu yoxdur, Lighthouse 100-dür. 1 pytest ötürülür: komponenti olmayan hexagonu yoxlayır, indi belə yaşayış hexagonu yoxdur. Canlı saytda Sumqayıt, istilik, süzgəc, axtarış və məhəllə səhifələri üzrə 180 e2e yoxlaması keçib.
 - Aylıq avtomatik run Sumqayıtı da əhatə edir (`coverage.sumqayit.enabled: true`).
 
 Yaddaş həddi 16 GB, ən çoxu 3.16 GB (14_layers). Peyk addımı (05) cache-dən işləyib.
