@@ -20,7 +20,6 @@ opendata:
     - azerbaycan-tehsil-sebekesine-qosulan-tehsil-muessiselerinin-siyahisi
     - baki-seheri-uzre-fealiyyet-gosteren-internat-mektebleri
     - utis-emrlesmeye-qosulan-mekteb-siyahisi
-    - bakubus-mmc-ye-mexsus-avtobus-marsrutlari-uzre-dayanacaqlarin-cografi-koordinatlari
 alltheplaces:
   latest: https://data.alltheplaces.xyz/runs/latest.json
 dem:

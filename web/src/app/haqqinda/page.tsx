@@ -49,6 +49,10 @@ const SOURCES = [
   ["Overture Maps buildings", "OSM-də çəkilməmiş binalar: yaşayış maskası və etibarlılıq", "ODbL 1.0, © Overture Maps Foundation, © OpenStreetMap contributors (mənbələr: OpenStreetMap, Microsoft ML Buildings)"],
   ["Elm və Təhsil Nazirliyi, opendata.az", "Rəsmi məktəb və bağça siyahıları: yoxlama və ünvanla tapılan yeni bağçalar", "CC0"],
   ["Ekologiya və Təbii Sərvətlər Nazirliyi, opendata.az", "Rəsmi siyahı ilə təsdiqlənən məktəb, bağça və poliklinikaların koordinatı", "CC BY"],
+  ...(MEHELLE.bus_note === undefined
+    ? []
+    : [["Azərbaycan Yerüstü Nəqliyyat Agentliyi (AYNA), opendata.az", "«Avtobusların hərəkət trayektoriyası»: yaxınlıqdan xətt keçən, amma datada dayanacağı olmayan yerlər üçün qeyd (bala daxil deyil)", "CC0"]]),
+  ...(has("bakubus_stops") ? [["BakuBus dayanacaqları, opendata.az", "Avtobus dayanacağına piyada vaxt. Yalnız bal hesablamasında istifadə olunur, siyahı yayımlanmır", "Lisenziya dəqiqləşdirilir"]] : []),
   ["Copernicus DEM GLO-90", "Yoxuşa görə piyada vaxtı (yoxlama: SRTM 30 m, ictimai mülkiyyət)", "© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved"],
   ["Meta/WRI Canopy Height v2", "«Ağac örtüyü» qatı (bala daxil deyil)", "CC BY 4.0, © Meta və World Resources Institute"],
   ["Sentinel-2 L2A (Copernicus)", "NDVI yaşıllıq indeksi, 10 m", "Copernicus Sentinel data, pulsuz və açıq"],

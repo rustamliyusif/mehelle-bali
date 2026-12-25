@@ -218,7 +218,7 @@ def objects_for(cat: str):
     use_poi = path.exists() and os.environ.get("MB_ACCESS_POI") != "osm"
     gdf = gpd.read_parquet(path if use_poi else RAW / f"{name}.parquet")
     src = gdf["source"] if "source" in gdf else pd.Series("osm", index=gdf.index)
-    notes = {"raw": len(gdf), "overture": int((src == "overture").sum()), "enriched": int((~src.isin(["osm", "overture"])).sum())}
+    notes = {"raw": len(gdf), "overture": int((src == "overture").sum()), "enriched": int((~src.isin(["osm", "overture", "bakubus"])).sum()), "bakubus": int((src == "bakubus").sum())}
     if cat == "park_large":
         area = gdf.to_crs(UTM).area
         notes["too_small"] = int((area < PARK_MIN_M2).sum())
@@ -413,6 +413,8 @@ def write_doc(meta, grid, res, stops, cat_stats, filt, how, n_nodes, n_edges, ne
 
     L.append("## 2. İstifadə olunan obyektlər\n")
     L.append("Obyektlər `data/raw/poi/*.parquet`-dən oxunur: OSM üstəgəl OSM-də olmayan Overture Maps POI-ləri (`01b_overture.py`, docs/11-overture.md) və yoxlanmış əlavə obyektlər (`22_enrich_poi.py`, docs/18-bal-yenilenmesi.md).\n")
+    if cat_stats["bus_stop"]["bakubus"]:
+        L.append(f"Avtobus dayanacaqlarına {cat_stats['bus_stop']['bakubus']:,} BakuBus dayanacağı daxildir (opendata.az, yalnız bal hesablamasında, docs/28-bakubus.md).\n")
     L.append("| Kateqoriya | Xam | o cümlədən Overture | Dublikat (poliqon içində nöqtə) | Çıxarılan (metro: tikinti/giriş; park: sahə həddi) | Şəbəkədən uzaq | İstifadə olunan | o cümlədən Overture | o cümlədən əlavə mənbələr |")
     L.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for c in CATS:

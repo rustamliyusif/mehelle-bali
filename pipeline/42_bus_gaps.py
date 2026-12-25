@@ -20,6 +20,7 @@ acc = import_module("03_access")
 official = import_module("22_enrich_official")
 SLUG = "avtobuslarin-hereket-trayektoriyasi"
 RAW = ROOT / "data" / "raw"
+KMZ = official.DIR / f"{SLUG}__0.kmz"
 DOC = ROOT / "docs" / "27-bus-gaps.md"
 UTM = 32639
 NEAR_M, WALK_M, FAR_M, TOP = 150, 600, 6000, 20
@@ -70,33 +71,20 @@ def clusters(ids: list[str]) -> list[list[str]]:
     return out
 
 
-def main():
-    kmz = official.DIR / f"{SLUG}__0.kmz"
-    if not kmz.exists():
-        raise SystemExit(f"{kmz} yoxdur, yeni nüsxə yüklənmir")
-    with zipfile.ZipFile(kmz) as z:
-        inside = [f"{n.filename} ({n.file_size / 1e6:.1f} MB)" for n in z.infolist()]
-        body = z.read(next(n for n in z.namelist() if n.lower().endswith(".kml"))).decode("utf-8", "replace")
-    marks = body.count("<Placemark")
-    all_ = official.kml(SLUG)
-    lines = all_[all_.geom_type.eq("LineString")].to_crs(UTM).reset_index(drop=True)
-    points = int(all_.geom_type.eq("Point").sum())
-    raw_points = body.count("<Point")
+def route_lines() -> gpd.GeoDataFrame:
+    if not KMZ.exists():
+        raise SystemExit(f"{KMZ} yoxdur, avtobus xətləri olmadan qeyd hesablanmır")
+    g = official.kml(SLUG)
+    return g[g.geom_type.eq("LineString")].to_crs(UTM).reset_index(drop=True)
 
-    reg = import_module("01_fetch_osm").region_polygons(gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)).to_crs(UTM).set_index("area").geometry
-    km = {r: float(lines.intersection(reg[r]).length.sum() / 1000) for r in REGIONS}
-    routes_in = {r: lines.loc[lines.intersects(reg[r]), "name"].nunique() for r in REGIONS}
-    whole = reg.union_all()
-    out_km = float(lines.length.sum() / 1000) - float(lines.intersection(whole).length.sum() / 1000)
-    outside = lines.loc[~lines.intersects(whole), "name"].nunique()
 
-    store = Store()
+def measure(store: Store, lines: gpd.GeoDataFrame, stop_file: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     rows = np.flatnonzero(store.residential)
     d = pd.DataFrame({"i": rows, "h3_id": [h3.int_to_str(int(x)) for x in store.ids[rows]], "lat": store.lat[rows], "lon": store.lon[rows]})
     d["region"] = [store.region_of(i) for i in rows]
     pts = gpd.GeoSeries(gpd.points_from_xy(d["lon"], d["lat"]), crs=4326).to_crs(UTM)
 
-    stops = gpd.read_parquet(RAW / "bus_stop.parquet").to_crs(UTM)
+    stops = gpd.read_parquet(stop_file).to_crs(UTM)
     stops["geometry"] = stops.geometry.representative_point()
     d["walk"] = walk_metres(pts, stops)
     d["straight"] = cKDTree(np.c_[stops.geometry.x, stops.geometry.y]).query(np.c_[pts.x, pts.y])[0]
@@ -117,6 +105,29 @@ def main():
     g["fast"] = False
     g.iloc[np.unique(fast.query(foot, predicate="dwithin", distance=FAST_M)[0]), g.columns.get_loc("fast")] = True
     g["none"] = g["straight"] > WALK_M
+    return d, g
+
+
+def main():
+    lines = route_lines()
+    with zipfile.ZipFile(KMZ) as z:
+        inside = [f"{n.filename} ({n.file_size / 1e6:.1f} MB)" for n in z.infolist()]
+        body = z.read(next(n for n in z.namelist() if n.lower().endswith(".kml"))).decode("utf-8", "replace")
+    marks = body.count("<Placemark")
+    all_ = official.kml(SLUG)
+    points = int(all_.geom_type.eq("Point").sum())
+    raw_points = body.count("<Point")
+
+    reg = import_module("01_fetch_osm").region_polygons(gpd.read_file(RAW / "boundary.gpkg").to_crs(4326)).to_crs(UTM).set_index("area").geometry
+    km = {r: float(lines.intersection(reg[r]).length.sum() / 1000) for r in REGIONS}
+    routes_in = {r: lines.loc[lines.intersects(reg[r]), "name"].nunique() for r in REGIONS}
+    whole = reg.union_all()
+    out_km = float(lines.length.sum() / 1000) - float(lines.intersection(whole).length.sum() / 1000)
+    outside = lines.loc[~lines.intersects(whole), "name"].nunique()
+
+    store = Store()
+    d, g = measure(store, lines, RAW / "bus_stop.parquet")
+    stops = gpd.read_parquet(RAW / "bus_stop.parquet")
 
     label = {}
     for i, la, lo in zip(d["i"], d["lat"], d["lon"]):
@@ -159,7 +170,7 @@ def main():
          "AYNA-nın rəsmi marşrut xətləri keçən, amma piyada məsafədə OpenStreetMap dayanacağı olmayan yaşayış hexagonları. Bal, düstur və sayt dəyişməyib.", "",
          "## Lisenziya", "", *LICENSE, "",
          "## KMZ-də nə var", "",
-         f"- Fayl: mövcud pipeline nüsxəsi, {kmz.stat().st_size / 1e6:.1f} MB; içində {', '.join(inside)}.",
+         f"- Fayl: mövcud pipeline nüsxəsi, {KMZ.stat().st_size / 1e6:.1f} MB; içində {', '.join(inside)}.",
          f"- {marks} Placemark, {len(lines)} xətt, {lines['name'].nunique()} fərqli marşrut adı, cəmi {num(lines.length.sum() / 1000)} km.",
          f"- Dayanacaq nöqtəsi: {raw_points if raw_points else 'yoxdur'}" + (f" ({points} oxunub)." if raw_points else ". Portaldakı təsvirdə \"dayanacaqlar\" sözü keçsə də, faylda yalnız xətlər var."),
          f"- Bütövlükdə ərazidən kənarda qalan marşrut: {outside}. Ərazidən kənar uzunluq: {num(out_km)} km.", "",

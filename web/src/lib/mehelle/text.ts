@@ -33,6 +33,7 @@ export interface Unit extends Averages {
   industry?: { median_m: number; within_km: number };
   train?: { name: string; km: number };
   bus_gap?: boolean;
+  bus_line?: number;
   parts: [Part, Part] | null;
   center: [number, number];
   neighbours: string[];
@@ -46,6 +47,7 @@ export interface MehelleFile {
   min_cells: number;
   max_low_share: number;
   methods?: string[];
+  bus_note?: number;
   city: Averages;
   sumqayit?: Averages;
   items: Unit[];

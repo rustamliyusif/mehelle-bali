@@ -106,7 +106,7 @@ needs_data = pytest.mark.skipif(not (OUT / "summary.json").exists(), reason="dat
 
 @needs_data
 def test_enriched_covers_the_same_hexes_and_baseline_matches_live():
-    live = pd.read_parquet(ROOT / "data" / "processed" / "06_final.parquet", columns=["h3_id", "region", "is_residential", "final_score"])
+    live = pd.read_parquet(ROOT / "data" / "processed" / "06_final.parquet", columns=["h3_id", "region", "is_residential", "final_score", "methods"])
     live = live[live["region"].ne("Sumqayıt")]
     layers = pd.read_parquet(OUT / "hex_layers.parquet")
     sim = pd.read_parquet(OUT / "hex_simulation.parquet")
@@ -114,6 +114,10 @@ def test_enriched_covers_the_same_hexes_and_baseline_matches_live():
     assert set(layers["h3_id"]) == set(sim["h3_id"])
     j = live[live["is_residential"]].merge(sim, on="h3_id")
     assert len(j) > 0.97 * live["is_residential"].sum()
+    if "bakubus_stops" in live["methods"].iloc[0].split(","):
+        s = pd.read_parquet(ROOT / "data" / "processed" / "04_scores.parquet", columns=["h3_id", "metro_score", "transport_score"])
+        j = j[j["h3_id"].isin(s.loc[s["metro_score"].fillna(0) >= s["transport_score"], "h3_id"])]
+        assert len(j) > 1000
     assert abs(j["final_score"].median() - j["base"].median()) < 1
 
 

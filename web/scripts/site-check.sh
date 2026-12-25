@@ -14,7 +14,7 @@ server=$!
 trap 'kill $server || true' EXIT
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:3000
 
-flows=$(sed -n 's/.*const flows = \[//p' e2e/main-flow.cjs | sed 's/\.\.\.(CITY ? \[\([^]]*\)\] : \[\])/\1/; s/, \.\.\..*//; s/\].*//; s/ //g')
+flows=$(sed -n 's/.*const flows = \[//p' e2e/main-flow.cjs | sed 's/\.\.\.([A-Z_]* ? \[\([^]]*\)\] : \[\])/\1/g; s/, \.\.\..*//; s/\].*//; s/ //g')
 IFS=, read -ra all <<< "$flows,staticData"
 echo "${#all[@]} axın: ${all[*]}"
 part() {

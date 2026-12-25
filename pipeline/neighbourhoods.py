@@ -102,6 +102,8 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
     industry = lay["industrial_m"].to_numpy(float)
     train = lambda k: {"train": {"name": lay["train_name"].iloc[k], "km": one(lay["train_m"].iloc[k] / 1000)}}
     slug = units["slug"].tolist()
+    path = store.data_dir / "bus_note.parquet"
+    line = np.isin(ids, pd.read_parquet(path)["h3_id"]) if path.exists() else np.zeros(len(ids), dtype=bool)
 
     def stats(m: np.ndarray) -> dict:
         return {"score": one(final[m].mean()), "components": component_means(s[m]), "schools": one(a["school_n15"].to_numpy()[m].mean()), "markets": one(a["market_n15"].to_numpy()[m].mean())}
@@ -118,6 +120,7 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
             "levels": {k: round(float((level[m] == j).mean()), 3) for j, k in enumerate(LEVELS)},
             "metro": metro(a.iloc[m], lat[mid], lon[mid], stations),
             **({"bus": bus(a["bus_stop_min"].to_numpy(float)[m]), "industry": near_industry(industry[m]), **train(mid), **({"bus_gap": True} if u["label"].split(" (")[0] in PC["bus_gap"] else {})} if u["raion"] == CITY else {}),
+            **({"bus_line": round(float(line[m].mean()), 3)} if line[m].mean() > PC["bus_line_share"] else {}),
             "parts": parts(store, store.ids[rows][m].tolist(), final[m], lat[m], lon[m]),
             "center": [round(float(lat[mid]), 6), round(float(lon[mid]), 6)], "neighbours": [slug[j] for j in near[i]],
         })
@@ -125,7 +128,7 @@ def neighbourhoods(store: Store, units: pd.DataFrame, cells: pd.DataFrame) -> tu
              "lat": u["center"][0], "lon": u["center"][1]} for u in out]
     at = {int(i): str(k) for k, i in enumerate(members)}
     own = [at.get(int(p)) or at.get(int(r)) or "." for p, r in zip(place, raion)]
-    data = {"computed_at": store.computed_at, "methods": store.methods, "radius_m": PC["point_radius_m"], "notable": PC["notable_diff"], "skipped": int((~units["page"]).sum()),
+    data = {"computed_at": store.computed_at, "methods": store.methods, "radius_m": PC["point_radius_m"], "notable": PC["notable_diff"], **({"bus_note": int(line.sum())} if path.exists() else {}), "skipped": int((~units["page"]).sum()),
             **({"sumqayit": {"cells": int(own_city.sum()), **stats(np.flatnonzero(own_city))}} if own_city.any() else {}),
             "min_cells": PC["min_cells"], "max_low_share": PC["max_low_share"], "city": {"cells": int(city.sum()), **stats(np.flatnonzero(city))}, "items": out}
     return data, own, keys

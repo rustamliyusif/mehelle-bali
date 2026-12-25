@@ -8,7 +8,7 @@ import { locative } from "@/lib/az";
 import { scoreColor } from "@/lib/colors";
 import { formatDate, num } from "@/lib/format";
 import { MEHELLE, neighboursOf, placesIn, raionOf, unitBySlug } from "@/lib/mehelle/data";
-import { SUMQAYIT_SLUG } from "@/lib/region";
+import { BUS_LINE_SHORT, SUMQAYIT_SLUG } from "@/lib/region";
 import { baseOf, borderText, countsText, description, heatText, industryText, intro, metroText, noSideText, partText, reliabilityText, sides, sideText, title, trainText, type Side, type Unit } from "@/lib/mehelle/text";
 import { COMPONENT_KEYS, COMPONENT_LABELS } from "@/lib/weights";
 
@@ -164,6 +164,11 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
           <p className="text-sm text-fg" data-testid="mehelle-metro">
             {metroText(u)}
           </p>
+          {u.bus_line !== undefined && (
+            <p className="text-sm text-fg" data-testid="mehelle-bus-line">
+              {BUS_LINE_SHORT}
+            </p>
+          )}
           {train && (
             <p className="text-sm text-fg" data-testid="mehelle-train">
               {train}
@@ -213,7 +218,7 @@ export default async function MehellePage({ params }: PageProps<"/mehelle/[slug]
             </p>
             <p>{borderText(u, MEHELLE)}</p>
             <p>
-              Hesablanıb: <time dateTime={MEHELLE.computed_at}>{formatDate(MEHELLE.computed_at)}</time>. Mənbələr: © OpenStreetMap contributors, Overture Maps, opendata.az (Elm və Təhsil Nazirliyi, Ekologiya və Təbii Sərvətlər Nazirliyi), Copernicus DEM, Sentinel-2, Landsat, {u.slug === SUMQAYIT_SLUG || u.raion === SUMQAYIT_SLUG ? "sərhəd OpenStreetMap" : "geoBoundaries"}.{" "}
+              Hesablanıb: <time dateTime={MEHELLE.computed_at}>{formatDate(MEHELLE.computed_at)}</time>. Mənbələr: © OpenStreetMap contributors, Overture Maps, opendata.az (Elm və Təhsil Nazirliyi, Ekologiya və Təbii Sərvətlər Nazirliyi{MEHELLE.bus_note === undefined ? "" : ", AYNA, «Avtobusların hərəkət trayektoriyası», CC0"}){MEHELLE.methods?.includes("bakubus_stops") ? ", BakuBus dayanacaqları, opendata.az (yalnız bal hesablamasında, lisenziya dəqiqləşdirilir)" : ""}, Copernicus DEM, Sentinel-2, Landsat, {u.slug === SUMQAYIT_SLUG || u.raion === SUMQAYIT_SLUG ? "sərhəd OpenStreetMap" : "geoBoundaries"}.{" "}
               <Link href="/haqqinda" prefetch={false} className="underline underline-offset-3 hover:text-fg">
                 Bal necə hesablanır
               </Link>

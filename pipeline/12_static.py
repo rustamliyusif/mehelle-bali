@@ -82,6 +82,11 @@ def bus_gap(store: Store) -> set[str]:
     return set(cells.loc[cells["place"].isin(names), "h3_id"])
 
 
+def bus_line(store: Store) -> set[str]:
+    path = store.data_dir / "bus_note.parquet"
+    return set(pd.read_parquet(path)["h3_id"]) if path.exists() else set()
+
+
 def hex_facts(store: Store) -> list[dict | None]:
     df = pd.read_parquet(store.data_dir / "03_access.parquet")
     df = df.merge(pd.read_parquet(store.data_dir / "04_scores.parquet"), on="h3_id")
@@ -92,7 +97,7 @@ def hex_facts(store: Store) -> list[dict | None]:
     df = df.merge(pd.read_parquet(store.data_dir / "h3_grid.parquet", columns=["h3_id", "region"]), on="h3_id")
     lay = pd.read_parquet(store.data_dir / "14_layers.parquet")
     df = df.merge(lay[[k for k in ("h3_id", "industrial_m", "train_m", "train_name") if k in lay]], on="h3_id", how="left").set_index("h3_id")
-    gap = bus_gap(store)
+    gap, line = bus_gap(store), bus_line(store)
     want = [h3.int_to_str(int(x)) for x in store.ids]
     df = df.reindex(want).reset_index()
     out: list[dict | None] = [None] * len(want)
@@ -108,6 +113,7 @@ def hex_facts(store: Store) -> list[dict | None]:
             "train": int(round(r["train_m"], -2)) if own else None,
             "train_name": r["train_name"] if own else None,
             "bus_gap": own and r["h3_id"] in gap,
+            "bus_line": bool(store.residential[i]) and r["h3_id"] in line,
         }
     return out
 
@@ -137,6 +143,7 @@ def chunk(store: Store, facts: list, rows: np.ndarray, pos: np.ndarray) -> dict:
             **({"industry": num("industry")} if any(x["industry"] is not None for x in f) else {}),
             **({"train": num("train"), "trainName": [trains.index(x["train_name"]) if x["train_name"] else NONE for x in f]} if trains else {}),
             **({"busGap": [int(x["bus_gap"]) for x in f]} if any(x["bus_gap"] for x in f) else {}),
+            **({"busLine": [int(x["bus_line"]) for x in f]} if any(x["bus_line"] for x in f) else {}),
             **({"lstEst": [2 if x["lst_est"] and x["near_industry"] else int(x["lst_est"]) for x in f]} if any(x["lst_est"] for x in f) else {}),
         },
     }

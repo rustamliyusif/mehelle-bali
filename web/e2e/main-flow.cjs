@@ -11,6 +11,7 @@ const subText = async (p) => (await p.textContent('[data-testid="place-subtitle"
 
 const CITY = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/coverage.json"), "utf8")).sumqayit;
 const pageUnits = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/mehelle.json"), "utf8")).items;
+const BUS_NOTE = JSON.parse(fs.readFileSync(path.join(__dirname, "../server-data/mehelle.json"), "utf8")).bus_note;
 const NO_METRO = "Sumqayıtda metro yoxdur, bal avtobus dayanacağına görə hesablanır";
 const API_MODE = process.env.E2E_DATA_MODE === "api";
 const BACKEND = /onrender\.com|:8000\//;
@@ -48,6 +49,43 @@ async function settle(page) {
 
 async function toastWith(page, text) {
   await page.waitForFunction((t) => [...document.querySelectorAll('[data-testid="toast"]')].some((n) => n.textContent.includes(t)), text, { timeout: 10000 });
+}
+
+async function busNote(browser, errors) {
+  const h3 = require("h3-js");
+  const dir = path.join(__dirname, "../public/data");
+  const chunks = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")).r10;
+  const [key, digest] = Object.entries(chunks)
+    .map(([k, v]) => [k, v[0]])
+    .find(([k, d]) => JSON.parse(fs.readFileSync(path.join(dir, `r10/${k.slice(0, 7)}-${d}.json`), "utf8")).facts.busLine);
+  const file = JSON.parse(fs.readFileSync(path.join(dir, `r10/${key.slice(0, 7)}-${digest}.json`), "utf8"));
+  let sum = 0;
+  const pos = file.pos.map((d) => (sum += d));
+  const at = (v) => h3.cellToLatLng(h3.childPosToCell(pos[file.facts.busLine.indexOf(v)], key, 10));
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(ONBOARDED);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const open = async ([lat, lon]) => {
+    await page.goto(`${BASE}/?lat=${lat}&lon=${lon}`);
+    await page.waitForSelector('[data-testid="score-card"][aria-busy="false"]', { timeout: 30000 });
+  };
+  await open(at(1));
+  assert((await page.textContent('[data-testid="comp-transport"] [data-testid="bus-line"]')) === "Yaxınlıqdan avtobus xətti keçir, amma datamızda yaxın dayanacaq yoxdur. Nəqliyyat balı real vəziyyətdən aşağı ola bilər.", "avtobus: qeyd kartın nəqliyyat bölməsindədir");
+  assert((await page.textContent('[data-testid="score-card"]')).includes("opendata.az (CC0)"), "avtobus: AYNA kartın mənbələrindədir");
+  if (file.facts.busLine.includes(0)) {
+    await open(at(0));
+    assert((await page.locator('[data-testid="bus-line"]').count()) === 0, "avtobus: boşluğu olmayan yerdə qeyd yoxdur");
+  }
+  const own = pageUnits.find((u) => u.bus_line);
+  for (const [u, n] of [[own, 1], [pageUnits.find((x) => !x.bus_line), 0]]) {
+    if (!u) continue;
+    await page.goto(`${BASE}/mehelle/${u.slug}`);
+    assert((await page.locator('[data-testid="mehelle-bus-line"]').count()) === n, `avtobus: ${u.slug} səhifəsində qeyd ${n ? "var" : "yoxdur"}`);
+  }
+  await page.goto(`${BASE}/haqqinda`);
+  assert((await page.textContent("main")).includes("«Avtobusların hərəkət trayektoriyası»"), "avtobus: AYNA /haqqinda mənbələrindədir");
+  await ctx.close();
 }
 
 async function search(browser, errors) {
@@ -1251,7 +1289,7 @@ async function areaSearch(browser, errors) {
   const errors = [];
   await withoutBackend(browser);
   try {
-    const flows = [...(CITY ? [sumqayit, sumqayitFinder] : []), search, finder, heatEstimate, nonresidential, areaSearch, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
+    const flows = [...(BUS_NOTE ? [busNote] : []), ...(CITY ? [sumqayit, sumqayitFinder] : []), search, finder, heatEstimate, nonresidential, areaSearch, layers, mehelle, cardAndShare, placeNames, subtitleWrap, toggleAndTheme, compare, mobileSheet, basemap, zoomTiers, narrowSearch, mobileTitle, noWebgl, errorPage, firstVisit, mapLabels, aboutPage, serviceWorker, serviceWorkerRejected, weightsShareDownload, ...(API_MODE ? [] : [staticData])];
     const only = process.env.E2E_ONLY?.split(",");
     for (const flow of flows) if (!only || only.includes(flow.name)) await flow(browser, errors);
     if (!API_MODE) assert(backendCalls.length === 0, `backend: Render-ə heç bir sorğu getmir${backendCalls.length ? `: ${backendCalls[0]}` : " (onrender.com bloklanıb)"}`);

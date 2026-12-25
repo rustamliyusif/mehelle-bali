@@ -10,7 +10,7 @@ import { pct, useConfig } from "@/lib/config";
 import { componentInfo } from "@/lib/explain";
 import { summarize } from "@/lib/summary";
 import { AREAS } from "@/lib/coverage";
-import { AIR_TEXT, BUS_GAP_TEXT, HEAT_GAP_TEXT, NOT_IN_SCORE } from "@/lib/region";
+import { AIR_TEXT, BUS_GAP_TEXT, BUS_LINE_TEXT, HEAT_GAP_TEXT, NOT_IN_SCORE } from "@/lib/region";
 import { useSaved } from "@/lib/saved";
 import StateMessage, { networkMessage } from "./StateMessage";
 import { ScoreCardSkeleton, Skeleton } from "./Skeleton";
@@ -444,6 +444,11 @@ export default function ScoreCard({
                 </div>
                 <ComponentBar score={c.score} available={c.available} />
                 {groups[c.key] && <p className="mt-1 text-xs text-fg-muted">{groups[c.key]!.join(" · ")}</p>}
+                {c.key === "transport" && data.bus_line && (
+                  <p className="mt-1 rounded-lg bg-surface-2 px-3 py-2 text-xs text-pretty text-fg" data-testid="bus-line">
+                    {BUS_LINE_TEXT}
+                  </p>
+                )}
                 {zero && <p className="mt-1 text-xs text-fg-subtle">Çəkisi 0-dır, yekun bala təsir etmir</p>}
               </li>
             );

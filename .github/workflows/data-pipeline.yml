@@ -98,6 +98,9 @@ jobs:
           MB_WILL_COMMIT: ${{ (github.event_name == 'schedule' || inputs.commit) && 'true' || 'false' }}
         run: uv run python pipeline/formula_lock.py
 
+      - name: Fetch BakuBus stops
+        run: uv run python pipeline/bakubus.py fetch
+
       - name: Cache key
         id: day
         env:
@@ -222,6 +225,9 @@ jobs:
       - name: 25 use enriched places
         run: pipeline/measure.sh 25_use_enriched
 
+      - name: Merge BakuBus stops
+        run: uv run python pipeline/bakubus.py merge
+
       - name: 03 access
         run: pipeline/measure.sh 03_access
 
@@ -300,6 +306,9 @@ jobs:
       - name: 14 map layers
         run: pipeline/measure.sh 14_layers
 
+      - name: 43 bus line note
+        run: pipeline/measure.sh 43_bus_note
+
       - name: 12 static site data
         run: pipeline/measure.sh 12_static
 
@@ -341,8 +350,19 @@ jobs:
         if: inputs.site_check
         run: web/scripts/site-check.sh
 
+      - name: BakuBus leak check
+        id: leak
+        if: ${{ !cancelled() }}
+        run: uv run python pipeline/bakubus.py check
+
+      - name: Remove BakuBus stops
+        if: always()
+        run: |
+          uv run python pipeline/bakubus.py clean || true
+          rm -rf data/tmp
+
       - name: Upload results
-        if: ${{ !cancelled() && github.event_name != 'schedule' && !inputs.commit }}
+        if: ${{ !cancelled() && steps.leak.outcome == 'success' && github.event_name != 'schedule' && !inputs.commit }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:

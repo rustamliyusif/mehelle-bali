@@ -59,6 +59,7 @@ export interface ScoreResponse {
   industry_m?: number;
   train?: { name: string; m: number };
   bus_gap?: boolean;
+  bus_line?: boolean;
   heat_near_industry?: boolean;
   mehelle?: MehelleLink;
   area?: AreaScore;

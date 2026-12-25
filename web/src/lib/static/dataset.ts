@@ -322,7 +322,7 @@ export class Dataset {
     return file.facts.metro[i] === NO_METRO ? citySources(all) : all;
   }
 
-  private extra(file: FactsFile, i: number): Pick<ScoreResponse, "industry_m" | "train" | "bus_gap" | "heat_near_industry"> {
+  private extra(file: FactsFile, i: number): Pick<ScoreResponse, "industry_m" | "train" | "bus_gap" | "bus_line" | "heat_near_industry"> {
     const f = file.facts;
     const m = f.industry?.[i] ?? -1;
     const train = f.trainName?.[i] ?? -1;
@@ -330,6 +330,7 @@ export class Dataset {
       ...(m < 0 ? {} : { industry_m: m }),
       ...(train < 0 ? {} : { train: { name: file.trainNames![train], m: f.train![i] as number } }),
       ...(f.busGap?.[i] ? { bus_gap: true } : {}),
+      ...(f.busLine?.[i] ? { bus_line: true } : {}),
       ...(f.lstEst?.[i] === HEAT_NEAR_INDUSTRY ? { heat_near_industry: true } : {}),
     };
   }
