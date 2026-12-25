@@ -9,29 +9,31 @@ Sumqayıt (Corat və Hacı Zeynalabdin daxil) əhatəyə əlavə olunub. Düstur
 | Region | Hexagon | Yaşayış | Gizlədilən | low, % | Median bal | İstilik datası olmayan, % |
 |---|---:|---:|---:|---:|---:|---:|
 | Bakı | 132 542 | 40 267 | 1 094 | 34.2 | 25.2 | 0.0 |
-| Abşeron | 119 695 | 6 765 | 97 | 41.7 | 24.6 | 2.8 |
-| Sumqayıt | 7 135 | 3 230 | 74 | 12.5 | 27.4 | 50.5 |
+| Abşeron | 119 695 | 6 765 | 97 | 41.7 | 24.7 | 0.0 |
+| Sumqayıt | 7 135 | 3 230 | 74 | 12.5 | 28.2 | 0.0 |
 
-v1.0-da: 253 197 hexagon, 47 049 yaşayış, median 25.2 (Bakı 40 270 / 25.2, Abşeron 6 779 / 25.0). Abşeronun medianı 402 hexagon Sumqayıta keçdiyi üçün düşüb, qalan hexagonların medianı əvvəl də 24.6 idi.
+v1.0-da: 253 197 hexagon, 47 049 yaşayış, median 25.2 (Bakı 40 270 / 25.2, Abşeron 6 779 / 25.0). İstilik doldurulmazdan əvvəl Abşeronun medianı 24.6, Sumqayıtınkı 27.4 idi. Abşeronun medianı 402 hexagon Sumqayıta keçdiyi üçün düşüb, qalan hexagonların medianı əvvəl də 24.6 idi.
 
 ## 10 nöqtə
 
 | Nöqtə | Bal | Avtobus | 15 dəq: məktəb / bağça / market | Poliklinika | Park | Məntiqli |
 |---|---:|---:|---|---:|---:|---|
-| Şəhər mərkəzi, 14-cü məhəllə | 66.2 | 3 dəq | 16 / 14 / 57 | 8 dəq | 2 dəq | bəli |
+| Şəhər mərkəzi, 14-cü məhəllə | 66.7 | 3 dəq | 16 / 14 / 57 | 8 dəq | 2 dəq | bəli |
 | Dənizkənarı bulvar | 50.2 | 9 dəq | 4 / 3 / 19 | 3 dəq | 1 dəq | bəli |
-| 1-ci mikrorayon | 66.3 | 4 dəq | 10 / 10 / 32 | 5 dəq | 2 dəq | bəli |
+| 1-ci mikrorayon | 66.1 | 4 dəq | 10 / 10 / 32 | 5 dəq | 2 dəq | bəli |
 | 9-cu mikrorayon | 52.3 | 7 dəq | 17 / 5 / 17 | 4 dəq | 3 dəq | bəli |
 | 18-ci mikrorayon | 47.0 | 4 dəq | 10 / 6 / 15 | 12 dəq | 22 dəq | bəli |
 | Sumqayıt Dövlət Universiteti | yoxdur | 4 dəq | 9 / 3 / 5 | 4 dəq | 5 dəq | bəli, qeyri-yaşayış |
 | Corat | 28.4 | 13 dəq | 3 / 0 / 11 | 20 dəq | 23 dəq | bəli |
-| Hacı Zeynalabdin | 39.5 | 32 dəq | 2 / 4 / 21 | 6 dəq | 7 dəq | **xeyr**, dayanacaq datası natamamdır |
-| Kimyaçılar qəsəbəsi, sənaye zonasının yanı | 42.7 | 4 dəq | 2 / 2 / 3 | 18 dəq | 8 dəq | bəli |
-| Yeni Sumqayıt qəsəbəsi | 14.3 | 19 dəq | 0 / 0 / 2 | 37 dəq | 16 dəq | bəli |
+| Hacı Zeynalabdin | 41.3 | 32 dəq | 2 / 4 / 21 | 6 dəq | 7 dəq | **xeyr**, məsafə realdır, amma dayanacaq datası natamamdır |
+| Kimyaçılar qəsəbəsi, sənaye zonasının yanı | 42.3 | 4 dəq | 2 / 2 / 3 | 18 dəq | 8 dəq | bəli |
+| Yeni Sumqayıt qəsəbəsi | 16.3 | 19 dəq | 0 / 0 / 2 | 37 dəq | 16 dəq | bəli |
 
 20 validasiya ünvanının balı dəyişməyib.
 
 ## Köhnə hexagonlar
+
+Bu bölmə Sumqayıtın ilk nəşrinin v1.0-dan fərqidir. İstilik doldurulmasının təsiri aşağıda ayrıca yazılıb.
 
 - İtən H3 ID 0, əlavə olunan 6 175, dublikat 0.
 - Balı dəyişən 666 hexagon, maksimum fərq 17.3. Yaşayış statusu dəyişən 12, etibarlılığı dəyişən 46.
@@ -119,40 +121,107 @@ Qeyri-müəyyən, gizlədilməyib:
 
 ## Hacı Zeynalabdində avtobus
 
-OSM-də qəsəbənin konturu daxilində dayanacaq yoxdur, 81 m kənarda 1 adsız dayanacaq var. Overture-də ən yaxın dayanacaq 12 km uzaqdadır. OSM-də 30 və 55 nömrəli marşrutlar qəsəbədən keçir, amma dayanacaqları yazılmayıb. Dayanacaq uydurulmayıb, kartda və səhifədə "Avtobus datası natamam ola bilər" yazılır.
+OSM-də qəsəbənin konturu daxilində dayanacaq yoxdur, konturun 81 m kənarında 1 adsız dayanacaq var. Overture-də ən yaxın dayanacaq 12 km uzaqdadır. OSM-də 30 və 55 nömrəli marşrutlar qəsəbədən keçir, amma dayanacaqları yazılmayıb. Dayanacaq uydurulmayıb, kartda və səhifədə "Avtobus datası natamam ola bilər" yazılır.
+
+### 32 dəqiqənin səbəbi
+
+Məsafə realdır, bu yolda qırıq yer yoxdur. 81 m dayanacağın qəsəbənin ən yaxın **kənarına** məsafəsidir, yoxlanan nöqtəyə yox: qəsəbə təxminən 3 km uzunluğundadır.
+
+| Nöqtə (40.62289, 49.55912) → dayanacaq (40.60829, 49.57532) | |
+|---|---:|
+| Düz xətt | 2 123 m |
+| Yolla | 2 545 m (düz xəttin 1.2 misli) |
+| Yola birləşmə, nöqtə / dayanacaq | 32 / 26 m |
+| Piyada vaxt | 31.8 dəq |
+
+Qəsəbənin 224 yaşayış hexagonunda dayanacağa vaxt 1.7–47.2 dəqiqədir, ortası 23.7. Yol düz xəttin median 1.21, 90%-də 1.46 mislindən azdır.
+
+### Qrafda qırıq yollar
+
+Bütün əhatədə sonu başqa yola 10 m-dən yaxın olan, amma yolla ora 300 m-dən uzaq və ya heç çatmayan **782 dalan** tapılıb. Onların 528-i əsas şəbəkədən ayrı qaldığı üçün hesabdan çıxarılan hissələrdədir (17 286 km-in 160 km-i, 0.9%). Hamısı birləşdirilsə, avtobus vaxtı belə dəyişərdi:
+
+| Region | Yaşayış | ≥ 1 dəq azalan | ≥ 5 dəq azalan | Maks., dəq |
+|---|---:|---:|---:|---:|
+| Bakı | 40 267 | 131 | 9 | 17.3 |
+| Abşeron | 6 765 | 11 | 6 | 18.2 |
+| Sumqayıt | 3 230 | 10 | 0 | 3.6 |
+| Cəmi | 50 262 | 152 (0.3%) | 15 | 18.2 |
+
+Hacı Zeynalabdində 2 hexagon ≥ 1 dəq dəyişər, orta vaxt 23.71-dən 23.68-ə düşər. Bu, yuxarı həddir: dalanların bir hissəsində real hasar və ya divar ola bilər. Yalnız avtobus vaxtı yoxlanıb, məktəb, market və digər obyektlər yox. Hesablama lokal OSM kəsiyi ilədir, istehsal datasından bir az fərqlənir. **Düzəliş tətbiq edilməyib.**
 
 ![Hacı Zeynalabdin kartı](26-sumqayit/kart-haci-zeynalabdin.png)
 
-## İstiliksiz bal
+## İstilik
 
-Landsat-ın hazır temperatur məhsulu Sumqayıtın təxminən yarısında boşdur. Orada "data yoxdur" yazılır, təxmini rəqəm verilmir. Datası olan hexagonlarda bal istiliksiz də hesablanıb (yalnız ölçmə üçün, tətbiq olunmur):
+Landsat-ın hazır temperatur məhsulu Sumqayıtın təxminən yarısında boşdur. Xırdalandakı üsul (docs/05-satellite.md, docs/23-heat-check.md) əvvəl rəsmi datası olan hexagonlarda sınanıb, sonra "təxmini" işarəsi ilə tətbiq olunub. Düsturun kilidi pozulmayıb: kilid düsturu, çəkiləri və hədləri qoruyur, burada yalnız data əhatəsi dəyişir.
+
+### Sınaq
+
+Hər hexagonun təxmini dəyəri onun olduğu 2 km-lik zolaq qurulmada iştirak etmədən hesablanıb. İstilik balı olan 1 600 hexagondan 291-i artıq köhnə doldurma ilə gəlirdi, onlarda dəyər rəsmi sayılmır. Rəsmi temperatur pikseli olan hexagon 1 358-dir (`pipeline/42_sumqayit_lst_check.py`):
+
+| Sumqayıt, yaşayış | Hexagon | Orta fərq, °C | İşarəli | p90 | < 1.5 °C, % | Maks. |
+|---|---:|---:|---:|---:|---:|---:|
+| Hamısı | 1,358 | 0.47 | -0.01 | 0.85 | 97.1 | 13.3 |
+| Boşluğun kənar halqası | 360 | 0.86 | +0.27 | 1.49 | 90.0 | 13.3 |
+| Kənar halqasız | 998 | 0.33 | -0.12 | 0.70 | 99.7 | 3.0 |
+| Sənaye zonasına ≤ 250 m | 205 | 0.77 | +0.18 | 1.13 | 92.7 | 13.3 |
+| Sənaye zonasına ≤ 250 m, kənar halqasız | 114 | 0.39 | -0.14 | 0.92 | 99.1 | 1.7 |
+| Sənaye zonasına 250–500 m | 209 | 0.42 | -0.12 | 0.80 | 99.0 | 7.4 |
+| Sənaye zonasına 250–500 m, kənar halqasız | 157 | 0.37 | -0.19 | 0.76 | 99.4 | 1.5 |
+| Sənaye zonasına 500–1000 m | 437 | 0.38 | -0.06 | 0.70 | 97.9 | 9.5 |
+| Sənaye zonasına 500–1000 m, kənar halqasız | 361 | 0.28 | -0.13 | 0.60 | 99.7 | 3.0 |
+| Sənaye zonasına > 1000 m | 507 | 0.45 | -0.00 | 0.82 | 97.4 | 9.1 |
+| Sənaye zonasına > 1000 m, kənar halqasız | 366 | 0.34 | -0.06 | 0.69 | 100.0 | 1.4 |
+
+Şərt: orta fərq < 0.5 °C və hexagonların ≥ 90%-ində fərq < 1.5 °C. Nəticə 0.47 °C və 97.1%, şərt ödənir, amma orta fərq həddə yaxındır:
+
+- 1 600 hexagondan köhnə doldurma ilə gələn 291-i çıxılanda qalan 1 309-da nəticə eynidir: 0.47 °C və 97.1%. Orta fərqin 95% intervalı 0.43–0.53 °C-dir, yəni 0.5 həddi intervalın içindədir. Daha dar ərazi ilə ilk sınaq (1 201 hexagon) 0.496 °C vermişdi.
+- Nəşr olunan modelin öz yoxlaması (qonşu Abşeron hexagonları da daxil, 1 299 hexagon) 0.52 °C verir.
+- Böyük fərqlər boşluğun kənar halqasındadır. Orada rəsmi dəyər özü etibarsızdır, ona görə halqa da təxmini dəyərlə əvəz olunur. Halqasız orta fərq 0.33 °C-dir.
+- Sənaye zonasına 250 m-dən yaxın yerlər ayrıca götürülsə, 0.77 °C ilə 0.5 həddini keçmir (kənar halqasız 0.39 °C). Boşluqdakı yaşayış hexagonlarının 59%-i sənayeyə 500 m-dən yaxındır, rəsmi datası olanlarda bu pay 34%-dir. Yəni sınaq ən çox lazım olan yerdə nisbətən zəifdir.
+
+### Nəticə
+
+| | Əvvəl | Sonra |
+|---|---:|---:|
+| İstiliyi olmayan yaşayış hexagonu, Sumqayıt | 1 630 | 0 |
+| İstiliyi olmayan yaşayış hexagonu, Abşeron | 189 | 0 |
+| "Təxmini" istilik, Sumqayıt | 291 | 2 229 (69%) |
+| Median bal, Sumqayıt | 27.4 | 28.2 |
+| Median bal, Abşeron | 24.6 | 24.7 |
+| Median bal, Bakı | 25.2 | 25.2 |
+
+- Balı dəyişən 2 342 hexagon: Sumqayıt 2 075, Abşeron 249, Bakı 18. Bakı və Abşerondakılar Sumqayıtla sərhəddədir, ən uzağı 2 946 m.
+- 5 baldan çox dəyişən 39 hexagon (31-i Sumqayıtda, 8-i Abşeronda), maksimum 7.0.
+- Yaşayış statusu və etibarlılıq heç bir hexagonda dəyişməyib, 20 validasiya ünvanının balı da eynidir.
+- Rəsmi və təxmini hissənin sərhədində qonşu hexagonların fərqi 0.82 °C-dir, rəsmi datanın içində adi fərq 0.67 °C-dir. Sistematik sıçrayış yoxdur (+0.02 °C).
+
+İstilik ümumiyyətlə çıxarılsa, bal belə dəyişərdi (yalnız ölçmə, tətbiq olunmur):
 
 | Region | Hexagon | Median fərq | Mütləq fərqin medianı | Min / maks. | 5 baldan çox, % |
 |---|---:|---:|---:|---:|---:|
-| Sumqayıt | 1 600 | −0.9 | 1.6 | −7.0 / +6.9 | 3.3 |
+| Sumqayıt | 3 230 | −1.1 | 1.6 | −7.0 / +6.2 | 2.0 |
 | Bakı | 40 267 | −1.5 | 1.8 | −7.3 / +10.8 | 5.9 |
-| Abşeron | 6 576 | −1.2 | 1.7 | −6.9 / +8.5 | 3.4 |
-
-Datası olmayan ünvanlarda kart, müqayisə və səhifə müqayisənin tam bərabər olmadığını yazır.
+| Abşeron | 6 765 | −1.2 | 1.7 | −6.9 / +8.5 | 3.3 |
 
 ## Qatar simulyasiyası
 
-Tətbiq edilmir. Bakı–Sumqayıt elektrik qatarının 15 stansiyası OSM marşrutlarından götürülüb. Ən yaxın stansiya Sumqayıt kartlarında və səhifələrində yalnız məlumat kimi göstərilir.
+Tətbiq edilmir, qərar verilib. Bakı–Sumqayıt elektrik qatarının 15 stansiyası OSM marşrutlarından götürülüb. Ən yaxın stansiya Sumqayıt kartlarında və səhifələrində yalnız məlumat kimi göstərilir.
 
 | Ssenari | Region | Balı artan, % | Median | Maks. artım |
 |---|---|---:|---|---:|
-| Metro kimi (əmsal 1.0) | Sumqayıt | 6.4 | 27.4 → 27.7 | 9.0 |
+| Metro kimi (əmsal 1.0) | Sumqayıt | 6.4 | 28.2 → 28.4 | 8.1 |
 | | Bakı | 12.5 | 25.2 → 25.7 | 22.5 |
-| | Abşeron | 5.0 | 24.6 → 24.7 | 6.0 |
-| Avtobus kimi (əmsal 0.8) | Sumqayıt | 4.8 | 27.4 → 27.6 | 5.9 |
+| | Abşeron | 5.0 | 24.7 → 24.7 | 6.0 |
+| Avtobus kimi (əmsal 0.8) | Sumqayıt | 4.8 | 28.2 → 28.3 | 5.4 |
 | | Bakı | 11.3 | 25.2 → 25.6 | 18.6 |
-| | Abşeron | 3.7 | 24.6 → 24.7 | 3.7 |
+| | Abşeron | 3.7 | 24.7 → 24.7 | 3.7 |
 
 ## Sürət və ölçü
 
 | Fayl, gzip KB | Əvvəl | Sonra | Hədd |
 |---|---:|---:|---:|
-| Ballar (scores) | 364.7 | 378.9 | 600 |
+| Ballar (scores) | 364.7 | 381.0 | 600 |
 | Aqreqat (agg) | 24.6 | 25.7 | 600 |
 | Süzgəc (finder) | 313.1 | 324.4 | 500 |
 
@@ -195,16 +264,20 @@ Yaddaş həddi 16 GB, ən çoxu 3.16 GB (14_layers). Peyk addımı (05) cache-d�
 ## Data boşluqları
 
 - Hacı Zeynalabdində avtobus dayanacaqları.
-- Sumqayıtın təxminən yarısında istilik.
+- Sumqayıtın 69%-ində istilik ölçülməyib, təxminidir.
+- Piyada qrafında 782 şübhəli dalan (yuxarıda).
 - Hava keyfiyyəti ölçülmür. Sənaye zonasına məsafə yalnız məlumatdır.
 - Lisenziyası göstərilmədiyi üçün yüklənməyənlər: BakuBus dayanacaq koordinatları, Xəzər, Abşeron və Nəsimi rayonlarının məktəb, bağça və park siyahıları, idman qurğuları (opendata.az), AYNA xəritə servisi (17-data).
 
-## Qərar gözləyən məsələlər
+## Qərarlar
 
-1. Qatar nəqliyyat balına qatılsınmı? Düstur dəyişikliyidir.
-2. Sumqayıtda istilik boşluğu Xırdalandakı kimi doldurulsunmu?
-3. Hacı Zeynalabdinin dayanacaqları OSM-ə əlavə olunsunmu? Yerində yoxlama lazımdır.
-4. 20 qeyri-müəyyən sənaye hexagonu.
+- Qatar bala qatılmır, yalnız məlumatdır.
+- 20 qeyri-müəyyən sənaye hexagonu göstərilir.
+- OSM-ə heç nə əlavə edilmir.
+
+## Qərar gözləyən məsələ
+
+Qrafdakı 782 dalan düzəldilsinmi? Təsir kiçikdir (hexagonların 0.3%-i). Düzəliş ediləcəksə, əvvəl 15 ən çox dəyişən hexagondakı yerlərə peykdə baxmaq lazımdır.
 
 ## Digər screenshot-lar
 
